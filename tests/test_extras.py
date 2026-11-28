@@ -49,12 +49,9 @@ assert S.states[0]["blat"] == (ARR, 700, 100, 400), "the oldest button change wa
 ok("handle: button -> game measurement only for buttons / triggers past the threshold, the oldest pending change")
 
 
-class Pad:
-    def update_extended_report(self, rep):
-        pass
+from rx_report import build_ds5_report  # noqa: E402
 
-
-o = rx_ds4.Out(Pad())
+o = rx_ds4.Out(FakePad(0, None, "hm", build_ds5_report))
 arr = time.perf_counter_ns() - 1_000_000
 S.states[0]["lat"] = (arr, 900, 100, 400)
 S.states[0]["blat"] = (arr, 700, LAT_NONE, 400)
@@ -64,7 +61,7 @@ assert S.states[0]["lat"] is None and S.states[0]["blat"] is None
 b = L.buttons(0)
 assert b.n == 1 and b.bt is None and b.phone == 0.7 and b.net == 0.4 and b.pc >= 1.0 and b.max == b.avg == b.p95, b
 assert L.summary(0) is None and len(L._samples[0]) == 1, "the general measurement is stored too"
-ok("rx_ds4: the report in ViGEm ends both measurements (general and button)")
+ok("rx_ds4: the report handed to HIDMaestro ends both measurements (general and button)")
 
 L.reset_buttons(0)
 t = time.perf_counter_ns()

@@ -60,7 +60,7 @@ from rx_state import NEUTRAL_OUT
 DLL = "HIDMaestro.Core.dll"
 PROFILE = "dualsense"          # the USB DualSense profile (054C:0CE6) from HIDMaestro
 PROFILE_COMPOSITE = "dualsense-composite"   # the same pad with its USB audio (speaker + haptics out, microphone); needs usbip-win2
-PROFILE_DS4: Final = "dualshock-4-v2"       # the USB DualShock 4 v2 (054C:09CC): the same 64-byte input report 0x01 as ViGEm's DS4
+PROFILE_DS4: Final = "dualshock-4-v2"       # the USB DualShock 4 v2 (054C:09CC): input report 0x01 = rx_report.build_report
 PROFILE_X360: Final = "xbox-360-wired"      # the wired Xbox 360 pad (045E:028E), XInput through HIDMaestro's XUSB companion
 AUDIO_SCRATCH: Final = 1 << 16  # the fixed buffer one audio callback is copied into (a window is a few ms: 384 B per ms at 48 kHz x 4 ch)
 REPORT_LEN = 63                # input report 0x01 without the ID byte
@@ -150,6 +150,11 @@ def get(cfg_path: str = "") -> "Backend":
     global _loaded
     if _loaded is not None:
         return _loaded
+    import rx_hm_update
+    if rx_hm_update.failed_tag:
+        # a downloaded version failed to load and was rolled back: its assembly may already sit in this CLR, which cannot load a
+        # second copy, so trying the previous version here would only fail with a confusing .NET error
+        raise HMError(f"HIDMaestro {rx_hm_update.failed_tag} did not load - restart the receiver to use the previous version")
     path = find_dll(cfg_path)
     if path is None:
         raise HMError(f"{DLL} not found ({', '.join(candidates(cfg_path))})", missing=True)
@@ -766,8 +771,10 @@ def parse_leds(report_id: int, data: Sequence[int]) -> tuple[int | None, int | N
 DS4_OUT_REPORT: Final = 0x05                  # the DS4 USB output report: flags, motors, lightbar, flash
 DS4_OUT_LEN: Final = 8                        # the bytes read (without the ID): flags 0 ... blue
 DS4_F_MOTORS, DS4_F_LIGHTBAR = 0x01, 0x02     # validity flag 0: the motors (bytes 3 / 4), the lightbar colour (5..7)
-XINPUT_LEN: Final = 5                         # the XUSB vibration packet: cmd, size, low-frequency (left) motor, high (right), 0
+XINPUT_LEN: Final = 5                         # xinput's IOCTL_XUSB_SET_STATE buffer: pad, LED, left (large) motor, right (small), flags
+XINPUT_F_MOTORS: Final = 0x02                 # its flags: 0x01 = the LED byte is set, 0x02 = the two motor bytes are
 XINPUT_RAW_LEN: Final = 4                     # a bare XINPUT_VIBRATION: two little-endian 16-bit motor speeds
+XUSB_WIRE_LEN: Final = 8                      # the wired pad's USB rumble packet 00 08 00 large small 00 00 00 (WGI sends it + 1 byte)
 
 
 def parse_ds4_output(report_id: int, data: Sequence[int]) -> tuple[tuple[int, int] | None, tuple[int, int, int] | None]:
@@ -785,16 +792,23 @@ def parse_ds4_output(report_id: int, data: Sequence[int]) -> tuple[tuple[int, in
 
 
 def parse_xinput(data: Sequence[int]) -> tuple[int, int] | None:
-    """An XInput vibration packet -> (large, small), or None when it is too short.
+    """An XInput output packet of the Xbox 360 profile -> (large, small), or None when it carries no motor speeds.
 
-    The XUSB wire packet (5 bytes: cmd, size, left motor, right motor, 0) carries the motor bytes at 2 / 3; a bare
-    XINPUT_VIBRATION (4 bytes: two little-endian 16-bit speeds) carries their high bytes at 1 / 3.
+    HIDMaestro hands over the IOCTL_XUSB_SET_STATE buffer as the caller sent it (UMDF2) or rebuilt in xinput's form (USB/IP):
+    - 5 bytes from xinput (XInputSetState): pad, LED, left (large) motor, right (small) motor, flags. Flags 0x02 = the motors are
+      set; a packet with only 0x01 sets the ring LED (the player number at connect, WGI's ``00 0D 00 00 01`` probe) and its
+      zero motor bytes must not stop the game's rumble.
+    - 4 bytes: a bare XINPUT_VIBRATION (two little-endian 16-bit speeds), their high bytes at 1 / 3.
+    - 8+ bytes (WGI: 9): the wired pad's own USB rumble packet ``00 08 00 large small 00 00 00`` (as Linux xpad builds it).
+    Every index is a .NET array read through pythonnet, so only the bytes that decide are read.
     """
     n = len(data)
-    if n >= XINPUT_LEN:
-        return data[2], data[3]
+    if n == XINPUT_LEN:
+        return (data[2], data[3]) if data[4] & XINPUT_F_MOTORS else None
     if n == XINPUT_RAW_LEN:
         return data[1], data[3]
+    if n >= XUSB_WIRE_LEN and data[0] == 0 and data[1] == XUSB_WIRE_LEN:
+        return data[3], data[4]
     return None
 
 

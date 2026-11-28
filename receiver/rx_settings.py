@@ -7,7 +7,7 @@
             (the same threshold drives the warning on the pad card) - rx_feedback, rx_lightbar
   wol       Wake-on-LAN from the pad (PS + button while the receiver is silent) - sent to the sender (the scfg packet)
   log       the event log in the window: level, line limit, events from the sender
-  vpad      virtual pads: the backend (HIDMaestro DualSense / ViGEmBus DS4), fixed player order (rx_ds4, rx_hm)
+  vpad      virtual pads (HIDMaestro): the DLL / download, fixed player order, mirror (rx_ds4, rx_hm); an old vpad.backend key is ignored
   haptics   game HD haptics per pad (by MAC): on / off and the strength - rx_haptics
   speaker   the game's sound on the pad's speaker per pad (by MAC): on / off, the volume and the equalizer - rx_speaker, rx_eq
   sender    the sender's own settings chosen in the Sender tab (only what differs from its sender.toml) - rx_sender_cfg
@@ -315,11 +315,6 @@ LogConfig.V = {"level": _choice(LOG_LEVELS), "max_lines": _num(*LOG_LINES), "sen
 
 
 # ---------------- virtual pads ----------------
-VPAD_BACKENDS: Final = {"auto": "Automatycznie: HIDMaestro, gdy jest, inaczej ViGEmBus",
-                 "hidmaestro": "HIDMaestro - DualSense (zapas: ViGEmBus)",
-                 "vigem": "ViGEmBus - DualShock 4"}
-
-
 # how the fixed player order is kept (VpadConfig.slot_mode)
 SLOT_MODES: Final = {"placeholder": "Pad zastępczy tylko gdy pad 1 nie dołączy w ~1 s",
                      "hold": "Czekaj do 6 s na pad 1 (bez pada zastępczego)"}
@@ -337,9 +332,12 @@ def _path(v: Any) -> str:
 
 @dataclass(frozen=True, slots=True)
 class VpadConfig:
-    """Virtual pad backend."""
+    """Virtual pads (HIDMaestro).
 
-    backend: str = "auto"         # auto | hidmaestro | vigem
+    settings.json from before HIDMaestro became the only backend has a ``backend`` key: _section reads only the fields of this
+    class, so the old key is skipped and the rest of the section still loads.
+    """
+
     fixed_slots: bool = True      # keep the player order: pad 2 never becomes player 1 just because it connected first
     slot_mode: str = "placeholder"   # placeholder = a neutral pad holds slot 1 if pad 1 is late | hold = pad 2 waits for pad 1
     slot_grace_ms: int = 1000     # placeholder mode: how long pad 2 waits for pad 1 before slot 1 gets a placeholder pad
@@ -351,7 +349,7 @@ class VpadConfig:
     V: ClassVar[Validators]
 
 
-VpadConfig.V = {"backend": _choice(VPAD_BACKENDS), "fixed_slots": _bool, "slot_mode": _choice(SLOT_MODES),
+VpadConfig.V = {"fixed_slots": _bool, "slot_mode": _choice(SLOT_MODES),
                 "slot_grace_ms": _num(*SLOT_GRACE_MS), "hm_dll": _path, "hm_auto": _bool, "mirror": _bool}
 
 

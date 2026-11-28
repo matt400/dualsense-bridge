@@ -98,22 +98,24 @@ saved = json.load(open(C.SETTINGS_PATH))
 assert saved["mouse"]["click_freeze_ms"] == 250 and saved["master"]["only_master"] == [k for k in rx_settings.MASTER_FEATURES if k in m.only_master]
 ok("saving mouse and master: works at once, without a restart, settings.json")
 
-# ---------- Settings -> Pads: backend, DLL path, fixed order; restart as administrator ----------
+# ---------- Settings -> Pads: DLL path, fixed order; restart as administrator ----------
 import rx_ds4, rx_hm, rx_winapi
 dlg.tabs.setCurrentIndex(6); pump()
-assert dlg.vpad_backend.currentData() == "auto" and dlg.vpad_fixed.isChecked() and dlg.vpad_dll.text() == ""
+assert dlg.vpad_fixed.isChecked() and dlg.vpad_dll.text() == "" and dlg.vpad_mirror.isChecked()
 assert dlg.vpad_dll.placeholderText() == "automatycznie" and dlg.vpad_auto.isChecked()
 real_admin = rx_winapi.is_admin
 rx_winapi.is_admin = lambda: False
-dlg.vpad_backend.set_data("hidmaestro"); dlg._vpad_state(); pump()
+dlg._vpad_state(); pump()
 assert dlg.vpad_admin.isVisible() and "administratora" in dlg.vpad_now.text(), dlg.vpad_now.text()
 dlg.grab().save(os.path.join(os.path.dirname(__file__), "gui_settings_pads.png"))
-dlg.vpad_backend.set_data("vigem"); dlg._vpad_state(); pump()
-assert not dlg.vpad_admin.isVisible(), "ViGEm does not need administrator"
+rx_winapi.is_admin = lambda: True
+dlg._vpad_state(); pump()
+assert not dlg.vpad_admin.isVisible() and "administratora" not in dlg.vpad_now.text(), "as administrator: no restart button"
+rx_winapi.is_admin = lambda: False
 asked = []
 win.restart = lambda admin=False: asked.append(admin)
 dlg.elevate.disconnect(); dlg.elevate.connect(lambda: win.restart(admin=True))
-dlg.vpad_backend.set_data("hidmaestro"); dlg._vpad_state(); dlg.vpad_admin.click(); pump()
+dlg._vpad_state(); dlg.vpad_admin.click(); pump()
 assert asked == [True], asked
 del win.restart
 # a newer HIDMaestro on disk than the one in use (or a rollback): the restart button names the version
@@ -122,9 +124,6 @@ real_tag = rx_hm_update.restart_tag
 rx_hm_update.restart_tag = lambda: "v9.9.9"
 dlg._vpad_state(); pump()
 assert dlg.vpad_restart.isVisible() and "v9.9.9" in dlg.vpad_restart.text(), dlg.vpad_restart.text()
-dlg.vpad_backend.set_data("vigem"); dlg._vpad_state(); pump()
-assert not dlg.vpad_restart.isVisible(), "ViGEm: no HIDMaestro restart"
-dlg.vpad_backend.set_data("hidmaestro")
 rx_hm_update.restart_tag = lambda: ""
 dlg._vpad_state(); pump()
 assert not dlg.vpad_restart.isVisible(), "nothing to restart for: no button"
@@ -133,12 +132,12 @@ rx_winapi.is_admin = real_admin
 dlg.vpad_fixed.setChecked(False); dlg.vpad_dll.setText("  D:\\HM  "); dlg.vpad_auto.setChecked(False)
 dlg.save_btn.click(); pump()
 v = rx_settings.cur.vpad
-assert (v.backend, v.fixed_slots, v.hm_dll) == ("hidmaestro", False, "D:\\HM"), v
-assert json.load(open(C.SETTINGS_PATH))["vpad"] == {"backend": "hidmaestro", "fixed_slots": False, "slot_mode": "placeholder",
+assert (v.fixed_slots, v.hm_dll, v.hm_auto) == (False, "D:\\HM", False), v
+assert json.load(open(C.SETTINGS_PATH))["vpad"] == {"fixed_slots": False, "slot_mode": "placeholder",
                                                      "slot_grace_ms": 1000, "hm_dll": "D:\\HM", "hm_auto": False, "mirror": True}
 assert S.restart is False, "pads work without a restart"
 rx_settings.apply(rx_settings.defaults())
-ok("Settings -> Pads: backend / DLL / order saved at once, restart as administrator when it is missing")
+ok("Settings -> Pads: DLL / order saved at once, restart as administrator when it is missing")
 
 # ---------- the same button in two actions ----------
 dlg.actions["pause"].set_data("square"); dlg.tabs.setCurrentIndex(0)

@@ -9,7 +9,7 @@ import rx_ds4, rx_hm, rx_report, rx_settings, rx_xbox
 import rx_state as S
 from proto import PF_MOTION, PF_RUMBLE, PK_DS4, PK_DUALSENSE, PK_OTHER, PK_XBOX
 
-from chk import check                                         # noqa: E402
+from chk import check, raises                                 # noqa: E402
 
 
 def vpad(**kw):
@@ -60,9 +60,16 @@ out[0] = 0x02
 check(rx_hm.parse_ds4_output(0x05, out) == (None, (9, 8, 7)), "colour only")
 check(rx_hm.parse_ds4_output(0x11, out) == (None, None) and rx_hm.parse_ds4_output(0x05, out[:5]) == (None, None),
       "another report or too short: nothing")
-check(rx_hm.parse_xinput([0, 8, 255, 30, 0]) == (255, 30), "XUSB vibration packet: bytes 2 / 3 = large / small")
+check(rx_hm.parse_xinput([0, 0, 255, 30, 2]) == (255, 30), "xinput SET_STATE (flags 2): bytes 2 / 3 = large / small")
+check(rx_hm.parse_xinput([0, 0, 0, 0, 2]) == (0, 0), "xinput SET_STATE with the motors off: a stop")
+check(rx_hm.parse_xinput([0, 0x0D, 0, 0, 1]) is None, "WGI's LED probe (flags 1): no motors, the rumble keeps going")
+check(rx_hm.parse_xinput([0, 6, 0, 0, 1]) is None, "the player LED at connect (flags 1): no motors")
+check(rx_hm.parse_xinput([0, 6, 90, 40, 3]) == (90, 40), "LED and motors together (flags 3): the motors")
 check(rx_hm.parse_xinput([0x00, 0x80, 0xFF, 0x10]) == (0x80, 0x10), "bare XINPUT_VIBRATION: the high bytes of the two speeds")
-check(rx_hm.parse_xinput([1, 2]) is None, "too short: None")
+check(rx_hm.parse_xinput([0, 8, 0, 200, 50, 0, 0, 0, 0]) == (200, 50), "WGI's 9 bytes: the wired pad's USB rumble packet")
+check(rx_hm.parse_xinput([0, 8, 0, 200, 50, 0, 0, 0]) == (200, 50), "the wired pad's 8-byte USB rumble packet")
+check(rx_hm.parse_xinput([1, 2]) is None and rx_hm.parse_xinput([]) is None, "too short: None")
+check(rx_hm.parse_xinput([5, 1, 2, 3, 4, 5, 6, 7, 8]) is None, "another long packet (not 00 08): None")
 
 
 # ---------- the pad classes over a fake controller ----------
@@ -109,14 +116,34 @@ check(fb == [((200, 40), (1, 2, 3))], f"DS4: rumble + lightbar from 0x05 only, s
 pad.close()
 check(ctrl.disposed and not ctrl.OutputReceived.handlers, "DS4: close unsubscribes and disposes")
 
-fake_hm = types.ModuleType("HIDMaestro")
-fake_hm.HMAxis = object
+# the whole way back: a game's DS4 output report -> the slot's feedback -> what goes to the sender
+import time  # noqa: E402
+import rx_feedback as F  # noqa: E402
+ctrl2 = Ctrl()
+quiet = types.SimpleNamespace(IntPtr=int, submit_fn=lambda c, p, n: None)
+ds4_backend = types.SimpleNamespace(create_ds4=lambda slot, on_fb: rx_hm.DS4Pad(quiet, ctrl2, on_fb))
+ds4, kind = rx_ds4._hm_pad(ds4_backend, 0, PK_DS4)
+F.init()
+F.reset(0)
+S.alive[0], S.game = True, "game.exe"                             # the game colour applies only in a game
+ctrl2.OutputReceived.handlers[0](ctrl2, Pkt(rx_hm.HID_OUTPUT, 0x05, [0x03, 0, 0, 90, 200, 255, 10, 0] + [0] * 23))
+f = F.fb[0]
+check(kind == "hm_ds4" and (f["large"], f["small"], f["r"], f["g"], f["b"], f["rgb"]) == (200, 90, 255, 10, 0, True),
+      f"game rumble and colour of the DS4 arrive in the slot's feedback: {f}")
+val, ours, _b = F._target(0, time.monotonic())
+check(val == (90, 200, 255, 10, 0) and ours, f"to the sender: game rumble and colour {val}")
+ds4.close()
+F.reset(0)
+S.alive[0], S.game = False, None
+
+hm_mod = types.ModuleType("HIDMaestro")
+hm_mod.HMAxis = object
 fake_sys = types.ModuleType("System")
 fake_sys.Single = float
 fake_gen = types.ModuleType("System.Collections.Generic")
 fake_gen.Dictionary = {(object, float): dict}
 saved = {k: sys.modules.get(k) for k in ("HIDMaestro", "System", "System.Collections.Generic")}
-sys.modules.update({"HIDMaestro": fake_hm, "System": fake_sys, "System.Collections.Generic": fake_gen})
+sys.modules.update({"HIDMaestro": hm_mod, "System": fake_sys, "System.Collections.Generic": fake_gen})
 states, fb = [], []
 ctrl = Ctrl()
 xpad = rx_hm.X360Pad(backend, ctrl, lambda *a: fb.append(a),
@@ -133,9 +160,10 @@ xpad.submit()
 check(states[-1][1][4] == 1.0 and states[-1][1][6] == rx_xbox.HM_A and states[-1][2] is states[0][2] and not sent[2:],
       "Xbox: the state block from the pad's buffer, the same dictionary, never SubmitRawReport")
 h = ctrl.OutputReceived.handlers[0]
-h(ctrl, Pkt(rx_hm.XINPUT_OUTPUT, 0, [0, 8, 255, 30, 0]))
-h(ctrl, Pkt(rx_hm.HID_OUTPUT, 0, [0, 8, 1, 1, 0]))
-check(fb == [((255, 30), None)], f"Xbox: XInput rumble only {fb}")
+h(ctrl, Pkt(rx_hm.XINPUT_OUTPUT, 0, [0, 0, 255, 30, 2]))
+h(ctrl, Pkt(rx_hm.XINPUT_OUTPUT, 0, [0, 0x0D, 0, 0, 1]))      # WGI's LED probe while the game rumbles
+h(ctrl, Pkt(rx_hm.HID_OUTPUT, 0, [0, 0, 1, 1, 2]))
+check(fb == [((255, 30), None)], f"Xbox: XInput rumble only, an LED packet does not stop it {fb}")
 xpad.close()
 check(ctrl.disposed, "Xbox: close disposes")
 
@@ -161,7 +189,7 @@ rx_ds4.init()
 real_get = rx_hm.get
 hm = HM()
 rx_hm.get = lambda path="": hm
-vpad(backend="auto")
+vpad()
 cases = (((PK_DUALSENSE, PF_MOTION), "hm", "ds5"), ((PK_DS4, PF_MOTION), "hm_ds4", "ds4"), ((PK_XBOX, PF_RUMBLE), "hm_x360", "x360"),
          ((PK_OTHER, PF_RUMBLE), "hm_x360", "x360"))
 for kind, label, made in cases:
@@ -175,16 +203,24 @@ import rx_feedback as F                                               # noqa: E4
 F.reset(0)
 pad.on_fb((180, 20), (5, 6, 7))
 check((F.fb[0]["large"], F.fb[0]["small"]) == (180, 20), "the DS4's rumble reaches the game feedback of its slot")
-vpad(backend="auto", mirror=False)
+vpad(mirror=False)
 S.pad_kind[0] = (PK_XBOX, PF_RUMBLE)
 check(rx_ds4.create_pad(0)[1] == "hm", "mirror off: an Xbox pad gets a DualSense")
-vpad(backend="auto")
+vpad()
 
-# a HIDMaestro error falls back to ViGEm (until PR 2 removes it)
+# no fallback: a refused device is an error for the slot thread, and so is a HIDMaestro that does not load
 hm.fail = "x360"
-rx_ds4.vg.VX360Gamepad = lambda: types.SimpleNamespace(register_notification=lambda cb: None, report=None, update=lambda: None)
-check(rx_ds4.create_pad(0)[1] == "x360", "HIDMaestro Xbox refused: the ViGEm Xbox 360 pad")
+raises(RuntimeError, lambda: rx_ds4.create_pad(0), "HIDMaestro Xbox refused: the error reaches the slot thread")
 hm.fail = None
+def no_hm(path=""):
+    raise rx_hm.HMError("administrator rights required")
+rx_hm.get = no_hm
+e = raises(rx_ds4.NoBackendError, lambda: rx_ds4.create_pad(0), "HIDMaestro does not load: no pad")
+check("administrator" in str(e) and "administrator" in rx_ds4.hm_note and "administrator" in rx_ds4.no_hm_reason(),
+      f"the reason goes with the error and to the window ({rx_ds4.hm_note})")
+rx_hm.get = lambda path="": hm
+check(rx_ds4.create_pad(0)[1] == "hm_x360" and rx_ds4.hm_note is None and rx_ds4.no_hm_reason() == "",
+      "HIDMaestro loads again: the reason is gone")
 
 # the placeholder (and a pad before its padkind) keeps the slot's last kind
 S.pad_kind[0] = (PK_XBOX, PF_RUMBLE)

@@ -1,14 +1,14 @@
-"""Receiver: real pad -> virtual DS4 latency, split into segments (window: the pad card).
+"""Receiver: real pad -> virtual pad latency, split into segments (window: the pad card).
 
 Every sample is one pad state change, measured from the moment the phone kernel received the report from the pad until
-the report was handed to the virtual DS4 (ViGEm):
+the report was handed to the virtual pad (HIDMaestro):
 
   bt     Bluetooth delay above the best case of the last 2 s (pad clock vs the kernel receive time) -
          radio queueing and retransmissions; the constant part of the radio delay (~1-2 ms) cannot be measured
          without a clock shared with the pad
   phone  phone kernel -> packet send (sender wake-up, merging of changes within the pad_min_dt window)
   net    network: send -> receive on the PC, in the PC clock (the sender knows the clock offset from the pongs, like NTP)
-  pc     packet receive -> report in ViGEm (remap, pad_hz limit, driver call)
+  pc     packet receive -> report in HIDMaestro (remap, pad_hz limit, driver call)
 
 Two counters per slot:
   all changes (button, stick, motion) from the last WINDOW_S - summary()
@@ -72,20 +72,20 @@ def _row(lat: Lat, done_ns: int) -> Row | None:
     """
     arr, phone, bt, net = lat
     pc = (done_ns - arr) // 1000
-    if not 0 <= pc < MAX_PC_US:       # the change waited for a virtual DS4 that did not exist - that is not latency
+    if not 0 <= pc < MAX_PC_US:       # the change waited for a virtual pad that did not exist - that is not latency
         return None
     return None if bt == LAT_NONE else bt, phone, net, pc
 
 
 def add(i: int, lat: Lat, done_ns: int) -> None:
-    """Record a sample for slot i: the report with this change reached ViGEm at done_ns."""
+    """Record a sample for slot i: the report with this change reached HIDMaestro at done_ns."""
     if (r := _row(lat, done_ns)) is not None:
         with _lock:
             _samples[i].append((done_ns, *r))
 
 
 def add_button(i: int, lat: Lat, done_ns: int) -> None:
-    """Record a button sample for slot i: the report with a button / D-pad / trigger (threshold) change reached ViGEm at done_ns."""
+    """Record a button sample for slot i: the report with a button / D-pad / trigger (threshold) change reached HIDMaestro at done_ns."""
     if (r := _row(lat, done_ns)) is not None:
         with _lock:
             _buttons[i].append((done_ns, *r))

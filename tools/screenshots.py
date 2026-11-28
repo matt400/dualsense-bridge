@@ -28,8 +28,8 @@ C.cfg["tray"] = False
 C.CONSOLE_PATH = os.path.join(TMP, "console.json")
 
 import rx_audio, rx_bt as RB, rx_console, rx_diag, rx_drift as D, rx_latency, rx_master, rx_qt   # noqa: E402,E401
-from proto import (BTD_CONNECTED, BTD_PAD, BTD_PAIRED, BTD_TRUSTED, BTF_LIST, BTS_OK, CAP_CALIB,   # noqa: E402
-                   RUMBLE_HIDRAW, T_BTDEV, T_BTSTATE, T_IDENT, T_TOUCH, mac_bytes)
+from proto import (BTD_CONNECTED, BTD_PAD, BTD_PAIRED, BTD_TRUSTED, BTF_LIST, BTS_OK,   # noqa: E402
+                   RUMBLE_HIDRAW, SENDER_VERSION, T_BTDEV, T_BTSTATE, T_IDENT, T_TOUCH, mac_bytes)
 from rx_console import Console, ConsoleConfig                     # noqa: E402
 from PySide6.QtTest import QTest                                  # noqa: E402
 from PySide6.QtWidgets import QScrollArea, QWidget                 # noqa: E402
@@ -59,7 +59,7 @@ def link(i: int, batt: int, ping: int) -> None:
     S.batt_info[i] = (batt, 0)
     S.info[i] = (ping, 250, 250, now)
     S.pps[i] = 250.0
-    S.sender_info[i] = (9, RUMBLE_HIDRAW | CAP_CALIB, 0)
+    S.sender_info[i] = (SENDER_VERSION, RUMBLE_HIDRAW, 0)
     t = time.perf_counter_ns()
     # lat = (arrival on the PC ns, sender µs, Bluetooth µs, network µs); PC = done - arrival. A little spread for p95 / max.
     for k in range(60):
@@ -197,11 +197,15 @@ save(win, "bt_drawer")
 win.bt_drawer.close_drawer()
 pump(400)
 
-# ---------- settings: console mode and master ----------
+# ---------- settings: console mode, master, pads (HIDMaestro) ----------
+import rx_ds4, rx_hm_update, rx_winapi                           # noqa: E402,E401
+rx_winapi.is_admin = lambda: True                                 # as on a set-up PC: no "restart as administrator" note
+rx_ds4.kinds[:] = ["hm", "hm_x360"]                         # a DualSense and an Xbox pad plugged
+rx_hm_update.refresh_status = lambda: rx_hm_update.Status(version=rx_hm_update.PINNED_TAG, latest=rx_hm_update.PINNED_TAG)
 win.open_settings()
 pump(150)
 dlg = win.settings_dlg
-for tab, name in ((0, "settings_console"), (2, "settings_master"), (7, "settings_sender")):
+for tab, name in ((0, "settings_console"), (2, "settings_master"), (6, "settings_pads"), (7, "settings_sender")):
     dlg.tabs.setCurrentIndex(tab)
     pump()
     save(dlg, name)

@@ -112,7 +112,7 @@ check(rx_report.build_ds5_report(S.NEUTRAL_OUT, 0, False)[9] == 0, "neutral repo
 state(0, mask=MUTE_BIT)
 with_mute = bytes(rx_report.build_report(S.output(0), 5, False))
 state(0)
-check(with_mute[:7] == bytes(rx_report.build_report(S.output(0), 5, False))[:7], "DS4 (ViGEm) has no mute button: sticks and buttons unchanged")
+check(with_mute[:7] == bytes(rx_report.build_report(S.output(0), 5, False))[:7], "DS4 has no mute button: sticks and buttons unchanged")
 state(0, mask=0x7FF)
 check(S.states[0]["mask"] != 0 and S.states[0]["mute"] is False, "all plain buttons without mute: mute is a separate bit above them")
 

@@ -89,7 +89,7 @@ def _no_power_throttling() -> None:
 
 
 def boost_thread() -> None:
-    """Raise the priority of the calling thread (network, DS4 reports, DSU) - less waiting for the processor."""
+    """Raise the priority of the calling thread (network, virtual pad reports, DSU) - less waiting for the processor."""
     with contextlib.suppress(*_WINAPI_ERRORS):      # best effort: the priority is only an optimisation
         k32.GetCurrentThread.restype = wt.HANDLE
         k32.SetThreadPriority.argtypes = [wt.HANDLE, ctypes.c_int]

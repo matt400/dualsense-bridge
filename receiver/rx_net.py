@@ -504,9 +504,9 @@ def _mark_alive(i: int, now: float) -> None:
     if not S.want[i].is_set():
         S.connected_at[i] = now                  # the pad card shows how long ago
         rx_diag.pad_connected(i)
-        ev.info(_("{pad} połączony").format(pad=ev.pad_name(i)))   # after a short silence the DS4 stayed - this is not a new connection
+        ev.info(_("{pad} połączony").format(pad=ev.pad_name(i)))   # after a short silence the virtual pad stays: not a new connection
         rx_swap.end(_("połączył się pad"))    # the swap was made for the pair that was connected then
-        S.want[i].set()   # the slot thread will create the virtual DS4
+        S.want[i].set()   # the slot thread will create the virtual pad
         rx_console.pad_connected(i)       # the master pad with an already known id -> auto-ON of the console mode
 
 
@@ -559,7 +559,7 @@ def _on_state(t: int, i: int, data: bytes, arr: int, now: float) -> None:
         S.recompute(s, S.remap_maps[i])
         s["batt_dsu"], s["batt_ds4"], s["batt_ds5"] = batt_dsu, batt_ds4, batt_ds5
         s["ts"] = now_us         # the arrival time of the sample - better for DSU than the packet build time (jitter)
-        if s["lat"] is None and measured:   # measuring the oldest change waiting for a report (rx_ds4 - ViGEm)
+        if s["lat"] is None and measured:   # measuring the oldest change waiting for a report (rx_ds4 - HIDMaestro)
             s["lat"] = lat
         if pressed and s["blat"] is None:   # separately: the oldest waiting button / trigger change
             s["blat"] = lat
@@ -713,7 +713,7 @@ def handle(t: int, i: int, data: bytes, arr: int = 0, now: float | None = None) 
     now = time.monotonic() taken by the receive loop for this packet (None = read it here, for callers outside the loop):
     one clock read serves the silence timer and the state's sample time.
     """
-    if t == T_BYE:   # the sender: the pad disconnected -> unplug the virtual DS4
+    if t == T_BYE:   # the sender: the pad disconnected -> unplug the virtual pad
         _on_bye(i)
         return
     if now is None:
@@ -766,7 +766,7 @@ def on_event(i: int, data: bytes) -> ev.Event | None:
 
 
 def check_stale(now: float) -> None:
-    """Silence from the sender: first a state reset (stale_s), then unplugging the virtual DS4 (unplug_s)."""
+    """Silence from the sender: first a state reset (stale_s), then unplugging the virtual pad (unplug_s)."""
     for i in range(C.NUM_PADS):
         silent = now - S.last_seen[i]
         if S.alive[i] and silent > C.STALE_S:
@@ -774,7 +774,7 @@ def check_stale(now: float) -> None:
             ev.warn(_("{pad}: przerwa w sygnale ponad {s} s").format(pad=ev.pad_name(i), s=f"{C.STALE_S:g}"))
             clear_slot(i)
         if S.want[i].is_set() and silent > C.UNPLUG_S:
-            print(f"Controller {i}: no data for {C.UNPLUG_S}s - unplugging virtual DS4")
+            print(f"Controller {i}: no data for {C.UNPLUG_S}s - unplugging the virtual pad")
             ev.warn(_("{pad}: brak sygnału przez {s} s - odłączony").format(pad=ev.pad_name(i), s=f"{C.UNPLUG_S:g}"))
             rx_swap.end(_("pad się rozłączył"))
             S.want[i].clear()

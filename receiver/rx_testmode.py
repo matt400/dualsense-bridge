@@ -220,7 +220,7 @@ def _release(s: int) -> None:
     """The slot returns to the game with a neutral report.
 
     The inputs held now are consumed (the game gets them as released until they are released), only then is the block
-    lifted - no report to the virtual DS4 carries Options + Create.
+    lifted - no report to the virtual pad carries Options + Create.
     """
     import rx_console                   # rx_console imports rx_master - import here
     hotkeys.reset(s, keep=True)

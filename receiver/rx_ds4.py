@@ -1,15 +1,15 @@
 """Receiver: virtual pads on demand.
 
-A DualSense, a DS4 or an Xbox 360 pad through HIDMaestro (rx_hm), or a DS4 / Xbox 360 pad through ViGEmBus (vgamepad) when
-HIDMaestro is not used; feedback from the game goes to rx_feedback.
+A DualSense, a DS4 or an Xbox 360 pad through HIDMaestro (rx_hm); feedback from the game goes to rx_feedback.
 
 Which virtual pad a slot gets follows the physical pad (the sender's padkind packet, settings vpad.mirror): a DualSense -> a
-DualSense, a DualShock 4 -> a DS4, an Xbox or any other pad (Switch Pro too) -> an Xbox 360 pad, all three on HIDMaestro. Without
-HIDMaestro (the vigem setting, or it failed) the DualSense becomes a ViGEm DS4 and the others their ViGEm counterparts.
+DualSense, a DualShock 4 -> a DS4, an Xbox or any other pad (Switch Pro too) -> an Xbox 360 pad. Mirror off: always a DualSense.
 
-Backend (Settings -> Pads, rx_settings.VpadConfig): auto = HIDMaestro when the DLL is there and the receiver runs as
-administrator, otherwise ViGEm; hidmaestro = like auto, but a missing / failing HIDMaestro is a warning in the log (ViGEm
-still serves as a fallback); vigem = always ViGEm. Changing the backend in the window unplugs and recreates the pads (no restart).
+HIDMaestro is the only backend: it needs administrator rights and .NET 10, and the receiver downloads the pinned version itself
+(rx_hm_update) unless the settings name an own DLL. When it cannot load (no DLL yet, no .NET, no admin, a driver error) or a pad
+cannot be created, the slot has no virtual pad: the reason goes to the log, the pad card and the Pads tab (errors, hm_note), and
+the slot tries again on the pad's next connection, after a change of the DLL path or right after a download / .NET install
+(retry_failed). Changing the DLL path in the window unplugs and recreates the pads (no restart).
 
 Fixed player order (fixed_slots): games, Steam and Windows number pads by the order in which devices appear.
 When the pad of slot 2 connects while slot 1 is empty, slot_mode decides how pad 2 stays player 2:
@@ -20,26 +20,14 @@ When the pad of slot 2 connects while slot 1 is empty, slot_mode decides how pad
 - hold: pad 2's virtual pad waits longer (HOLD_WAIT) for pad 1 and never uses a placeholder; if pad 1 does not come,
   pad 2 is plugged in alone (and may then be player 1).
 """
-import ctypes
-import gc
 import threading
 import time
-from collections.abc import Callable, Sequence
+from collections.abc import Sequence
 from typing import Any
-
-try:
-    import vgamepad as vg
-except Exception as e:      # noqa: BLE001 - no / broken ViGEmBus: vgamepad connects to it already at import
-    # the receiver must still start (from autostart nobody would see a crash): the window, DSU and mouse work, the error is in the log
-    vg = None
-    VG_ERROR: Exception | None = e      # why vgamepad did not load (shown in the log); None = it loaded
-else:
-    VG_ERROR = None
 
 import rx_events as ev
 import rx_feedback as F
 import rx_swap
-import rx_xbox
 import rx_haptics
 import rx_hm
 import rx_latency
@@ -48,55 +36,26 @@ import rx_state as S
 from rx_config import C
 from rx_i18n import _
 from proto import PK_DS4, PK_DUALSENSE, PK_OTHER, PK_XBOX
-from rx_report import build_report
 from rx_winapi import boost_thread
 
-DS4_REPORT_SIZE = 63    # bytes of the extended DS4 report that vgamepad takes
-DS4_REPORT_EX = getattr(vg, "DS4_REPORT_EX", ctypes.c_ubyte * DS4_REPORT_SIZE)
-_vcli = DS4_LIGHTBAR_COLOR = None   # without them (tests on Linux, another vgamepad version) - pad.register_notification
-if vg is not None:
-    try:
-        from vgamepad.win.vigem_commons import DS4_REPORT_EX  # type: ignore[no-redef]  # the real class replaces the fallback
-    except ImportError:
-        pass
-    try:
-        from vgamepad.win import vigem_client as _vcli  # type: ignore[no-redef]
-        from vgamepad.win.vigem_commons import DS4_LIGHTBAR_COLOR  # type: ignore[no-redef]
-    except ImportError:
-        _vcli = DS4_LIGHTBAR_COLOR = None
-VIGEM_ERROR_NONE = 0x20000000
-
 HOLD_WAIT = 6.0         # hold mode: how long a higher slot waits for the lower pads to connect before plugging in alone
-PLUG_ORDER_WAIT = 2.0   # a slot waits at most this long for earlier slots to plug their DS4 (the player order in a game)
 
 
 class Out:
     """A slot's plugged virtual pad and the buffer of its report.
 
     The report is sent by the thread that changed the state (push - without waking the slot thread), or by the slot
-    thread (a top-up after the pad_hz limit); lock: one report at a time. A pad with submit() (HIDMaestro) has its own
-    buffer at a fixed address and its own report format (build); without it this is vgamepad: the DS4 report is copied
-    into a DS4_REPORT_EX structure.
+    thread (a top-up after the pad_hz limit); lock: one report at a time. The pad (rx_hm.RawPad) owns a buffer at a fixed
+    address and its report format (build): the report is built in place and submit() hands that address to HIDMaestro, so a
+    report is neither allocated nor copied on the Python side.
     """
-    __slots__ = ("pad", "raw", "build", "rep", "ba", "view", "counter", "last", "lock")
-    rep: Any       # a DS4_REPORT_EX for a vgamepad pad, None for a pad with its own buffer (HIDMaestro)
-    view: Any      # a ctypes view of `ba` used to copy the report into `rep`, None as above
+    __slots__ = ("pad", "build", "ba", "counter", "last", "lock")
 
     def __init__(self, pad: Any) -> None:
-        """Wrap a created pad.
-
-        Pick the report builder and set up the buffer (the pad's own one, or a bytearray + a ctypes view for vgamepad).
-        """
+        """Wrap a created pad: its builder and its buffer."""
         self.pad = pad
-        self.raw = hasattr(pad, "submit")
-        self.build = getattr(pad, "build", build_report)
-        if self.raw:
-            self.rep = self.view = None
-            self.ba = pad.buf                            # the report is built directly in the pad's buffer - no copy
-        else:
-            self.rep = DS4_REPORT_EX()
-            self.ba = bytearray(DS4_REPORT_SIZE)                      # a buffer reused for every report
-            self.view = (ctypes.c_char * DS4_REPORT_SIZE).from_buffer(self.ba)
+        self.build = pad.build
+        self.ba = pad.buf
         self.counter, self.last = 0, 0.0
         self.lock = threading.Lock()
 
@@ -113,11 +72,7 @@ class Out:
             lat, s["lat"] = s["lat"], None
             blat, s["blat"] = s["blat"], None
         self.counter += 1
-        if self.raw:
-            self.pad.submit()
-        else:
-            ctypes.memmove(ctypes.addressof(self.rep), self.view, DS4_REPORT_SIZE)
-            self.pad.update_extended_report(self.rep)
+        self.pad.submit()
         self.last = time.perf_counter()
         if lat is not None or blat is not None:
             done = time.perf_counter_ns()
@@ -128,25 +83,23 @@ class Out:
 
 
 outs: list[Out | None] = []   # Out per slot or None (the virtual pad is not plugged)
-kinds: list[str | None] = []   # the virtual pad of a slot: rx_hm "hm" / "hm_ds4" / "hm_x360", ViGEm "vigem" / "x360", None (window)
+kinds: list[str | None] = []   # the virtual pad of a slot: rx_hm "hm" / "hm_ds4" / "hm_x360", None (window)
 last_family: list[int] = []   # the family (PK_*) of the physical pad a slot last had: placeholders and a pad before its padkind
 holding: set[int] = set()   # placeholder mode: slots that stopped waiting for lower pads - the lower slots now hold the place
-failing: list[bool] = []   # the slot cannot create a pad (a backend error) - higher slots do not wait for it
+failing: list[bool] = []   # the slot could not create a pad - higher slots do not wait for it; it tries again on the next connection
+errors: list[str] = []    # per slot: why its pad has no virtual pad ("" = none), for the pad card
 interval = 0.0            # 1 / pad_hz
-gen = 0                   # a backend change in the settings: plugged pads unplug and are created again in the new one
-hm_note: str | None = None   # the last reason HIDMaestro is not used (window: the Pads tab)
-_hm_warned: str | None = None   # this reason has already reached the log (no repeats on every connection)
+gen = 0                   # another DLL in the settings: plugged pads unplug and are created again with it
+retry_gen = 0             # retry_failed(): failed slots try again now instead of on the pad's next connection
+hm_note: str | None = None   # the last reason HIDMaestro could not load (window: the Pads tab, the pad cards)
+_hm_warned: str | None = None   # this reason has already reached the console (no repeats on every connection)
 
-LABELS = {"hm": "DualSense (HIDMaestro)", "hm_ds4": "DS4 (HIDMaestro)", "hm_x360": "Xbox 360 (HIDMaestro)",
-          "vigem": "DS4 (ViGEmBus)", "x360": "Xbox 360 (ViGEmBus)"}
+LABELS = {"hm": "DualSense (HIDMaestro)", "hm_ds4": "DS4 (HIDMaestro)", "hm_x360": "Xbox 360 (HIDMaestro)"}
 KIND_WAIT_S = 0.1      # how long a connecting pad's slot waits for the padkind packet (it follows the ident packet within milliseconds)
 
 
 def init() -> None:
-    """Prepare the per-slot lists, the minimum report interval (1 / pad_hz) and hook push into S.notify.
-
-    Warn about a missing vgamepad / ViGEmBus.
-    """
+    """Prepare the per-slot lists, the minimum report interval (1 / pad_hz) and hook push into S.notify."""
     global interval
     F.init()
     n = C.NUM_PADS
@@ -154,20 +107,16 @@ def init() -> None:
     kinds[:] = [None] * n
     last_family[:] = [PK_DUALSENSE] * n
     failing[:] = [False] * n
+    errors[:] = [""] * n
     interval = 1.0 / C.PAD_HZ if C.PAD_HZ else 0.0
     S.push = push
-    if VG_ERROR is not None:
-        print(f"WARNING: vgamepad / ViGEmBus unavailable ({VG_ERROR!r}) - no virtual DS4 pads (install ViGEmBus); "
-              "window, DSU and touchpad mouse still work")
-    if ctypes.sizeof(DS4_REPORT_EX) < DS4_REPORT_SIZE:
-        print(f"WARNING: DS4_REPORT_EX smaller than {DS4_REPORT_SIZE} bytes - report may not work")
 
 
 def push(idx: int) -> None:
     """A slot state change (S.notify).
 
-    The report to ViGEm at once in the thread that brought it (usually the network thread) - without switching to the
-    slot thread. Too early per pad_hz, the DS4 not plugged or busy with another report -> the slot thread sends the
+    The report to HIDMaestro at once in the thread that brought it (usually the network thread) - without switching to the
+    slot thread. Too early per pad_hz, the virtual pad not plugged or busy with another report -> the slot thread sends the
     freshest state (changes within the pad_hz window merge into one report, nothing is lost).
     """
     v = rx_swap.route(idx)                   # the virtual pad fed by this physical pad (the partner's while the players are swapped)
@@ -182,38 +131,9 @@ def push(idx: int) -> None:
         S.wake[v].clear()                    # the report below already contains this change
         o.send(v)
     except Exception:  # noqa: BLE001 - any report error goes to the slot thread, which logs it
-        S.wake[v].set()                      # a ViGEm error will be handled (and logged) by the slot thread
+        S.wake[v].set()                      # a HIDMaestro error will be handled (and logged) by the slot thread
     finally:
         o.lock.release()
-
-
-def notification_type(lightbar_type: Any) -> Any:
-    """The ViGEm callback type for a DS4 as in ViGEmClient.h.
-
-    (client, target, large motor, small motor, DS4_LIGHTBAR_COLOR by value, data). vgamepad declares the colour as a
-    byte - ctypes then passed a number instead of the colour.
-    """
-    factory = getattr(ctypes, "WINFUNCTYPE", ctypes.CFUNCTYPE)      # CALLBACK = __stdcall (on x64 the same as cdecl)
-    return factory(None, ctypes.c_void_p, ctypes.c_void_p, ctypes.c_ubyte, ctypes.c_ubyte, lightbar_type, ctypes.c_void_p)
-
-
-def register_feedback(pad: Any, cb: Callable[..., None], vcli: Any = None, lightbar_type: Any = None) -> None:
-    """Rumble and lightbar colour from the game -> cb.
-
-    Directly through ViGEmClient with the real colour type; without access to it - through vgamepad (rumble works, the
-    game colour is unknown). The reference to the callback stays in pad.cmp_func (collected by the GC = a process crash
-    on the first rumble).
-    """
-    vcli = vcli or _vcli
-    lightbar_type = lightbar_type or DS4_LIGHTBAR_COLOR
-    if vcli is None or lightbar_type is None or not hasattr(pad, "_devicep"):
-        pad.register_notification(cb)
-        return
-    fn = notification_type(lightbar_type)(cb)
-    pad.cmp_func = fn
-    err = vcli.vigem_target_ds4_register_notification(pad._busp, pad._devicep, fn, None)
-    if err != VIGEM_ERROR_NONE:
-        raise OSError(f"vigem_target_ds4_register_notification = {err:#x}")
 
 
 def fixed_slots() -> bool:
@@ -271,7 +191,7 @@ def needed(idx: int) -> bool:
     return placeholders() and any(j in holding or S.plugged[j] for j in range(idx + 1, len(S.want)))
 
 
-def wait_turn(idx: int, timeout: float = PLUG_ORDER_WAIT) -> bool:
+def wait_turn(idx: int, timeout: float = rx_hm.ORDER_WAIT) -> bool:
     """Virtual pads are plugged in slot order.
 
     Windows / Steam / XInput number players by the order in which devices appear, so slot 0 (the same pad thanks to the
@@ -286,14 +206,14 @@ def wait_turn(idx: int, timeout: float = PLUG_ORDER_WAIT) -> bool:
     return False
 
 
-def backend_changed(old: rx_settings.Settings, new: rx_settings.Settings) -> None:
-    """Settings: another backend / DLL -> pads are created again; another order / mirror -> the slot threads check it at once.
+def vpad_changed(old: rx_settings.Settings, new: rx_settings.Settings) -> None:
+    """Settings: another DLL -> pads are created again; another order / mirror -> the slot threads check it at once.
 
     The mirror switch does not bump ``gen``: _pump re-plugs only the slots whose virtual pad really changes (an Xbox / DS4 pad);
     a DualSense keeps its virtual pad.
     """
     global gen, _hm_warned
-    if (old.vpad.backend, old.vpad.hm_dll) != (new.vpad.backend, new.vpad.hm_dll):
+    if old.vpad.hm_dll != new.vpad.hm_dll:
         rx_hm.reset()
         _hm_warned = None
         gen += 1
@@ -302,92 +222,73 @@ def backend_changed(old: rx_settings.Settings, new: rx_settings.Settings) -> Non
             w.set()
 
 
-rx_settings.on_change(backend_changed)
+rx_settings.on_change(vpad_changed)
 
 
-def _note_hm(text: str, warn: bool) -> None:
-    """The reason for working without HIDMaestro: the window (hm_note) and once in the log (a warning or information)."""
+def retry_failed() -> None:
+    """HIDMaestro may work now (a download or a .NET install finished): slots without a virtual pad try again at once.
+
+    Plugged pads are not touched (no re-plug during a game); only the slots that are waiting for their pad's next connection.
+    """
+    global retry_gen, _hm_warned
+    rx_hm.reset()
+    _hm_warned = None
+    retry_gen += 1
+    if S.wake:
+        for w in S.wake:
+            w.set()
+
+
+def _note_hm(text: str) -> None:
+    """Why HIDMaestro cannot load: kept for the window (hm_note) and printed to the console once per reason.
+
+    The event log gets it from the slot that needed a pad (_slot_error), so a reason nobody hit (no pad connected) stays quiet.
+    """
     global hm_note, _hm_warned
     hm_note = text
-    if text == _hm_warned:
-        return
-    _hm_warned = text
-    print(f"HIDMaestro not used: {text}")
-    (ev.warn if warn else ev.info)(_("HIDMaestro nieużywany - wirtualne pady przez ViGEmBus: {why}").format(why=text))
+    if text != _hm_warned:
+        _hm_warned = text
+        print(f"HIDMaestro unavailable: {text}")
 
 
 def hm_auto_enabled() -> bool:
-    """Downloading HIDMaestro from GitHub: the backend uses it, the automatic mode is on and there is no own DLL path."""
+    """Downloading HIDMaestro from GitHub: the automatic mode is on and there is no own DLL path."""
     cfg = rx_settings.cur.vpad
-    return cfg.backend != "vigem" and cfg.hm_auto and not cfg.hm_dll
+    return cfg.hm_auto and not cfg.hm_dll
 
 
 def hm_installed(tag: str) -> None:
     """rx_hm_update downloaded a new version.
 
-    Nothing was loaded -> the next pad connection already goes through HIDMaestro (plugged pads stay - no switching
-    during a game); an older one is loaded -> the new one after a restart.
+    Nothing was loaded -> the slots waiting for HIDMaestro create their pads now; an older one is loaded -> the new one after a
+    restart (the CLR keeps one version per process).
     """
-    global _hm_warned
     if rx_hm.loaded() is None:
-        rx_hm.reset()
-        _hm_warned = None
-        ev.info(_("HIDMaestro {v} pobrany - pady przejdą na DualSense przy następnym połączeniu").format(v=tag))
+        ev.info(_("HIDMaestro {v} pobrany - wirtualne pady powstają teraz").format(v=tag))
+        retry_failed()
     else:
         ev.info(_("HIDMaestro {v} pobrany - zadziała po restarcie receivera").format(v=tag))
 
 
 def hm_backend() -> rx_hm.Backend | None:
-    """-> the HIDMaestro backend or None (the vigem setting or HIDMaestro unavailable - the reason in hm_note)."""
+    """-> the HIDMaestro backend, or None when it cannot load (the reason in hm_note)."""
     global hm_note
-    cfg = rx_settings.cur.vpad
-    if cfg.backend == "vigem":
-        hm_note = None
-        return None
     try:
-        b = rx_hm.get(cfg.hm_dll)
+        b = rx_hm.get(rx_settings.cur.vpad.hm_dll)
     except rx_hm.HMError as e:
-        # auto without a DLL is an ordinary situation (HIDMaestro not installed) - information only
-        _note_hm(str(e), warn=not (e.missing and cfg.backend == "auto"))
+        _note_hm(_("HIDMaestro jest jeszcze pobierany") if e.missing and hm_auto_enabled() else str(e))
         return None
     hm_note = None
     return b
 
 
-def no_hm_reason(backend: str) -> str:
-    """Why what only HIDMaestro can do does not work with `backend` (the window's choice, maybe not saved yet); "" when it can.
-
-    "vigem" rules it out by itself. With the other choices the receiver may have fallen back to ViGEm: hm_note then says why.
-    """
-    if backend == "vigem":
-        return _("wybrany backend to ViGEmBus (zakładka Pady)")
-    if hm_note:
-        return _("HIDMaestro nieużywany: {why}").format(why=hm_note)
-    return ""
+def no_hm_reason() -> str:
+    """Why HIDMaestro does not work right now ("" when it does or nothing has tried it yet): for the window's notes."""
+    return _("HIDMaestro nie działa: {why}").format(why=hm_note) if hm_note else ""
 
 
-def vigem_pad(idx: int) -> Any:
-    """Create a ViGEm virtual DS4 and register its rumble / lightbar callback (a failed registration is only reported)."""
-    if vg is None:
-        raise RuntimeError(f"vgamepad / ViGEmBus: {VG_ERROR!r}")
-    pad = vg.VDS4Gamepad()
-    try:
-        register_feedback(pad, F.cbs[idx])
-    except Exception as e:  # noqa: BLE001 - the pad still works without feedback, so only report
-        print(f"Rumble/lightbar notification unavailable for pad {idx}: {e!r}")
-    return pad
-
-
-def xbox_pad(idx: int) -> rx_xbox.XboxPad:
-    """Create a ViGEm virtual Xbox 360 pad and register its rumble callback (a failed registration is only reported)."""
-    if vg is None:
-        raise RuntimeError(f"vgamepad / ViGEmBus: {VG_ERROR!r}")
-    pad = rx_xbox.XboxPad(vg.VX360Gamepad())
-    try:
-        pad.register_feedback(F.cbs[idx])
-    except Exception as e:  # noqa: BLE001 - the pad still works without feedback, so only report
-        print(f"Rumble notification unavailable for pad {idx}: {e!r}")
-    return pad
+class NoBackendError(RuntimeError):
+    """HIDMaestro cannot load, so no virtual pad can be created; the message is the reason (hm_note)."""
 
 
 def physical_family(idx: int) -> int:
@@ -439,40 +340,22 @@ def _hm_pad(hm: rx_hm.Backend, idx: int, family: int) -> tuple[Any, str]:
 
 
 def create_pad(idx: int) -> tuple[Any, str]:
-    """-> (pad, kind).
+    """-> (pad, kind): the virtual pad follows the physical one (virtual_family): a DualSense, a DS4 or an Xbox 360 pad.
 
-    The virtual pad follows the physical one (virtual_family): a DualSense, a DS4 or an Xbox 360 pad on HIDMaestro. A HIDMaestro
-    creation error = this pad through ViGEm (log), the next connection tries HIDMaestro again (PnP errors can be transient).
-    Without HIDMaestro a DualShock 4 gets a ViGEm DS4, an Xbox or other pad a ViGEm Xbox 360 pad, a DualSense a ViGEm DS4.
+    Raises:
+        NoBackendError: HIDMaestro cannot load (the reason is the message).
+        Exception: HIDMaestro / .NET refused to create the device (rx_hm.describe_error makes it readable).
     """
     family = virtual_family(idx)
     hm = hm_backend()
-    if hm is not None:
-        try:
-            return _hm_pad(hm, idx, family)
-        except Exception as e:  # noqa: BLE001 - any HIDMaestro / .NET failure falls back to ViGEm
-            _note_hm(_("tworzenie pada: {err}").format(err=rx_hm.describe_error(e)), warn=True)
-    if vg is not None and family in (PK_XBOX, PK_OTHER):
-        try:
-            return xbox_pad(idx), "x360"
-        except Exception as e:  # noqa: BLE001 - ViGEmBus refused (driver gone, no free target): the pad still works as a DS4
-            print(f"Controller {idx}: virtual Xbox 360 failed ({e!r}) - using a DS4")
-    return vigem_pad(idx), "vigem"
+    if hm is None:
+        raise NoBackendError(hm_note or _("HIDMaestro nie działa"))
+    return _hm_pad(hm, idx, family)
 
 
 def close_pad(pad: Any) -> None:
-    """HIDMaestro: Dispose removes the device. vgamepad.
-
-    Unregister the callback; the device is unplugged by the destructor (the last reference disappears at the caller,
-    then gc.collect).
-    """
-    if hasattr(pad, "close"):
-        pad.close()
-        return
-    try:
-        pad.unregister_notification()
-    except Exception:  # noqa: BLE001, S110 - best effort: the pad may already be gone
-        pass
+    """Remove the virtual device: HIDMaestro's Dispose takes it out of the system at once."""
+    pad.close()
 
 
 def _pump(idx: int, o: Out, my_gen: int, family: int) -> None:
@@ -508,20 +391,49 @@ def _publish(idx: int, pad: Any, kind: str) -> Out:
     outs[idx] = o          # before the flag: whoever sees S.plugged (the window, tests) also finds the pad
     S.plugged[idx] = True
     failing[idx] = False
+    errors[idx] = ""
     role = "" if S.want[idx].is_set() else " (placeholder - keeps player order)"
     print(f"Controller {idx}: virtual {LABELS[kind]} plugged in{role}")
     S.wake[idx].set()   # send the current state at once
     return o
 
 
-def _slot_error(idx: int, e: Exception, last_err: str | None) -> str:
-    """Report a virtual pad error once per distinct message; -> the message to remember."""
-    err_str = repr(e)
+def _create_failed(idx: int, e: Exception) -> None:
+    """A pad could not be created: say why in the console, the event log and the pad card (errors), once per attempt.
+
+    Attempts happen only on a connection, a DLL change or retry_failed(), so the log gets one line per try, not one per second.
+    """
+    why = str(e) if isinstance(e, NoBackendError) else rx_hm.describe_error(e)
+    errors[idx] = why
+    failing[idx] = True
+    print(f"Controller {idx}: no virtual pad - {why}; the next connection of the pad tries again")
+    ev.error(_("{pad}: brak wirtualnego pada - {err}. Następne połączenie pada spróbuje ponownie.").format(
+        pad=ev.pad_name(idx), err=why))
+
+
+def _pad_failed(idx: int, e: Exception, last_err: str | None) -> str:
+    """A plugged pad stopped working (a submit raised): report it once per distinct message; -> the message to remember."""
+    err_str = rx_hm.describe_error(e)
     if err_str != last_err:
-        print(f"Slot {idx}: virtual pad error: {e!r} (is ViGEmBus installed?)")
-        ev.error(_("{pad}: błąd wirtualnego pada: {err} (czy ViGEmBus jest zainstalowany?)").format(
-            pad=ev.pad_name(idx), err=err_str))
+        print(f"Controller {idx}: virtual pad error: {err_str}")
+        ev.error(_("{pad}: błąd wirtualnego pada: {err}").format(pad=ev.pad_name(idx), err=err_str))
     return err_str
+
+
+def _connection(idx: int) -> float | None:
+    """The time the slot's pad connected (S.connected_at): a new value = a new connection, None = no pad (or a placeholder)."""
+    return S.connected_at[idx] if idx < len(S.connected_at) else None
+
+
+def _wait_next_connection(idx: int, my_gen: int, my_retry: int, conn: float | None) -> None:
+    """After a failed creation: wait for the pad's next connection, a DLL change or retry_failed().
+
+    A connection is seen by its time (``conn``), so a pad that leaves and comes back between two checks still counts. A
+    placeholder slot waits until no higher slot needs it any more.
+    """
+    while (not S.stop.is_set() and needed(idx) and gen == my_gen and retry_gen == my_retry
+           and _connection(idx) == conn):
+        S.stop.wait(0.25)
 
 
 def _release_slot(idx: int) -> None:
@@ -542,11 +454,30 @@ def _close_quietly(idx: int, pad: Any) -> None:
         print(f"Controller {idx}: unplug error: {e!r}")
 
 
+def _try_create(idx: int) -> tuple[Any, str, int] | None:
+    """Create the slot's virtual pad: -> (pad, kind, family), or None after a failure (already reported by _create_failed)."""
+    if rx_hm.loaded() is None:
+        rx_hm.reset()                        # a new connection: a reason remembered from the last try is tried again
+    errors[idx] = ""
+    try:
+        F.reset(rx_swap.route(idx))          # the game feedback of this virtual pad lives with the physical pad it is fed by
+        wait_kind(idx)
+        family = virtual_family(idx)
+        pad, kind = create_pad(idx)
+    except Exception as e:  # noqa: BLE001 - any HIDMaestro / .NET / driver error: report, wait for the next connection
+        holding.discard(idx)                 # lower slots need no placeholder for a pad that is not there
+        rx_haptics.detach(idx)
+        _create_failed(idx, e)
+        return None
+    return pad, kind, family
+
+
 def slot_thread(idx: int) -> None:
     """The virtual pad exists while needed(idx) (the physical pad is connected or a placeholder for the fixed order).
 
-    Event-driven: sleeps until data arrives, sends the freshest state, at most pad_hz. On any error the pad is unplugged
-    and retried after a second; the pad is always unplugged and the game feedback reset in the end.
+    Event-driven: sleeps until data arrives, sends the freshest state, at most pad_hz. A pad that cannot be created (HIDMaestro
+    does not load, the driver refuses the device) waits for the pad's next connection; a plugged pad that fails is unplugged and
+    created again after a second. The pad is always unplugged and the game feedback reset in the end.
     """
     last_err: str | None = None
     while len(outs) <= idx:                   # without init() (tests) - the slot thread must not fail on an empty list
@@ -554,6 +485,7 @@ def slot_thread(idx: int) -> None:
         kinds.append(None)
         last_family.append(PK_DUALSENSE)
         failing.append(False)
+        errors.append("")
     boost_thread()
     while not S.stop.is_set():
         if not (S.want[idx].wait(0.25) or needed(idx)):
@@ -561,35 +493,32 @@ def slot_thread(idx: int) -> None:
         if S.stop.is_set():
             break
         pad = o = None
-        my_gen = gen
+        my_gen, my_retry, conn = gen, retry_gen, _connection(idx)
         if idx and not hold_for_lower(idx):
             continue
-        order = rx_hm.ORDER_WAIT if rx_settings.cur.vpad.backend != "vigem" else PLUG_ORDER_WAIT
-        if idx and not wait_turn(idx, order):
+        if idx and not wait_turn(idx, rx_hm.ORDER_WAIT):
             print(f"Controller {idx}: earlier slot not ready - plugging in anyway (player order may differ)")
+        made = _try_create(idx)
+        if made is None:
+            _wait_next_connection(idx, my_gen, my_retry, conn)
+            continue
+        pad, kind, family = made
         try:
-            F.reset(rx_swap.route(idx))          # the game feedback of this virtual pad lives with the physical pad it is fed by
-            wait_kind(idx)
-            family = virtual_family(idx)
-            pad, kind = create_pad(idx)
             o = _publish(idx, pad, kind)
             last_err = None
             _pump(idx, o, my_gen, family)
-        except Exception as e:  # noqa: BLE001 - any backend / driver error: unplug and retry, never kill the thread
-            failing[idx] = True
-            last_err = _slot_error(idx, e, last_err)
+        except Exception as e:  # noqa: BLE001 - the plugged pad failed: unplug, create it again in a second, never kill the thread
+            last_err = _pad_failed(idx, e, last_err)
             # want stays: another attempt in a moment in the same loop. Clearing it pretended the pad disconnected -
             # the next packet "connected" it again (rx_console.pad_connected: console mode auto-ON every second)
             S.stop.wait(1.0)
         finally:
             holding.discard(idx)
             _release_slot(idx)
-            if pad is not None:
-                o = None                         # drop our references first: vgamepad unplugs in the destructor
-                _close_quietly(idx, pad)
-                pad = None
-                gc.collect()
-                print(f"Controller {idx}: virtual pad unplugged")
+            o = None
+            _close_quietly(idx, pad)
+            pad = None
+            print(f"Controller {idx}: virtual pad unplugged")
             rx_haptics.detach(idx)
             # rumble and colour from the game belong to the unplugged pad: the next pad in this slot must not get the game's old
             # rumble (refreshed every 0.5 s) before its own virtual pad exists - or forever, if creating it fails

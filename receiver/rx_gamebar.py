@@ -1,6 +1,6 @@
 r"""Receiver: get rid of the "Select an app to open this ms-gamebar link" popup (Windows, HKCU registry, no admin needed).
 
-Why it happens: Windows treats the PS button of the virtual DS4 as the Xbox / Guide button and tries to open the Xbox
+Why it happens: Windows treats the PS button of the virtual pad as the Xbox / Guide button and tries to open the Xbox
 Game Bar (the ms-gamebar: link). When Game Bar is uninstalled nobody handles that link, so every PS press brings up the
 app chooser. Win+G (the "gamebar" action on a long PS press) does the same through ms-gamingoverlay:.
 

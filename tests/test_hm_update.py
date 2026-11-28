@@ -207,22 +207,24 @@ check(U._load_pin() == (REAL_PIN[0], REAL_PIN[1], ""), "the hm_pin.json shipped 
 U.PINNED_TAG, U.PINNED_SHA256, U.PIN_ERROR = real_vars
 U.PINNED_TAG, U.PINNED_SHA256 = REAL_PIN
 
-# ---------- receiver: turning auto-download on / off, backend change after the download ----------
+# ---------- receiver: turning auto-download on / off, the slots waiting for HIDMaestro after the download ----------
 import rx_ds4, rx_settings
 from dataclasses import replace
 def vpad(**kw):
     rx_settings.apply(replace(rx_settings.cur, vpad=replace(rx_settings.VpadConfig(), **kw)))
 vpad()
 check(rx_ds4.hm_auto_enabled(), "download on by default")
-for kw in ({"backend": "vigem"}, {"hm_auto": False}, {"hm_dll": "C:\\HM"}):
+for kw in ({"hm_auto": False}, {"hm_dll": "C:\\HM"}):
     vpad(**kw)
     check(not rx_ds4.hm_auto_enabled(), f"no download: {kw}")
 vpad()
 import rx_events as ev
 seq = ev.since(0)[-1].seq if ev.since(0) else 0
 rx_hm._loaded = None
+retry = rx_ds4.retry_gen
 rx_ds4.hm_installed("v1.13.0")
-check(any("następnym połączeniu" in e.text for e in ev.since(seq)), "nothing loaded: HIDMaestro from the next connection")
+check(any("powstają teraz" in e.text for e in ev.since(seq)) and rx_ds4.retry_gen == retry + 1,
+      "nothing loaded: the slots without a virtual pad try again at once")
 rx_hm._loaded = object()
 seq = ev.since(0)[-1].seq if ev.since(0) else 0
 rx_ds4.hm_installed("v1.14.0")
@@ -394,6 +396,12 @@ try:
           f"a failed load: marked bad and the error says so: {out}")
     check(U.restart_tag() == "v1.0.0", "after the failure (nothing loaded) the restart offers the previous version")
     rx_hm.reset()
+    try:
+        rx_hm.get("")
+        check(False, "after a failed version get() must not try the previous one in this process")
+    except rx_hm.HMError as e:
+        check("v1.1.0" in str(e) and "restart" in str(e) and not e.missing,
+              f"after a failed version: no second CLR load, the window and log say to restart ({e})")
     for flags in ({"need_dotnet": True}, {"missing": True}):
         err = rx_hm.HMError("no .NET", **flags)
         check(rx_hm._load_failed(old_dll, err) is err, f"{flags}: not the fault of the version, not marked")

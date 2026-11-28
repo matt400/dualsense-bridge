@@ -141,7 +141,7 @@ rx_net.handle(T_STATE2, 0, cod.pack(T_STATE2, 0, *st2, 1, 5, 5), arr + 10)
 assert S.states[0]["lat"] == (arr, 900, 100, 400), "the measurement of the oldest unsent change stays"
 rx_net.clear_slot(0)
 assert S.states[0]["lat"] is None and not S.alive[0]
-ok("handle: measurement from state2 into the slot state (rx_ds4 ends it in ViGEm), slot clearing")
+ok("handle: measurement from state2 into the slot state (rx_ds4 ends it at the HIDMaestro submit), slot clearing")
 
 # ---------- trigger resistance: normalization, profile, sending from the feedback loop ----------
 assert normalize_triggers({"l2": {"start": 15, "force": 99}, "r2": {"force": 0}, "x": {}}) == \
@@ -191,30 +191,22 @@ S.sender_info[0] = (proto.SENDER_VERSION, 7, 0); assert ST.triggers_status(0) ==
 S.alive[0] = False; S.sender_info[0] = None; assert ST.triggers_status(0) == ("", "")
 ok("resistance status: unknown / no HID / works / pad not connected")
 
-# ---------- attaching the virtual DS4: a change from before it is not latency ----------
+# ---------- attaching the virtual pad: a change from before it is not latency ----------
 import threading
 import rx_ds4
 
 
-class SlowPad:                                            # tworzenie DS4 w ViGEm trwa (tu 0.3 s)
-    def __init__(self):
+class SlowPad(FakePad):                                   # creating a PnP device takes time (here 0.3 s)
+    def __init__(self, *a):
         time.sleep(0.3)
-
-    def register_notification(self, cb):
-        pass
-
-    def unregister_notification(self):
-        pass
-
-    def update_extended_report(self, rep):
-        pass
+        super().__init__(*a)
 
 
-rx_ds4.vg.VDS4Gamepad = SlowPad
+fake_hm(SlowPad)
 rx_ds4.init()
 L.clear(0); L.reset_buttons(0)
 arr = time.perf_counter_ns()
-with S.lock:                                              # the first state after connecting, before the DS4 exists
+with S.lock:                                              # the first state after connecting, before the virtual pad exists
     S.states[0]["lat"] = (arr, 500, LAT_NONE, 800)
     S.states[0]["blat"] = (arr, 500, LAT_NONE, 800)
 S.want[0].set()
@@ -226,7 +218,7 @@ while not S.plugged[0] and time.monotonic() < end:
 time.sleep(0.05)
 S.want[0].clear(); S.wake[0].set(); t.join(2)
 assert S.plugged[0] is False and not L._samples.get(0) and not L._buttons.get(0), \
-    "the DS4 creation time does not go into the measurement (a max / mean jump after every connection)"
+    "the pad creation time does not go into the measurement (a max / mean jump after every connection)"
 S.push = None
-ok("virtual DS4: a change from before attaching is not a latency sample")
+ok("virtual pad: a change from before attaching is not a latency sample")
 print("FEATURES OK")

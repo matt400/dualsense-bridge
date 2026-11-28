@@ -2,49 +2,38 @@
 
 [English](FEATURES.md) | **Polski**
 
-- **Wirtualny DualSense** (HIDMaestro) albo **DS4** (ViGEmBus) z przyciskami, gałkami, spustami, touchpadem,
-  żyroskopem, wibracjami i kolorem lightbara z gry. Ustawienia → Pady: `auto` (HIDMaestro, gdy jest DLL i receiver
-  działa jako administrator, inaczej ViGEmBus), `hidmaestro` (to samo, ale brak HIDMaestro to ostrzeżenie w dzienniku)
-  albo `vigem`. HIDMaestro pobiera się sam z GitHuba - wersja przypięta w `receiver/hm_pin.json` (stały link, sprawdzany SHA-256 każdego pliku), więc wydanie, które autor
-  opublikuje później, nie instaluje się samo; przypięcie przesuwa się razem z aktualizacją receivera (tylko DLL i jej zależności z zipa wydania, przez HTTP Range), a
-  receiver uruchamia się jako administrator (UAC; zadanie autostartu z najwyższymi uprawnieniami). Zmiana działa od razu (pady powstają od nowa). Błąd HIDMaestro przy tworzeniu pada = ten pad przez
-  ViGEmBus i ostrzeżenie w dzienniku. Karta pada (ikona touchpada) pokazuje, jakim padem jest slot.
+- **Wirtualne pady przez HIDMaestro** - DualSense, DualShock 4 albo pad Xbox 360, z przyciskami, gałkami, spustami,
+  touchpadem, żyroskopem, wibracjami z gry i kolorem lightbara, a do tego wszystko, co dodaje DualSense: efekty spustów
+  adaptacyjnych, diody graczy i dioda mute ustawiane przez grę, przycisk mute jako przycisk, haptyka HD z gry i głośnik pada
+  (opcjonalnie, pad złożony). HIDMaestro to jedyny backend: wymaga uprawnień administratora i .NET 10 (Ustawienia → Pady
+  proponują instalację). Pobiera się sam z GitHuba - wersja przypięta w `receiver/hm_pin.json` (stały link, sprawdzany
+  SHA-256 każdego pliku), więc wydanie, które autor opublikuje później, nie instaluje się samo; przypięcie przesuwa się razem
+  z aktualizacją receivera (tylko DLL i jej zależności z zipa wydania, przez HTTP Range), a receiver uruchamia się jako
+  administrator (UAC; zadanie autostartu z najwyższymi uprawnieniami). Własna `HIDMaestro.Core.dll` (Ustawienia → Pady)
+  działa od razu (pady powstają od nowa). Karta pada (ikona touchpada) pokazuje, jakim padem jest slot.
 
-  Co działa z którym backendem (reszta mostu od niego nie zależy):
-
-  | | HIDMaestro (DualSense) | ViGEmBus (DS4) |
-  |---|:---:|:---:|
-  | Przyciski, gałki, spusty, touchpad, żyroskop | ✅ | ✅ |
-  | Wibracje z gry | ✅ | ✅ |
-  | Kolor lightbara ustawiony przez grę | ✅ | ✅ |
-  | Efekty spustów adaptacyjnych ustawione przez grę | ✅ | ❌ (tylko z profilu, ustawia je nadajnik) |
-  | Diody graczy i dioda mute ustawione przez grę | ✅ | ❌ |
-  | Przycisk mute jako przycisk dla gry | ✅ | ❌ |
-  | Haptyka HD z gry i głośnik pada | ✅ (opcjonalnie, wymaga pada złożonego) | ❌ |
-  | Serwer DSU, touchpad jako mysz, profile, remap, skróty | ✅ | ✅ |
-  | Wymaga | administratora, .NET 10, sterownika HIDMaestro | sterownika ViGEmBus; bez administratora |
-  | Rozwój | aktywny | porzucony przez autora, bez aktualizacji - zapas |
-
-  Gdy nie działa HIDMaestro (wybrany ViGEmBus albo zejście na niego), okno ustawień wyszarza to, co potrafi tylko on -
-  haptykę z gry i głośnik (przyciski testów dalej działają) oraz, przy wybranym ViGEmBus, pola pobierania i DLL
-  HIDMaestro - i mówi dlaczego.
+  Gdy HIDMaestro nie może działać (jeszcze się pobiera, brak .NET 10, brak uprawnień administratora, błąd sterownika) albo
+  odmawia utworzenia pada, wirtualnego pada nie ma i nie ma zapasu: karta pada pokazuje „Brak wirtualnego pada” z powodem,
+  Ustawienia → Pady go podają, a dziennik dostaje błąd. Pad próbuje ponownie przy następnym połączeniu albo od razu po
+  pobraniu HIDMaestro lub instalacji .NET 10. W tym czasie okno ustawień wyszarza to, co wymaga HIDMaestro - haptykę z gry
+  i głośnik (przyciski testów dalej działają) oraz touchpad ze sterownika - i mówi dlaczego.
 - **DualShock 4, Xbox i inne pady** obok DualSense (nadajnik v18+). Nadajnik rozpoznaje pad po USB id (DualSense, DualShock 4,
   Xbox 360 / One / Series, Switch Pro; nieznany pad, który nazywa się „Xbox”, liczy się jako Xbox) i tłumaczy go na jeden układ, którym
   mówi cały most, więc remapowanie, profile, skróty i okno działają dla każdego pada. Prawa gałka i spusty są wyszukiwane z tego, co
   zgłasza sterownik jądra (xpad, xpadneo, hid-microsoft, hid-sony, hid-playstation i hid-nintendo różnią się tym, gdzie je trzymają);
   przyciski X / Y z Xboxa trafiają na kwadrat / trójkąt wg położenia; krzyżak lub spusty będące przyciskami (Switch Pro) stają się hatem
-  i pełnymi spustami. Nadajnik mówi receiverowi, czym jest pad (pakiet `padkind`), a wirtualny pad za nim idzie - **DualSense → DualSense**
-  (HIDMaestro, a bez niego DS4), **DualShock 4 → DS4** (ViGEmBus), **Xbox / inny → Xbox 360** (ViGEmBus), więc gra pokazuje właściwe ikony
-  przycisków. Bez ViGEmBus pad Xbox lub DS4 jest obsługiwany jako DualSense. Ustawienia → Pady → „Rodzaj pada w grze” wyłącza to (zawsze
-  DualSense). Czego pad nie ma, tego nie ma: pady Xbox i inne nie mają żyroskopu, touchpada, lightbara, spustów adaptacyjnych, haptyki ani
+  i pełnymi spustami. Nadajnik mówi receiverowi, czym jest pad (pakiet `padkind`), a wirtualny pad za nim idzie - **DualSense → DualSense**,
+  **DualShock 4 → DS4**, **Xbox / inny → Xbox 360** (wszystkie trzy przez HIDMaestro), więc gra pokazuje właściwe ikony przycisków. Pad
+  Xbox 360 trafia do XInput przez towarzyszący sterownik XUSB z HIDMaestro, który oddaje też wibracje z XInput. Ustawienia → Pady → „Rodzaj
+  pada w grze” wyłącza to (zawsze DualSense). Czego pad nie ma, tego nie ma: pady Xbox i inne nie mają żyroskopu, touchpada, lightbara, spustów adaptacyjnych, haptyki ani
   głośnika; DualShock 4 ma żyroskop, touchpad i wibracje (jego lightbar działa tylko ze sterownikiem hid-playstation, który wystawia go jako diodę RGB). Wibracje tych padów idą przez sterownik
   jądra (evdev), nigdy przez raport HID DualSense.
 - **Serwer DSU (Cemuhook)** z ruchem i dotykiem dla emulatorów (Cemu, Yuzu/Ryujinx, Dolphin) na tym komputerze;
   emulator na innym urządzeniu wymaga `dsu_bind = "0.0.0.0"`.
 - **Kto obsługuje touchpad** (Ustawienia → Mysz): receiver (domyślnie, opis niżej) albo **sterownik HIDMaestro**
   (2.4.0+), który tworzy precyzyjny touchpad Windows - szybkość kursora, stuknięcia, przewijanie i gesty pochodzą wtedy
-  z ustawień Windows → Touchpad, a suwaki zakładki Mysz nie działają. Bez HIDMaestro (albo przy backendzie ViGEmBus)
-  obsługuje go receiver, a zakładka mówi dlaczego. O nowszym HIDMaestro na GitHubie informuje pasek pod nagłówkiem;
+  z ustawień Windows → Touchpad, a suwaki zakładki Mysz nie działają. Dopóki HIDMaestro nie działa, obsługuje go
+  receiver, a zakładka mówi dlaczego. O nowszym HIDMaestro na GitHubie informuje pasek pod nagłówkiem;
   instaluje się dopiero, gdy projekt przesunie przypiętą wersję.
 - **Touchpad jako mysz:** kursor, tap = lewy przycisk, przewijanie dwoma palcami, tap dwoma palcami = prawy przycisk.
   Przełączanie: PS + klik touchpada. Fizyczny klik nie przesuwa kursora: ruch z ostatnich ~80 ms przed kliknięciem
@@ -253,8 +242,8 @@
   - **Haptyka i głośnik:** haptyka gry i głośnik pada per pad (ten sam pasek wyboru pada na górze) - włączenie, siła / głośność, korektor głośnika, test (siła, głośność i korektor od razu, włączenie po ponownym połączeniu pada);
   - **Wake-on-LAN:** włączenie, przycisk do pary z PS, czas przytrzymania, MAC i broadcast (puste = automatycznie);
   - **Pady:** które karty padów pokazuje okno - dynamicznie (tylko podłączone) albo stała liczba slotów (1-4, działa
-    od razu; same sloty ustawia `pads` w `receiver.toml`, domyślnie 4) - oraz backend wirtualnych padów, HIDMaestro i
-    stała kolejność graczy;
+    od razu; same sloty ustawia `pads` w `receiver.toml`, domyślnie 4) - oraz HIDMaestro (pobieranie,
+    własna DLL, .NET 10, co działa teraz i dlaczego nie), rodzaj pada w grze i stała kolejność graczy;
   - **Okno:** ekran, na którym pojawia się okno (zawsze na środku; gdy ekranu nie ma - na dostępnym), okno na cały ekran, okno o wybranej
     rozdzielczości albo pełny ekran (też F11 i przycisk w menu bocznym), język: polski / English (zmiana po restarcie). Po przełączeniu ekranów
     (tryb konsoli, rozdzielczość / skalowanie TV) okno wraca na środek i mieści się na ekranie (zmniejszone na TV,
@@ -278,7 +267,7 @@
   - **próg niskiej baterii** jest wspólny z ostrzeżeniem na karcie pada i powiadomieniem (`low_batt` z toml to tylko
     wartość startowa).
 - **Haptyka gry (HD haptics)** (Ustawienia → Haptyka), opcja do włączenia, osobno dla każdego pada (MAC) albo domyślnie;
-  wymaga backendu HIDMaestro i nadajnika v13+:
+  wymaga wirtualnego DualSense i nadajnika v13+:
   - gra sterująca cewkami DualSense oddaje przebieg jako dźwięk na kanałach 3-4 urządzenia audio USB. Po włączeniu wirtualny
     pad powstaje z profilu `dualsense-composite` HIDMaestro (ma takie urządzenie); receiver filtruje przebieg do 3 kHz / 8 bit
     i wysyła go do nadajnika, który gra go na padzie przez Bluetooth. Paczki idą w tempie zegara audio; w ciszy nic nie
@@ -290,7 +279,7 @@
     utworzyć, pad działa jak dotąd, a dziennik zdarzeń podaje powód (bez nowej próby przez 10 minut albo do zmiany ustawienia);
   - nadajnik musi ogłaszać haptykę (v13+, zaktualizuj go z okna); „Haptyka” jest też funkcją tylko dla mastera.
 - **Głośnik pada** (Ustawienia → Haptyka i głośnik), opcja do włączenia, osobno dla każdego pada (MAC) albo
-  domyślnie; wymaga backendu HIDMaestro, nadajnika v14+ i libopus na nadajniku (`libopus0` / `opus`):
+  domyślnie; wymaga wirtualnego DualSense, nadajnika v14+ i libopus na nadajniku (`libopus0` / `opus`):
   - dźwięk gry z wyjścia „Wireless Controller” (kanały 1-2) jest miksowany do mono i przepróbkowywany 48 → 45 kHz (pad gra
     każdą ramkę przez okres raportu 10,667 ms, więc dźwięk zachowuje wysokość i tempo); nadajnik koduje go Opusem
     i gra na głośniku pada przez Bluetooth, na wspólnym zegarze z haptyką. W ciszy nic nie jest wysyłane
@@ -305,7 +294,7 @@
     wyjście, działa po ponownym połączeniu pada). Bez libopus nadajnik nie ogłasza głośnika, a haptyka działa jak dotąd;
   - „Głośnik” jest funkcją tylko dla mastera. Gniazdo słuchawkowe i mikrofon nie są obsługiwane.
 - **Przycisk mute i diody** (bez ustawień, zawsze włączone; nadajnik v15+):
-  - **przycisk mute** pada trafia na PC jako przycisk mute wirtualnego DualSense (backend HIDMaestro; backend DS4 nie ma takiego
+  - **przycisk mute** pada trafia na PC jako przycisk mute wirtualnego DualSense (wirtualny DS4 ani pad Xbox 360 nie mają takiego
     przycisku). Sterownik jądra nie zgłasza tego przycisku jako zdarzenia wejścia, tylko przełącza własny stan „wyciszony” i pokazuje
     go na diodzie pada (`*:micmute` w sysfs). Nadajnik obserwuje tę diodę i każdą jej zmianę zamienia na krótkie naciśnięcie (ok.
     80 ms). Nie da się go przemapować i nie bierze udziału w skrótach. Bez diody z jądra (starsze jądro) nadajnik zapisuje w logu
@@ -376,5 +365,7 @@
 | Diagnostyka: łącze sieciowe i Bluetooth każdego pada | Ustawienia → Tryb konsoli |
 | ![Ustawienia: pad master](img/settings_master.png) | ![Self-test pada](img/selftest.png) |
 | Ustawienia → Master | Widok Test: self-test pada (jeden przycisk, raport do skopiowania) |
+| ![Ustawienia: pady](img/settings_pads.png) | |
+| Ustawienia → Pady: HIDMaestro, podłączone teraz wirtualne pady, rodzaj pada w grze | |
 
 Zrzuty są w wersji angielskiej, z danymi-atrapą: `python3 tools/screenshots.py` (patrz [ROZWOJ.pl.md](ROZWOJ.pl.md)).

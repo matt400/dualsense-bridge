@@ -21,7 +21,7 @@ DEFAULTS: dict[str, Any] = {
     "pads": 4,               # number of slots (max 4); virtual pads are created only for connected pads (which cards the
                              # window shows: Settings -> Pads - only connected ones, or a fixed number)
     "mouse_pads": [0],       # which controllers start in mouse mode (when there is a master pad: the master has the mouse)
-    "pad_hz": 1000,          # max rate of DS4 reports (merging bursts of packets, like the sender's pad_min_dt = 1 ms);
+    "pad_hz": 1000,          # max rate of virtual pad reports (merging bursts of packets, like the sender's pad_min_dt = 1 ms);
                              # the report is sent at once from the network thread, too early -> the slot thread sends it later; 0 = no limit
     "dsu_hz": 1000,          # as above, for DSU; 0 = no limit
     "dsu_tx_interval": 0.5,  # do not send unchanged DSU more often than this
@@ -34,7 +34,7 @@ DEFAULTS: dict[str, Any] = {
     "scroll_sens": 0.6,      # two-finger scrolling (wheel units per touchpad unit); 120 = 1 notch
     "scroll_natural": False, # True = the content follows the fingers (like on a phone)
     "stale_s": 0.5,          # silence longer than this -> reset the state (anti "stuck buttons")
-    "unplug_s": 10.0,        # silence longer than this -> disconnect the virtual DS4
+    "unplug_s": 10.0,        # silence longer than this -> remove the virtual pad
     "allow": "",             # e.g. "192.168.1.50" - only packets from this IP
     "key": "",               # shared HMAC key (or the PADKEY environment variable)
     "stats": False,          # print packet statistics every 1 s
@@ -132,7 +132,7 @@ def set_autostart(on: bool) -> None:
 
 def _parse_args(argv: Sequence[str] | None) -> argparse.Namespace:
     """Define and parse the command line (the help texts are the user-facing Polish ones)."""
-    ap = argparse.ArgumentParser(description="DualSense UDP receiver -> ViGEm DS4 + DSU")
+    ap = argparse.ArgumentParser(description="DualSense UDP receiver -> HIDMaestro virtual pads + DSU")
     ap.add_argument("--config", help=f"plik konfiguracji .toml / .json (domyślnie {DEFAULT_CONFIG} obok receivera, "
                                      "jeśli jest; --config \"\" = bez pliku)")
     ap.add_argument("--allow", help="akceptuj pakiety tylko z tego IP")

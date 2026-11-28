@@ -27,7 +27,7 @@ origin, work = os.path.join(tmp, "origin"), os.path.join(tmp, "work")
 os.makedirs(origin)
 git(origin, "init", "-q", "-b", "main")
 commit(origin, "receiver/rx_x.py", "a = 1\n", "start")
-commit(origin, "receiver/requirements.txt", "vgamepad\n", "reqs")
+commit(origin, "receiver/requirements.txt", "pythonnet\n", "reqs")
 git(tmp, "clone", "-q", origin, work)
 
 r = U.update(work, pip=False)
@@ -43,7 +43,7 @@ ok("nowe commity: pobrane, liczba zmian i wersje w komunikacie, restart potrzebn
 
 called = []
 U._install_requirements = lambda root: called.append(root) or "nowe biblioteki zainstalowane"
-commit(origin, "receiver/requirements.txt", "vgamepad\npycaw\n", "deps")
+commit(origin, "receiver/requirements.txt", "pythonnet\npycaw\n", "deps")
 r = U.update(work)
 assert r.changed and called == [work] and "biblioteki" in r.text, r
 commit(origin, "receiver/rx_x.py", "a = 3\n", "no deps")
@@ -110,7 +110,7 @@ pre = os.path.join(tmp, "pre")
 git(tmp, "clone", "-q", origin, pre)
 start = git(pre, "rev-parse", "HEAD").strip()
 commit(origin, "receiver/rx_x.py", "a = 6\n", "pobrane wcześniej")
-commit(origin, "receiver/requirements.txt", "vgamepad\nnowa\n", "deps2")
+commit(origin, "receiver/requirements.txt", "pythonnet\nnowa\n", "deps2")
 git(pre, "pull", "-q", "--ff-only")                       # nowy kod na dysku, receiver dalej na `start`
 U.running, real_running = (lambda root=None: start[:7]), U.running
 called.clear()

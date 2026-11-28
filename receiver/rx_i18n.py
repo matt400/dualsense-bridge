@@ -41,12 +41,6 @@ EN: Final[dict[str, str]] = {
     "Wirtualny pad taki jak fizyczny (DualShock 4 → DS4, Xbox → Xbox 360)":
         "Virtual pad matches the physical one (DualShock 4 → DS4, Xbox → Xbox 360)",
     "RODZAJ PADA W GRZE": "PAD TYPE IN THE GAME",
-    "Włączone: pad DualSense widać w grze jako DualSense, DualShock 4 jako DS4, a pady Xbox (i inne, np. Switch Pro) jako Xbox 360 - "
-    "gra pokazuje właściwe ikony przycisków. Xbox 360 i DS4 działają przez ViGEmBus; bez niego taki pad jest widoczny jako DualSense. "
-    "Wyłączone: zawsze DualSense.":
-        "On: a DualSense shows up in the game as a DualSense, a DualShock 4 as a DS4, and Xbox pads (and others, e.g. Switch Pro) as an "
-        "Xbox 360 pad - the game shows the right button icons. Xbox 360 and DS4 pads go through ViGEmBus; without it such a pad appears "
-        "as a DualSense. Off: always a DualSense.",
     "HAPTYKA GRY": "GAME HAPTICS",
     "Haptyka gry jest tylko dla pada master (Ustawienia → Master).": "Game haptics are for the master pad only (Settings → Master).",
     "Haptyka gry (HD haptics)": "Game haptics (HD haptics)",
@@ -184,13 +178,8 @@ EN: Final[dict[str, str]] = {
         "Driver touchpad unavailable - the receiver handles it: {why}",
     "Nowa wersja HIDMaestro: {v} (receiver używa przypiętej {p}) - przyjdzie z aktualizacją receivera":
         "New HIDMaestro version: {v} (the receiver uses the pinned {p}) - it arrives with a receiver update",
-    "wybrany backend to ViGEmBus (zakładka Pady)": "the selected backend is ViGEmBus (Pads tab)",
     "Haptyka i głośnik z gry wymagają HIDMaestro (pad USB composite) - {why}. Testy działają.":
         "Game haptics and speaker need HIDMaestro (USB composite pad) - {why}. The tests work.",
-    "Bez HIDMaestro gra nie ustawi spustów adaptacyjnych, diod gracza ani diody mute i nie zagra haptyką ani głośnikiem pada.":
-        "Without HIDMaestro a game cannot set adaptive triggers, player LEDs or the mute LED, nor play haptics or the pad speaker.",
-    "Ustawienia HIDMaestro są nieaktywne: wybrany backend to ViGEmBus.":
-        "HIDMaestro settings are inactive: the selected backend is ViGEmBus.",
     "Touchpad jako dotyk DS4": "Touchpad as DS4 touch",
     "Ustawienia": "Settings",
     "Tryb konsoli, mysz touchpada, pad master, okno, język": "Console mode, touchpad mouse, master pad, window, language",
@@ -675,22 +664,11 @@ EN: Final[dict[str, str]] = {
     "{pad}: przerwa w sygnale ponad {s} s": "{pad}: signal gap over {s} s",
     "{pad}: niska bateria ({pct}%)": "{pad}: low battery ({pct}%)",
     "{pad}: akcja mastera {action} nieudana: {err}": "{pad}: master action {action} failed: {err}",
-    "{pad}: błąd wirtualnego pada: {err} (czy ViGEmBus jest zainstalowany?)":
-        "{pad}: virtual pad error: {err} (is ViGEmBus installed?)",
-    "HIDMaestro nieużywany - wirtualne pady przez ViGEmBus: {why}": "HIDMaestro not used - virtual pads via ViGEmBus: {why}",
-    "tworzenie pada: {err}": "creating the pad: {err}",
     "Autostart ustawiony na uprawnienia administratora (HIDMaestro)": "Autostart set to administrator rights (HIDMaestro)",
     "Pady": "Pads",
     "Uruchom ponownie jako administrator": "Restart as administrator",
     "Stała kolejność graczy": "Fixed player order",
     "WIRTUALNE PADY": "VIRTUAL PADS",
-    "Backend": "Backend",
-    "HIDMaestro tworzy natywny DualSense (gry widzą pada PS5) sterownikiem w trybie użytkownika - jest rozwijany. "
-    "Receiver pobiera go sam i uruchamia się jako administrator (tego wymaga tworzenie padów). ViGEmBus (DualShock 4) "
-    "nie jest już rozwijany, zostaje jako zapas.":
-        "HIDMaestro creates a native DualSense (games see a PS5 pad) with a user-mode driver - it is maintained. The "
-        "receiver downloads it by itself and runs as administrator (creating pads requires it). ViGEmBus (DualShock 4) "
-        "is no longer developed and stays as a fallback.",
     "Własna HIDMaestro.Core.dll (plik albo folder; puste = pobrana automatycznie)":
         "Own HIDMaestro.Core.dll (file or folder; empty = downloaded automatically)",
     "Pobieraj HIDMaestro automatycznie (GitHub, przypięta wersja)":
@@ -701,13 +679,9 @@ EN: Final[dict[str, str]] = {
     "Pobieranie HIDMaestro: {err}": "HIDMaestro download: {err}",
     "automatycznie": "automatic",
     "Zainstaluj .NET 10": "Install .NET 10",
-    "✓ .NET 10 zainstalowany - HIDMaestro zadziała przy następnym połączeniu pada":
-        "✓ .NET 10 installed - HIDMaestro works on the next pad connection",
     "Instalacja .NET 10 nie udała się: {err}": ".NET 10 installation failed: {err}",
     "Instalowanie .NET 10 (winget)…": "Installing .NET 10 (winget)…",
     "Brakuje .NET 10 - HIDMaestro go wymaga.": ".NET 10 is missing - HIDMaestro needs it.",
-    "HIDMaestro {v} pobrany - pady przejdą na DualSense przy następnym połączeniu":
-        "HIDMaestro {v} downloaded - pads switch to DualSense on their next connection",
     "HIDMaestro {v} pobrany - zadziała po restarcie receivera": "HIDMaestro {v} downloaded - takes effect after a receiver restart",
     "Uruchom ponownie, by użyć HIDMaestro {v}": "Restart to use HIDMaestro {v}",
     "Pierwszy start z nową wersją HIDMaestro instaluje jej sterownik - trwa to chwilę.":
@@ -729,12 +703,8 @@ EN: Final[dict[str, str]] = {
     "Czekaj do 6 s na pad 1 (bez pada zastępczego)": "Wait up to 6 s for pad 1 (no placeholder pad)",
     "Teraz: {kinds}": "Now: {kinds}",
     "Teraz: żaden wirtualny pad nie jest podłączony": "Now: no virtual pad is plugged in",
-    "HIDMaestro nieużywany: {why}": "HIDMaestro not used: {why}",
     "Receiver działa bez uprawnień administratora - HIDMaestro nie utworzy padów.":
         "The receiver runs without administrator rights - HIDMaestro cannot create pads.",
-    "Automatycznie: HIDMaestro, gdy jest, inaczej ViGEmBus": "Automatic: HIDMaestro when available, otherwise ViGEmBus",
-    "HIDMaestro - DualSense (zapas: ViGEmBus)": "HIDMaestro - DualSense (fallback: ViGEmBus)",
-    "ViGEmBus - DualShock 4": "ViGEmBus - DualShock 4",
     "Nadajnik online ({ip})": "Sender online ({ip})",
     "Nadajnik offline - brak pakietów od {s} s": "Sender offline - no packets for {s} s",
     "Błąd obsługi pakietu: {err}": "Packet handling error: {err}",
@@ -1444,4 +1414,28 @@ EN: Final[dict[str, str]] = {
         "report on the sender)",
     "{pad}: nadajnik w innej wersji (v{tx}, odbiornik v{rx}) - kliknij Aktualizuj":
         "{pad}: the sender runs another version (v{tx}, receiver v{rx}) - click Update",
+    "Brak wirtualnego pada - gra go nie widzi": "No virtual pad - the game does not see it",
+    "Dopóki HIDMaestro nie działa, gry nie widzą żadnego pada. Pad spróbuje ponownie przy następnym połączeniu (albo od razu po "
+    "pobraniu HIDMaestro / instalacji .NET 10).":
+        "While HIDMaestro does not work, games see no pad at all. A pad tries again on its next connection (or right after "
+        "HIDMaestro is downloaded / .NET 10 is installed).",
+    "HIDMaestro jest jeszcze pobierany": "HIDMaestro is still being downloaded",
+    "HIDMaestro nie działa": "HIDMaestro does not work",
+    "HIDMaestro nie działa: {why}": "HIDMaestro does not work: {why}",
+    "HIDMaestro tworzy natywne pady (DualSense, DualShock 4, Xbox 360) sterownikiem w trybie użytkownika. Wymaga uprawnień "
+    "administratora i .NET 10: receiver pobiera przypiętą wersję sam i uruchamia się jako administrator. Bez HIDMaestro nie "
+    "powstaje żaden wirtualny pad.":
+        "HIDMaestro creates native pads (DualSense, DualShock 4, Xbox 360) with a user-mode driver. It needs administrator rights "
+        "and .NET 10: the receiver downloads the pinned version itself and runs as administrator. Without HIDMaestro no virtual "
+        "pad is created.",
+    "HIDMaestro {v} pobrany - wirtualne pady powstają teraz": "HIDMaestro {v} downloaded - creating the virtual pads now",
+    "Włączone: pad DualSense widać w grze jako DualSense, DualShock 4 jako DS4, a pady Xbox (i inne, np. Switch Pro) jako "
+    "Xbox 360 - gra pokazuje właściwe ikony przycisków. Wyłączone: zawsze DualSense.":
+        "On: a DualSense shows up in games as a DualSense, a DualShock 4 as a DS4 and Xbox pads (and others, e.g. Switch Pro) as "
+        "an Xbox 360 pad - the game shows the right button icons. Off: always a DualSense.",
+    "{pad}: brak wirtualnego pada - {err}. Następne połączenie pada spróbuje ponownie.":
+        "{pad}: no virtual pad - {err}. The pad's next connection tries again.",
+    "{pad}: błąd wirtualnego pada: {err}": "{pad}: virtual pad error: {err}",
+    "{why}\nPad spróbuje ponownie przy następnym połączeniu.": "{why}\nThe pad tries again on its next connection.",
+    "✓ .NET 10 zainstalowany - wirtualne pady powstają teraz": "✓ .NET 10 installed - creating the virtual pads now",
 }

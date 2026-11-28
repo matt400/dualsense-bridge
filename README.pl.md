@@ -5,7 +5,7 @@
 > **Projekt w trakcie prac (WIP).** To jeszcze nie jest stabilny program: spodziewaj się błędów i zmian łamiących zgodność.
 
 DualSense bridge to mostek UDP dla pada PS5 (DualSense): przenosi pada do komputera z Windows przez sieć lokalną.
-Na PC pad działa jak zwykły DualSense (z HIDMaestro) albo pad PS4 (z ViGEmBus): przyciski, gałki, żyroskop,
+Na PC pad działa jak zwykły DualSense (przez HIDMaestro): przyciski, gałki, żyroskop,
 touchpad, a w drugą stronę wibracje, lightbar, adaptacyjne triggery, haptyka i głośnik.
 
 Pad łączy się przez Bluetooth z **nadajnikiem**, czyli małym urządzeniem z Linuksem w pobliżu, np. Raspberry Pi albo
@@ -62,7 +62,7 @@ Co działa z pada PS5 (DualSense), a czego jeszcze brakuje.
 | Gniazdo słuchawkowe | ❌ | |
 | Diody gracza (pod lightbarem) | ✅ | wykonują to, co ustawi gra; wymagają nadajnika v15+ |
 | DualSense Edge (tylne przyciski, Fn) | ❌ | |
-| DualShock 4, Xbox 360 / One / Series, Switch Pro | ✅ | przyciski, gałki, spusty, wibracje (DualShock 4: także żyroskop i touchpad); wirtualny pad to DS4 / Xbox 360; wymaga nadajnika v18+; nie sprawdzone jeszcze na prawdziwym DualShock 4 / Xbox / Switch Pro |
+| DualShock 4, Xbox 360 / One / Series, Switch Pro | ✅ | przyciski, gałki, spusty, wibracje (DualShock 4: także żyroskop i touchpad); wirtualny pad to DS4 / Xbox 360 (HIDMaestro); wymaga nadajnika v18+ |
 
 ## Instalacja
 
@@ -78,14 +78,15 @@ python receiver_controller.py --autostart on
 python receiver_controller.py
 ```
 
-- **Wirtualne pady:** [HIDMaestro](https://github.com/hifihedgehog/HIDMaestro) (natywny DualSense, rozwijany) receiver
-  pobiera i aktualizuje sam (~56 MB, chwilę po pierwszym starcie). Receiver uruchamia się **jako administrator**
-  (HIDMaestro tworzy pady tylko tak). Okno UAC pojawia się tylko przy pierwszym starcie: potem receiver startuje przez
-  zadanie Harmonogramu z najwyższymi uprawnieniami (`DualSenseBridgeAdmin`, autostart tak samo). `--no-elevate`
-  wyłącza samo podnoszenie uprawnień.
-- Zapas: instalator `vgamepad` zaproponuje sterownik **ViGEmBus** (pad PS4). Zainstaluj go. Bez HIDMaestro albo bez
-  uprawnień administratora receiver użyje ViGEmBus. Wybór: Ustawienia → Pady. ViGEmBus jest porzucony przez autora (bez
-  aktualizacji) i potrafi mniej niż HIDMaestro - zobacz tabelę w [docs/FUNKCJE.pl.md](docs/FUNKCJE.pl.md).
+- **Wirtualne pady:** [HIDMaestro](https://github.com/hifihedgehog/HIDMaestro) (natywne pady DualSense, DualShock 4
+  i Xbox 360, rozwijany) receiver pobiera i aktualizuje sam (~56 MB, chwilę po pierwszym starcie). HIDMaestro wymaga
+  **.NET 10** (Ustawienia → Pady proponują instalację) i **uprawnień administratora**, więc receiver uruchamia się jako
+  administrator. Okno UAC pojawia się tylko przy pierwszym starcie: potem receiver startuje przez zadanie Harmonogramu
+  z najwyższymi uprawnieniami (`DualSenseBridgeAdmin`, autostart tak samo). `--no-elevate` wyłącza samo podnoszenie
+  uprawnień (wtedy żaden wirtualny pad nie powstanie).
+- HIDMaestro to jedyny sterownik wirtualnych padów. Gdy nie może działać, gry nie widzą pada: okno mówi dlaczego
+  (karta pada, Ustawienia → Pady, dziennik), a pad próbuje ponownie przy następnym połączeniu. ViGEmBus nie jest już
+  używany; jeśli zainstalowała go starsza wersja, można go odinstalować.
 - Przy pierwszym starcie zapora Windows zapyta o dostęp do sieci. Zezwól w **sieciach prywatnych** (UDP 5005).
 - `--autostart on` uruchamia receiver zaraz po zalogowaniu do Windows (`--autostart off` wyłącza).
 - Receiver działa w zasobniku. Kliknij jego ikonę, żeby otworzyć okno.
@@ -115,8 +116,8 @@ Usunięcie usługi: `sudo ./install-service.sh --remove`.
 2. Na padzie przytrzymaj **Create + PS**, aż lightbar zacznie szybko migać.
 3. Przy padzie na liście kliknij **Sparuj**.
 
-Potem wystarczy włączyć pada przyciskiem PS, a połączy się sam. Pojawi się w oknie i w grach jako DualSense (HIDMaestro)
-albo pad PS4 (ViGEmBus). Kolejność graczy jest stała: pad 2 nie zostanie graczem 1, nawet gdy włączysz go pierwszy.
+Potem wystarczy włączyć pada przyciskiem PS, a połączy się sam. Pojawi się w oknie i w grach jako DualSense.
+Kolejność graczy jest stała: pad 2 nie zostanie graczem 1, nawet gdy włączysz go pierwszy.
 
 ## Pierwsze kroki
 
@@ -134,8 +135,8 @@ Ustawienia i profile zostają, a receiver robi ich kopię (Ustawienia → Kopie)
 ## Problemy
 
 Najczęstsze:
-- **Pad nie pojawia się w grach:** Ustawienia → Pady pokazują, czego brakuje (HIDMaestro, uprawnień administratora
-  albo ViGEmBus).
+- **Pad nie pojawia się w grach:** karta pada i Ustawienia → Pady pokazują, czego brakuje (HIDMaestro jeszcze się
+  pobiera, .NET 10 albo uprawnienia administratora).
 - **„Nadajnik offline” w oknie:** zły `host` w `sender.toml`, zapora Windows (UDP 5005) albo nadajnik w innej sieci.
 - **Skoki opóźnienia:** nadajnik na Wi-Fi. Podłącz go kablem.
 

@@ -1,4 +1,5 @@
-"""Receiver: ViGEm pad creation is retried; DS4 reports are pushed from the network thread without loss or duplicates.
+"""Receiver: a failed pad creation waits for the pad's next connection; reports are pushed from the network thread without loss or
+duplicates.
     python3 tests/test_ds4_push.py receiver"""
 import os, sys, time
 sys.path.insert(0, os.path.dirname(__file__))
@@ -12,14 +13,14 @@ from chk import check, fails, wait_for                                  # noqa: 
 connected = []
 real_pc = rx_console.pad_connected
 
-# ---------- a ViGEm error does not pose as a pad reconnect ----------
+# ---------- a creation error is no pad reconnect, and the next connection tries again ----------
 import threading, rx_ds4
 attempts = []
-class BrokenPad:
-    def __init__(self):
+class BrokenPad(FakePad):
+    def __init__(self, *a):
         attempts.append(1)
-        raise OSError("ViGEmBus not installed")
-rx_ds4.vg.VDS4Gamepad = BrokenPad
+        raise OSError("the driver refused the device")
+fake_hm(BrokenPad)
 connected.clear()
 rx_console.pad_connected = lambda i, ident=False: connected.append(i)
 S.ignore_until[1] = 0.0
@@ -31,21 +32,25 @@ t.start()
 end = time.monotonic() + 2.4
 while time.monotonic() < end:
     state(1); time.sleep(0.05)
+check(len(attempts) == 1, f"one attempt per connection, no retry loop while the pad stays ({len(attempts)})")
+check(connected.count(1) == 1, f"a creation error is not a new pad connection (pad_connected {connected.count(1)}x)")
+check(rx_ds4.failing[1] and "refused" in rx_ds4.errors[1], f"the reason is kept for the pad card: {rx_ds4.errors[1]!r}")
+S.ignore_until[1] = 0.0
+feed(T_BYE, 1); S.ignore_until[1] = 0.0            # the pad leaves and comes back: its next connection tries again
+check(wait_for(lambda: not S.want[1].is_set()), "bye: the slot is released")
+state(1)
+check(wait_for(lambda: len(attempts) == 2, 3), f"the next connection tries again ({len(attempts)})")
 rx_console.pad_connected = real_pc
-check(len(attempts) >= 2, f"ViGEm: further attempts to create the pad ({len(attempts)})")
-check(connected.count(1) == 1, f"a ViGEm error is not a new pad connection (pad_connected {connected.count(1)}x)")
 S.want[1].clear(); S.stop.set(); S.wake[1].set(); t.join(3); S.stop.clear()
 
-# ---------- DS4 report right on the network thread (no switch to the slot thread), a burst merged without loss ----------
+# ---------- the report right on the network thread (no switch to the slot thread), a burst merged without loss ----------
 import threading, rx_ds4
 rx_settings.apply(_replace(rx_settings.cur, vpad=rx_settings.VpadConfig(fixed_slots=False)))   # the mechanics of one slot
 reports = []
-class FastPad:
-    def register_notification(self, cb): pass
-    def unregister_notification(self): pass
-    def update_extended_report(self, rep):
-        reports.append((threading.get_ident(), time.perf_counter(), bytes(rep)[0]))
-rx_ds4.vg.VDS4Gamepad = FastPad
+class FastPad(FakePad):
+    def submit(self):
+        reports.append((threading.get_ident(), time.perf_counter(), self.buf[0]))
+fake_hm(FastPad)
 rx_ds4.init()
 S.ignore_until[0] = 0.0
 feed(T_BYE, 0); S.ignore_until[0] = 0.0

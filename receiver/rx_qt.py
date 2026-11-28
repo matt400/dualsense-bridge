@@ -344,8 +344,9 @@ class PadCard(QFrame):
         low = ST.is_low(i, ST.low_pct())
         master = rx_master.is_master(i)
         kind = rx_ds4.kinds[i] if i < len(rx_ds4.kinds) else None
+        no_vpad = rx_ds4.errors[i] if alive and not S.plugged[i] and i < len(rx_ds4.errors) else ""
         key = (alive, want, pct, flags, S.plugged[i], kind, S.mouse_mode[i], S.profile_changes(i), S.active[i],
-               master, S.pad_id[i], S.sender_info[i], ST.low_pct())
+               master, S.pad_id[i], S.sender_info[i], ST.low_pct(), no_vpad)
         if key == self._key:
             return low                        # nothing changed - do not touch the widgets
         self._key = key
@@ -369,11 +370,15 @@ class PadCard(QFrame):
         self._show_battery(pct, bool(flags & 1), low)
         self._show_mode(kind)
         text, level, tip = ST.rumble_status(i)
-        problem = alive and level in ("bad", "warn")
-        self.warn.setText("⚠  " + text if problem else "")
-        self.warn.setToolTip(tip)
+        note, note_level, note_tip = text, level, tip
+        if no_vpad:                           # no virtual pad at all outweighs any rumble note: the game sees nothing
+            note, note_level = _("Brak wirtualnego pada - gra go nie widzi"), "bad"
+            note_tip = _("{why}\nPad spróbuje ponownie przy następnym połączeniu.").format(why=no_vpad)
+        problem = alive and note_level in ("bad", "warn")
+        self.warn.setText("⚠  " + note if problem else "")
+        self.warn.setToolTip(note_tip)
         self.warn.setVisible(problem)
-        set_prop(self.warn, "level", level)
+        set_prop(self.warn, "level", note_level)
         self.rumble.setToolTip(_("Test wibracji") + " - " + (text if text else _("Krótka wibracja i mignięcie lightbara - "
                                                                                  "sprawdza, czy wibracja dochodzi do pada")))
         if shown:
@@ -636,7 +641,7 @@ class MainWindow(UpdateFlow, ScreenPlacement):
         if stale:
             lines.append("⚠  " + _("Nadajnik ma inną wersję ({s}) niż receiver ({r}) - Aktualizuj pobierze tę samą na obu")
                          .format(s=stale[0], r=stale[1]))
-        if rx_settings.cur.vpad.backend != "vigem" and (hm := rx_hm_update.newer_release()):
+        if hm := rx_hm_update.newer_release():
             lines.append("⬆  " + _("Nowa wersja HIDMaestro: {v} (receiver używa przypiętej {p}) - przyjdzie z aktualizacją "
                                    "receivera").format(v=hm, p=rx_hm_update.PINNED_TAG))
         sig = tuple(lines)

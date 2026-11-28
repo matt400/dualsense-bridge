@@ -1,6 +1,6 @@
 """Receiver: feedback to the pad (rumble, lightbar) from the game, shortcut confirmations and trigger effects.
 
-Rumble and lightbar come from the game through the virtual pad (ViGEm / HIDMaestro); the confirmations are short pulses
+Rumble and lightbar come from the game through the virtual pad (HIDMaestro's output reports); the confirmations are short pulses
 for shortcuts. Trigger effects come from the active profile (a game cannot set them through DS4 - the sender does it with an HID report):
 resistance, click, trigger vibration and game rumble on the triggers (computed on the sender from the same rumble
 packets). The master feature "triggers" (Settings -> Master) = effects only on the master pad, other pads get plain
@@ -29,7 +29,7 @@ from rx_fbstate import (
     GAME_RUMBLE_DT_ALPHA, GAME_RUMBLE_GAP_S, GAME_RUMBLE_STALE_FRAMES, GAME_RUMBLE_STALE_MIN_S, GAME_RUMBLE_STALE_S,
     IDLE_REFRESH_S, FeedbackState, Leds, NO_GAME_TRIG, NO_LEDS,
     PCT_MAX, PULSES, Pulse, RUMBLE_REFRESH_S, SendFeedback, SendLeds, SendTriggers, TRIG_OFF_MODES,
-    TRIG_REFRESH_S, TRIG_REPEAT, Trig, cbs, fb, fb_event, fb_sent, hold_until, leds_sent, pulses, trig_sent,
+    TRIG_REFRESH_S, TRIG_REPEAT, Trig, fb, fb_event, fb_sent, hold_until, leds_sent, pulses, trig_sent,
 )
 from rx_fbtrig import (
     TRIG3_OFF, _has_effect, game_drives, leds_target, leds_tick, release_triggers, trigger_target, triggers_tick,
@@ -62,7 +62,6 @@ __all__ = [  # the state and the trigger / LED ticks moved out (rx_fbstate, rx_f
     "SendTriggers",
     "Trig",
     "_has_effect",
-    "cbs",
     "fb",
     "fb_event",
     "fb_sent",
@@ -118,33 +117,6 @@ def stale_limit(f: FeedbackState) -> float:
     if dt <= 0.0:
         return GAME_RUMBLE_STALE_S
     return min(GAME_RUMBLE_STALE_S, max(GAME_RUMBLE_STALE_MIN_S, GAME_RUMBLE_STALE_FRAMES * dt))
-
-
-def make_cb(i: int):  # noqa: ANN202 - the return type would only be the unannotated cb below
-    """Build the ViGEm callback (on the ViGEm thread) for slot i.
-
-    The parameter names match vgamepad.dummy_callback - vgamepad compares the signature with the names and rejects any
-    other (a TypeError = no rumble from games). led_number is either the lightbar colour DS4_LIGHTBAR_COLOR (registered
-    through rx_ds4.register_feedback) or a meaningless number (registered through vgamepad, which declares this argument
-    as a byte) - then the game colour is unknown and the lightbar keeps its own.
-    """
-    # No annotations on purpose: vgamepad compares inspect.signature() with its own dummy_callback, return annotation included.
-    def cb(client, target, large_motor, small_motor, led_number, user_data):  # noqa: ANN001, ANN202 - see above
-        try:
-            f = fb[rx_swap.route(i)]            # virtual pad i -> the physical pad it is fed by (swapped players)
-            # Wake the feedback thread only for a real change: games repeat the same rumble state every frame, and f["t"]
-            # alone needs no wake-up (_wait_time computes the refresh deadline from it).
-            changed = not f["set"] or (f["large"], f["small"]) != (int(large_motor), int(small_motor))
-            f["large"], f["small"] = int(large_motor), int(small_motor)
-            _note_motors(f, time.monotonic())
-            if hasattr(led_number, "Red"):
-                changed = _merge_rgb(f, (led_number.Red, led_number.Green, led_number.Blue)) or changed
-            f["set"] = True
-        except Exception:  # noqa: BLE001 - driver thread: a malformed callback must never raise into ViGEm
-            changed = True
-        if changed:
-            fb_event.set()
-    return cb
 
 
 def _merge_leds(f: FeedbackState, leds: Sequence[int | None]) -> bool:
@@ -254,7 +226,6 @@ def init() -> None:
     leds_sent[:] = [None] * n
     pulses[:] = [None] * n
     hold_until[:] = [0.0] * n
-    cbs[:] = [make_cb(i) for i in range(n)]    # keep the references (GC)
     S.on_remap = fb_event.set
 
 
@@ -262,7 +233,7 @@ rx_settings.on_change(lambda _old, _new: fb_event.set())    # a new lightbar col
 
 
 def reset(i: int) -> None:
-    """Forget what the game set after a new / disconnected virtual DS4 in the slot (without init() - nothing to clear)."""
+    """Forget what the game set after a new / removed virtual pad in the slot (without init() - nothing to clear)."""
     if i < len(fb):
         fb[i].update(set=False, small=0, large=0, t=0.0, dt=0.0, t_other=0.0, rgb=False, note=False, trig=NO_GAME_TRIG,
                      trig_owner=None, trig_note=False, leds=NO_LEDS)
@@ -391,7 +362,7 @@ def _wait_time(now: float, blink: bool) -> float:
     waits = [RUMBLE_REFRESH_S] + [p[0] - now for p in pulses if p is not None]     # 0.5 s: also expiry
     # expire the rumble exactly on time (without this, STALE + up to 0.5 s of waiting)
     # only pads with a signal: the loop handles expiry only for S.alive - for a pad without a signal
-    # (the virtual DS4 still plugged, game rumble non-zero) the deadline would be in the past and the loop would spin
+    # (the virtual pad still plugged, game rumble non-zero) the deadline would be in the past and the loop would spin
     waits += [f["t"] + stale_limit(f) + 0.001 - now for i, f in enumerate(fb) if S.alive[i] and (f["large"] or f["small"])]
     if blink:
         waits.append(L.next_edge(now) + 0.002)
