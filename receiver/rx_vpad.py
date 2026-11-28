@@ -23,7 +23,7 @@ When the pad of slot 2 connects while slot 1 is empty, slot_mode decides how pad
 import threading
 import time
 from collections.abc import Sequence
-from typing import Any
+from typing import Any, Final
 
 import rx_events as ev
 import rx_feedback as F
@@ -83,7 +83,7 @@ class Out:
 
 
 outs: list[Out | None] = []   # Out per slot or None (the virtual pad is not plugged)
-kinds: list[str | None] = []   # the virtual pad of a slot: rx_hm "hm" / "hm_ds4" / "hm_x360", None (window)
+kinds: list[str | None] = []   # the virtual pad of a slot (rx_hm pad kind): "ds5" / "ds4" / "x360", None (window)
 last_family: list[int] = []   # the family (PK_*) of the physical pad a slot last had: placeholders and a pad before its padkind
 holding: set[int] = set()   # placeholder mode: slots that stopped waiting for lower pads - the lower slots now hold the place
 failing: list[bool] = []   # the slot could not create a pad - higher slots do not wait for it; it tries again on the next connection
@@ -94,7 +94,7 @@ retry_gen = 0             # retry_failed(): failed slots try again now instead o
 hm_note: str | None = None   # the last reason HIDMaestro could not load (window: the Pads tab, the pad cards)
 _hm_warned: str | None = None   # this reason has already reached the console (no repeats on every connection)
 
-LABELS = {"hm": "DualSense (HIDMaestro)", "hm_ds4": "DS4 (HIDMaestro)", "hm_x360": "Xbox 360 (HIDMaestro)"}
+LABELS: Final = {"ds5": "DualSense", "ds4": "DualShock 4", "x360": "Xbox 360"}   # the kinds by name (console, self-test report)
 KIND_WAIT_S = 0.1      # how long a connecting pad's slot waits for the padkind packet (it follows the ident packet within milliseconds)
 
 
@@ -287,7 +287,7 @@ def no_hm_reason() -> str:
     return _("HIDMaestro nie działa: {why}").format(why=hm_note) if hm_note else ""
 
 
-class NoBackendError(RuntimeError):
+class HMUnavailableError(RuntimeError):
     """HIDMaestro cannot load, so no virtual pad can be created; the message is the reason (hm_note)."""
 
 
@@ -332,24 +332,24 @@ def _hm_pad(hm: rx_hm.Backend, idx: int, family: int) -> tuple[Any, str]:
         large, small = motors or (None, None)
         F.game(idx, large, small, rgb=rgb, trig=trig, leds=leds)
     if family == PK_DS4:
-        return hm.create_ds4(idx, on_fb), "hm_ds4"
+        return hm.create_ds4(idx, on_fb), "ds4"
     if family in (PK_XBOX, PK_OTHER):
-        return hm.create_x360(idx, on_fb), "hm_x360"
+        return hm.create_x360(idx, on_fb), "x360"
     pad = rx_haptics.create_composite(hm, idx, on_fb) if rx_haptics.composite_wanted(idx) else None
-    return (pad if pad is not None else hm.create(idx, on_fb)), "hm"
+    return (pad if pad is not None else hm.create(idx, on_fb)), "ds5"
 
 
 def create_pad(idx: int) -> tuple[Any, str]:
     """-> (pad, kind): the virtual pad follows the physical one (virtual_family): a DualSense, a DS4 or an Xbox 360 pad.
 
     Raises:
-        NoBackendError: HIDMaestro cannot load (the reason is the message).
+        HMUnavailableError: HIDMaestro cannot load (the reason is the message).
         Exception: HIDMaestro / .NET refused to create the device (rx_hm.describe_error makes it readable).
     """
     family = virtual_family(idx)
     hm = hm_backend()
     if hm is None:
-        raise NoBackendError(hm_note or _("HIDMaestro nie działa"))
+        raise HMUnavailableError(hm_note or _("HIDMaestro nie działa"))
     return _hm_pad(hm, idx, family)
 
 
@@ -403,7 +403,7 @@ def _create_failed(idx: int, e: Exception) -> None:
 
     Attempts happen only on a connection, a DLL change or retry_failed(), so the log gets one line per try, not one per second.
     """
-    why = str(e) if isinstance(e, NoBackendError) else rx_hm.describe_error(e)
+    why = str(e) if isinstance(e, HMUnavailableError) else rx_hm.describe_error(e)
     errors[idx] = why
     failing[idx] = True
     print(f"Controller {idx}: no virtual pad - {why}; the next connection of the pad tries again")

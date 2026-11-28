@@ -5,7 +5,7 @@ import os, sys, threading, time, types
 from dataclasses import replace
 sys.path.insert(0, os.path.dirname(__file__))
 from rxenv import *                                              # noqa
-import rx_ds4, rx_events as ev, rx_feedback as F, rx_hm, rx_report as R, rx_settings
+import rx_vpad, rx_events as ev, rx_feedback as F, rx_hm, rx_report as R, rx_settings
 import rx_state as S
 
 from chk import check, fails                                  # noqa: E402  (shared helper, tests/chk.py)
@@ -39,15 +39,15 @@ class VPad(FakePad):
         alive_pads.discard(self.id)
 
 fake_hm(VPad)
-rx_ds4.init()
+rx_vpad.init()
 vpad(slot_grace_ms=300)
-threads = [threading.Thread(target=rx_ds4.slot_thread, args=(i,), daemon=True) for i in range(2)]
+threads = [threading.Thread(target=rx_vpad.slot_thread, args=(i,), daemon=True) for i in range(2)]
 for t in threads:
     t.start()
 
 
 def pad_id(i):
-    o = rx_ds4.outs[i]
+    o = rx_vpad.outs[i]
     return o.pad.id if o is not None and o.pad is not None else None
 
 
@@ -56,7 +56,7 @@ S.want[1].set(); S.wake[1].set()
 check(wait(lambda: S.plugged[0] and S.plugged[1]), "pad 2 alone: both slots have a virtual pad (0 the placeholder)")
 first0, first1 = pad_id(0), pad_id(1)
 check(created.index(first0) < created.index(first1), f"the placeholder slot 0 was created before slot 1: {created}")
-check(rx_ds4.kinds[0] == rx_ds4.kinds[1] == "hm", "pad kind in kinds (window)")
+check(rx_vpad.kinds[0] == rx_vpad.kinds[1] == "ds5", "pad kind in kinds (window)")
 # pad 1 joins: slot 0 is the same virtual pad (player 1 without reconnecting)
 S.want[0].set(); S.wake[0].set()
 time.sleep(0.3)
@@ -94,7 +94,7 @@ check(wait(lambda: S.plugged[0] and S.plugged[1]), "grace: both pads plugged in"
 check(len(created) == 2 and created.index(pad_id(0)) < created.index(pad_id(1)), f"grace: exactly two devices, slot 0 first: {created}")
 S.want[0].clear(); S.want[1].clear(); S.wake[0].set(); S.wake[1].set()
 check(wait(lambda: not S.plugged[0] and not S.plugged[1]), "grace: cleanup")
-check(not rx_ds4.holding, "grace: nothing left in holding")
+check(not rx_vpad.holding, "grace: nothing left in holding")
 
 # hold mode: no placeholder device ever; pad 2 waits for pad 1, then both are plugged in slot order
 vpad(slot_mode="hold")
@@ -116,7 +116,7 @@ S.want[1].clear(); S.wake[1].set()
 time.sleep(0.3)
 check(not S.plugged[1], "hold: pad 2 left while waiting - nothing plugged")
 # the wait is bounded: pad 1 never comes -> pad 2 plugs in alone
-rx_ds4.HOLD_WAIT = 0.4
+rx_vpad.HOLD_WAIT = 0.4
 S.want[1].set(); S.wake[1].set()
 check(wait(lambda: S.plugged[1]) and not S.plugged[0], "hold: pad 1 never came - pad 2 plugs in alone after the timeout")
 S.want[1].clear(); S.wake[1].set()
@@ -127,13 +127,13 @@ check(wait(lambda: not S.plugged[1]), "hold: cleanup 2")
 hm = fake_hm()
 vpad()
 S.want[0].set(); S.wake[0].set()
-check(wait(lambda: S.plugged[0]) and rx_ds4.kinds[0] == "hm", "HIDMaestro loaded: DualSense")
+check(wait(lambda: S.plugged[0]) and rx_vpad.kinds[0] == "ds5", "HIDMaestro loaded: DualSense")
 with S.lock:
     S.states[0].update(lx=10, ly=20, rx=30, ry=40, lt=200, rt=0, mask=BIT[304])
 S.notify(0)
 p = hm.pads[-1]
 check(wait(lambda: p.reports and p.reports[-1][0] == 10), "the report goes through the pad's submit() (pad buffer, no copy)")
-check(rx_ds4.outs[0].ba is p.buf, "Out builds straight into the pad's own buffer")
+check(rx_vpad.outs[0].ba is p.buf, "Out builds straight into the pad's own buffer")
 r = p.reports[-1]
 check(r[:6] == bytes((10, 20, 30, 40, 200, 0)) and r[7] & 0x20 and r[8] & 0x04, f"DualSense report layout: {r[:10].hex()}")
 
@@ -202,15 +202,15 @@ fake_hm(BadPad)
 seq = ev.since(0)[-1].seq if ev.since(0) else 0
 S.connected_at[0] = 1.0
 S.want[0].set(); S.wake[0].set()
-check(wait(lambda: rx_ds4.failing[0] and rx_ds4.errors[0]) and not S.plugged[0], "create error: no virtual pad, no fallback")
-check("PnP timeout" in rx_ds4.errors[0], f"the reason for the pad card: {rx_ds4.errors[0]!r}")
+check(wait(lambda: rx_vpad.failing[0] and rx_vpad.errors[0]) and not S.plugged[0], "create error: no virtual pad, no fallback")
+check("PnP timeout" in rx_vpad.errors[0], f"the reason for the pad card: {rx_vpad.errors[0]!r}")
 check(any(e.level == "error" and "PnP timeout" in e.text and "Następne połączenie" in e.text for e in ev.since(seq)),
       "an error in the log with the reason and what happens next")
 time.sleep(0.6)
 check(len(tries) == 1, f"no retry loop while the pad stays connected ({len(tries)} tries)")
 hm = fake_hm()
 S.connected_at[0] = 2.0                            # the pad's next connection (rx_net sets the time) - even without a gap in want
-check(wait(lambda: S.plugged[0]) and not rx_ds4.failing[0] and not rx_ds4.errors[0], "the next connection: the pad is created")
+check(wait(lambda: S.plugged[0]) and not rx_vpad.failing[0] and not rx_vpad.errors[0], "the next connection: the pad is created")
 S.want[0].clear(); S.wake[0].set()
 check(wait(lambda: not S.plugged[0]), "detached")
 
@@ -219,12 +219,12 @@ no_hm("administrator rights required")
 seq = ev.since(0)[-1].seq if ev.since(0) else 0
 S.connected_at[0] = 3.0
 S.want[0].set(); S.wake[0].set()
-check(wait(lambda: rx_ds4.errors[0]) and "administrator" in rx_ds4.errors[0] and "administrator" in rx_ds4.no_hm_reason(),
-      f"no HIDMaestro: the reason on the card and in the window ({rx_ds4.errors[0]!r})")
+check(wait(lambda: rx_vpad.errors[0]) and "administrator" in rx_vpad.errors[0] and "administrator" in rx_vpad.no_hm_reason(),
+      f"no HIDMaestro: the reason on the card and in the window ({rx_vpad.errors[0]!r})")
 check(any(e.level == "error" and "administrator" in e.text for e in ev.since(seq)), "no HIDMaestro: an error in the log")
 hm = fake_hm()
-rx_ds4.retry_failed()
-check(wait(lambda: S.plugged[0]) and rx_ds4.hm_note is None and rx_ds4.no_hm_reason() == "",
+rx_vpad.retry_failed()
+check(wait(lambda: S.plugged[0]) and rx_vpad.hm_note is None and rx_vpad.no_hm_reason() == "",
       "retry_failed: the waiting slot creates its pad at once, the reason is gone")
 S.want[0].clear(); S.wake[0].set()
 check(wait(lambda: not S.plugged[0]), "detached")
@@ -233,12 +233,12 @@ rx_hm.get = REAL_HM_GET
 # no DLL: the reason says the download is still running (auto) or that the file is missing (own path / download off)
 vpad(hm_dll="/nie/ma/tego")
 rx_hm.reset()
-check(rx_ds4.hm_backend() is None and "not found" in rx_ds4.hm_note, f"an own path without the DLL: {rx_ds4.hm_note}")
+check(rx_vpad.hm_backend() is None and "not found" in rx_vpad.hm_note, f"an own path without the DLL: {rx_vpad.hm_note}")
 vpad()
 rx_hm.reset()
 real_find = rx_hm.find_dll
 rx_hm.find_dll = lambda cfg_path="": None
-check(rx_ds4.hm_backend() is None and rx_ds4.hm_note == "HIDMaestro jest jeszcze pobierany", f"auto-download: {rx_ds4.hm_note}")
+check(rx_vpad.hm_backend() is None and rx_vpad.hm_note == "HIDMaestro jest jeszcze pobierany", f"auto-download: {rx_vpad.hm_note}")
 rx_hm.find_dll = real_find
 
 # a folder in hm_dll = the DLL in that folder
@@ -251,13 +251,16 @@ check(rx_hm.find_dll(d) == os.path.join(d, rx_hm.DLL), "hm_dll may point to a fo
 # ---------- raport DualSense ----------
 s = S.new_state()
 s.update(lx=1, ly=2, rx=3, ry=4, lt=5, rt=255, hx=1, hy=0, mask=BIT[304] | BIT[310] | R.PS_BIT,
-         gyro=(0, 0, 0), acc=(1, 2, 3), touch=((1, 7, 1919, 942), (0, 0, 0, 0)), tp=True, batt_ds5=0x10 | 5)
+         gyro=(0, 0, 0), acc=(1, 2, 3), touch=((1, 7, 1919, 1079), (0, 0, 0, 0)), tp=True, batt_ds5=0x10 | 5)
 b = R.build_ds5_report(s, 300, False)
 check(len(b) == 63 and b[:7] == bytes((1, 2, 3, 4, 5, 255, 300 & 0xFF)), f"sticks, triggers, counter: {b[:7].hex()}")
 check(b[7] == (2 | 0x20) and b[8] == (0x01 | 0x04 | 0x08) and b[9] == 0x03, f"D-pad + cross, L1 + L2 and R2 digital, PS + click: {b[7:10].hex()}")
 check(b[21:27] == bytes((1, 0, 2, 0, 3, 0)), "akcelerometr w bajtach 21..26")
 check(b[32] == 7 and b[33] == 0x7F and (b[34] & 0x0F) == 0x07 and ((b[34] >> 4) | (b[35] << 4)) == 1079,
-      "dotyk w skali DualSense (1920x1080)")
+      "the touch goes to the DualSense as it is (1920x1080)")
+b4 = R.build_report(s, 1, False)
+check((b4[34] & 0x7F) == 7 and ((b4[36] >> 4) | (b4[37] << 4)) == R.DS4_TOUCH_MAX_Y,
+      "the DS4 gets the touch scaled down to its 1920x943 panel")
 check(b[36] & 0x80, "second finger inactive")
 check(b[52] == 0x15, f"battery: level 5, charging: {b[52]:#x}")
 import rx_net as N
@@ -277,11 +280,10 @@ cur = replace(rx_settings.defaults(), vpad=rx_settings.VpadConfig(fixed_slots=Fa
 rx_settings.save(cur, path)
 check(rx_settings.load(path).vpad == cur.vpad, "vpad write / read (path without case change)")
 import json
-check("backend" not in json.load(open(path))["vpad"], "no backend key is written any more")
-json.dump({"vpad": {"backend": "vigem", "fixed_slots": False, "hm_dll": "C:\\HM", "mirror": False}}, open(path, "w"))
+json.dump({"vpad": {"unknown": 1, "fixed_slots": False, "hm_dll": "C:\\HM", "mirror": False}}, open(path, "w"))
 check(rx_settings.load(path).vpad == rx_settings.VpadConfig(fixed_slots=False, hm_dll="C:\\HM", mirror=False),
-      "an old settings.json with backend = vigem still loads, its other vpad values are kept")
-json.dump({"vpad": {"backend": "xinput", "fixed_slots": "tak"}}, open(path, "w"))
+      "an unknown vpad key is skipped, the other vpad values are kept")
+json.dump({"vpad": {"slot_mode": 5, "fixed_slots": "tak"}}, open(path, "w"))
 check(rx_settings.load(path).vpad == rx_settings.VpadConfig(), "bad values -> defaults")
 
 S.stop.set()

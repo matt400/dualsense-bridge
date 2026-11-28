@@ -13,7 +13,7 @@ Nine tabs, in a column on the left (horizontal text, one under another):
                 and broadcast typed in or automatic (detected by the sender - shown here)
   Pads          which pad cards the window shows (only connected / a fixed number, rx_settings.UiConfig); virtual pads:
                 HIDMaestro (download, the path to HIDMaestro.Core.dll, .NET 10, state), the kind of pad, the fixed order of players
-                (rx_settings.VpadConfig, rx_ds4); without administrator rights - a restart as administrator
+                (rx_settings.VpadConfig, rx_vpad); without administrator rights - a restart as administrator
   Window        the screen the window appears on (receiver_ui.ini, MainWindow.place_on_screen)
   Backups       copies of settings.json / console.json / remap.json from updates (rx_backup): restore (two clicks,
                 then a receiver restart) or make a copy now
@@ -38,7 +38,7 @@ from PySide6.QtWidgets import (QApplication, QCheckBox, QDialog, QGridLayout, QH
 
 import rx_audio
 import rx_console
-import rx_ds4
+import rx_vpad
 import rx_hm
 import rx_ptp
 import rx_settings
@@ -230,7 +230,7 @@ class ConsoleSettings(SafetyTabs, VpadTab, HapticsTab, LightWolTabs, QDialog):
         The driver cannot be picked without HIDMaestro; a stored "driver" choice stays changeable. The sliders are grey only
         while the driver really would serve the touchpad.
         """
-        why = rx_ds4.no_hm_reason()
+        why = rx_vpad.no_hm_reason()
         if not why and rx_hm.find_dll(self.vpad_dll.text().strip()) is None:
             why = _("brak HIDMaestro.Core.dll")
         driver = self.tp_engine.currentData() == "driver"

@@ -10,7 +10,7 @@ endpoint; this module turns what arrives there into T_HAPT packets (the pad take
   quantize    strength + a soft clip (never wrap-around) -> signed 8-bit
   Link        one per slot: a PCM ring (written on HIDMaestro's audio pump thread - a copy and nothing else) -> decimate -> 32-frame
               chunks -> a short paced queue -> packets. One thread per link, started on first use, asleep while nothing plays
-  glue        composite_wanted / create_composite / detach (rx_ds4), the Windows default output guard, test()
+  glue        composite_wanted / create_composite / detach (rx_vpad), the Windows default output guard, test()
 
 A stream: the first chunk with sound is sent with HAPT_START; digital silence sends nothing once SILENCE_END_S has passed (the
 chunks of that short tail are sent as zeros, so the sender's stream stays continuous) and the last packet carries HAPT_END. The
@@ -639,7 +639,7 @@ def _haptics_wanted(idx: int, t: int) -> bool:
 def create_composite(backend: Any, idx: int, on_fb: Callable[..., None]) -> Any | None:
     """Create the composite virtual pad of slot idx and hook its audio up. -> the pad, or None (logged) to use the plain one.
 
-    Any failure - usbip-win2 refused, no administrator rights, an old HIDMaestro without the profile, an audio format we cannot
+    Any failure - usbip-win2 refused, no administrator rights, a refused profile, an audio format we cannot
     decimate - falls back to the plain DualSense with one clear line in the event log, and no new attempt for COMPOSITE_RETRY_S
     (a refused driver install is not worth repeating at every reconnect).
     """

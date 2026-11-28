@@ -8,7 +8,7 @@ from PySide6.QtCore import QTimer
 from PySide6.QtWidgets import (QCheckBox, QLayout, QLineEdit,
                                QWidget)
 
-import rx_ds4
+import rx_vpad
 import rx_hm
 import rx_hm_update
 import rx_winapi
@@ -129,7 +129,7 @@ class VpadTab(TabBase):
                 else _("Instalacja .NET 10 nie udała się: {err}").format(err=msg)
             self._net_busy = False
             if ok:
-                rx_ds4.retry_failed()
+                rx_vpad.retry_failed()
         self._net_busy, self._net_msg = True, ""
         threading.Thread(target=run, name="dotnet install", daemon=True).start()
         self._hm_timer.start()
@@ -138,7 +138,7 @@ class VpadTab(TabBase):
     def _vpad_limits(self) -> None:
         """Say what HIDMaestro not working means: no virtual pad at all, and when the pads try again."""
         text = _("Dopóki HIDMaestro nie działa, gry nie widzą żadnego pada. Pad spróbuje ponownie przy następnym połączeniu "
-                 "(albo od razu po pobraniu HIDMaestro / instalacji .NET 10).") if rx_ds4.no_hm_reason() else ""
+                 "(albo od razu po pobraniu HIDMaestro / instalacji .NET 10).") if rx_vpad.no_hm_reason() else ""
         self.vpad_limits.setText(text)
         self.vpad_limits.setVisible(bool(text))
 
@@ -151,7 +151,7 @@ class VpadTab(TabBase):
         fixed = self.vpad_fixed.isChecked()
         self.vpad_mode.setEnabled(fixed)
         self.vpad_grace.setEnabled(fixed and self.vpad_mode.currentData() == "placeholder")
-        used = sorted({rx_ds4.LABELS[k] for k in rx_ds4.kinds if k})
+        used = sorted({rx_vpad.LABELS[k] for k in rx_vpad.kinds if k})
         lines = [_("Teraz: {kinds}").format(kinds=", ".join(used)) if used else _("Teraz: żaden wirtualny pad nie jest podłączony")]
         st = rx_hm_update.refresh_status() if not rx_hm_update.status.busy else rx_hm_update.status
         busy = busy or st.busy
@@ -169,7 +169,7 @@ class VpadTab(TabBase):
         self._vpad_limits()
         self._haptics_hm_state()
         self._touchpad_state()
-        if why := rx_ds4.no_hm_reason():
+        if why := rx_vpad.no_hm_reason():
             lines.append(why)
         need_admin = not rx_winapi.is_admin()
         if need_admin:

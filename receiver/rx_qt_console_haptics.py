@@ -6,7 +6,7 @@ from typing import Any
 from rx_i18n import _
 from PySide6.QtWidgets import (QCheckBox, QLayout, QWidget)
 
-import rx_ds4
+import rx_vpad
 import rx_eq
 import rx_haptics
 import rx_speaker
@@ -126,7 +126,7 @@ class HapticsTab(TabBase):
 
         The test buttons stay usable: their sound goes straight to the sender, no virtual pad is involved.
         """
-        why = rx_ds4.no_hm_reason()
+        why = rx_vpad.no_hm_reason()
         game: tuple[QWidget, ...] = (self.hap_on, self.hap_gain, self.spk_on, self.spk_gain, self.eq_preset, *self.eq_rows)
         for w in game:
             w.setEnabled(not why)

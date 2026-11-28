@@ -30,8 +30,8 @@
   jądra (evdev), nigdy przez raport HID DualSense.
 - **Serwer DSU (Cemuhook)** z ruchem i dotykiem dla emulatorów (Cemu, Yuzu/Ryujinx, Dolphin) na tym komputerze;
   emulator na innym urządzeniu wymaga `dsu_bind = "0.0.0.0"`.
-- **Kto obsługuje touchpad** (Ustawienia → Mysz): receiver (domyślnie, opis niżej) albo **sterownik HIDMaestro**
-  (2.4.0+), który tworzy precyzyjny touchpad Windows - szybkość kursora, stuknięcia, przewijanie i gesty pochodzą wtedy
+- **Kto obsługuje touchpad** (Ustawienia → Mysz): receiver (domyślnie, opis niżej) albo **sterownik HIDMaestro**,
+  który tworzy precyzyjny touchpad Windows - szybkość kursora, stuknięcia, przewijanie i gesty pochodzą wtedy
   z ustawień Windows → Touchpad, a suwaki zakładki Mysz nie działają. Dopóki HIDMaestro nie działa, obsługuje go
   receiver, a zakładka mówi dlaczego. O nowszym HIDMaestro na GitHubie informuje pasek pod nagłówkiem;
   instaluje się dopiero, gdy projekt przesunie przypiętą wersję.
@@ -158,7 +158,7 @@
       Claude'a, żeby problem z wibracją, opóźnieniem albo dźwiękiem diagnozować na liczbach. Wyjście do gry jest zablokowane
       przez cały przebieg (także przy wyłączonym przełączniku blokady); wyjście z widoku Test, inny pad albo przycisk
       przerywają test, a to, co zdążono zmierzyć, i tak trafia do raportu. Raport zapisuje się też w
-      `receiver/reports/selftest-RRRR-MM-DD-GGMMSS.md`. Kroki (każdy z limitem czasu): metadane (wersje, pad, backend
+      `receiver/reports/selftest-RRRR-MM-DD-GGMMSS.md`. Kroki (każdy z limitem czasu): metadane (wersje, pad, rodzaj
       wirtualnego pada, tryby rumble, firmware pada, adapter Bluetooth); ok. 10 s sieci i Bluetooth w spoczynku (RTT,
       jitter, utrata, RSSI, jakość łącza, tempo raportów); **opóźnienie** w wybranym oknie (5 / 15 / 30 / 60 s -
       naciskaj przyciski i ruszaj gałkami): p50 / p95 / p99 / max sumy i segmentów Bluetooth / telefon / sieć / PC wraz z

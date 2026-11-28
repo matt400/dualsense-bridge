@@ -1,7 +1,7 @@
 """Receiver: the touchpad as a Windows precision touchpad made by HIDMaestro (Settings -> Mouse -> "HIDMaestro driver").
 
 The alternative to rx_mouse's own mouse (SendInput): the fingers and the click of a pad in the mouse mode go to a virtual HID
-touchpad (HIDMaestro 2.4.0: HidDescriptorBuilder.Touchpad), and Windows does the rest - cursor speed, taps, scrolling and its
+touchpad (HIDMaestro's HidDescriptorBuilder.Touchpad), and Windows does the rest - cursor speed, taps, scrolling and its
 other gestures are those of Windows Settings -> Touchpad.
 
   wanted()          the settings ask for the driver
@@ -10,7 +10,7 @@ other gestures are those of Windows Settings -> Touchpad.
   thread(stop)      creates and removes the devices (it takes seconds - never on the network thread) and repeats a contact
                     that rests on the pad: a precision touchpad reports as long as a finger is down, the sender only changes
 
-Whenever the device cannot be had (no HIDMaestro, an older one, a failed create) active() stays False and the receiver's own
+Whenever the device cannot be had (no HIDMaestro, a failed create) active() stays False and the receiver's own
 mouse keeps working; `error` says why.
 """
 from __future__ import annotations
@@ -19,7 +19,8 @@ import threading
 from collections.abc import Callable, Sequence
 from typing import Any, Final
 
-import rx_ds4
+from proto import TOUCH_MAX_X, TOUCH_MAX_Y
+import rx_vpad
 import rx_events as ev
 import rx_hm
 import rx_settings
@@ -27,7 +28,7 @@ import rx_state as S
 from rx_i18n import _
 
 CONTACTS: Final = 2                    # the DualSense touchpad reports two fingers
-PAD_X, PAD_Y = 1919, 942               # the touch packet's scale (the sender's TOUCH_W / TOUCH_H)
+PAD_X, PAD_Y = TOUCH_MAX_X, TOUCH_MAX_Y   # the touch packet's scale (the DualSense touchpad)
 LOGICAL: Final = 4095                  # X and Y range of the descriptor
 # the physical size told to Windows (its cursor speed works in millimetres): the shape of the pad's sensor, a little larger
 WIDTH_MM, HEIGHT_MM = 100, 49
@@ -133,7 +134,8 @@ def create(backend: Any, i: int) -> Device:
     """Create the virtual precision touchpad of slot i with a loaded HIDMaestro backend.
 
     Raises:
-        rx_hm.HMError: This HIDMaestro has no touch support (older than 2.4.0) or the create failed.
+        rx_hm.HMError: Binding SubmitTouch failed.
+        Exception: HIDMaestro / the driver refused to create the device.
     """
     return Device(*rx_hm.create_touchpad(backend, INDEX_BASE + i, VID, PID, CONTACTS, WIDTH_MM, HEIGHT_MM,
                                          f"dualsense-bridge:touchpad:{i}"))
@@ -158,9 +160,9 @@ def sync(release_own: Callable[[int], None]) -> None:
     if error:
         return
     for i in sorted(need - devices.keys()):
-        backend = rx_ds4.hm_backend()
+        backend = rx_vpad.hm_backend()
         if backend is None:
-            return                       # the reason is in rx_ds4.hm_note
+            return                       # the reason is in rx_vpad.hm_note
         try:
             d = create(backend, i)
         except Exception as e:  # noqa: BLE001 - any HIDMaestro / .NET failure: the receiver's own mouse stays

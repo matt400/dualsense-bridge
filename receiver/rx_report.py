@@ -5,11 +5,11 @@ import struct
 from collections.abc import Mapping
 from typing import Any, Final, TypeAlias
 
-from proto import UINT32_MASK, clamp
+from proto import TOUCH_MAX_Y, UINT32_MASK, clamp
 from rx_buttons import PS_BIT, bits_from
 from rx_config import C
 
-Touch: TypeAlias = tuple[int, int, int, int]       # (active, id, x, y) in the DS4 touch scale
+Touch: TypeAlias = tuple[int, int, int, int]       # (active, id, x, y) in the DualSense touch scale (1920x1080, proto)
 
 REPORT_LEN: Final = 63
 FACE: Final = {304: 0x20, 305: 0x40, 307: 0x80, 308: 0x10}  # cross, circle, triangle, square
@@ -33,16 +33,29 @@ def ds4_bits(mask: int) -> tuple[int, ...]:
     return r
 
 
-def put_touch(b: bytearray, off: int, f: Touch) -> None:
-    """Write one finger f = (active, id, x, y) at offset `off` in the DS4 touch format.
+DS4_TOUCH_MAX_Y: Final = 942    # the last line of the DS4 touchpad (1920x943): the DualSense's 1080 lines are scaled down to it
+
+
+def put_finger(b: bytearray, off: int, on: int, tid: int, x: int, y: int) -> None:
+    """Write one finger at offset `off` in the touch format the DS4 and the DualSense share.
 
     Byte 0 = id with an inverted "active" bit, then x and y packed as two 12-bit values over three bytes.
     """
-    on, tid, x, y = f
     b[off] = (0 if on else 0x80) | (tid & 0x7F)
     b[off + 1] = x & 0xFF
     b[off + 2] = ((x >> 8) & 0x0F) | ((y & 0x0F) << 4)
     b[off + 3] = (y >> 4) & 0xFF
+
+
+def put_touch(b: bytearray, off: int, f: Touch) -> None:
+    """Write one finger f = (active, id, x, y) of the state as it is: the DualSense report uses the state's scale."""
+    put_finger(b, off, *f)
+
+
+def put_touch_ds4(b: bytearray, off: int, f: Touch) -> None:
+    """Like put_touch, but with y scaled down from the DualSense height (1080 lines) to the DS4's (943)."""
+    on, tid, x, y = f
+    put_finger(b, off, on, tid, x, y * DS4_TOUCH_MAX_Y // TOUCH_MAX_Y)
 
 
 def build_report(s: Mapping[str, Any], counter: int, mmode: bool, b: bytearray | None = None) -> bytearray:
@@ -77,22 +90,12 @@ def build_report(s: Mapping[str, Any], counter: int, mmode: bool, b: bytearray |
     b[32] = 1
     b[33] = counter & 0xFF
     t1, t2 = (NO_TOUCH, NO_TOUCH) if mmode else s["touch"]
-    put_touch(b, 34, t1)
-    put_touch(b, 38, t2)
+    put_touch_ds4(b, 34, t1)
+    put_touch_ds4(b, 38, t2)
     return b
 
 
-# ---------------- DualSense (HIDMaestro) ----------------
-DS5_TOUCH_H: Final = 1079        # touch in the state uses the DS4 scale (1920x943) - the DualSense has 1920x1080
-DS4_TOUCH_MAX_Y: Final = 942    # the last line of the DS4 touchpad (943 lines)
-
-
-def put_touch_ds5(b: bytearray, off: int, f: Touch) -> None:
-    """Like put_touch, but with y rescaled from the DS4 height (943 lines) to the DualSense height (1080)."""
-    on, tid, x, y = f
-    put_touch(b, off, (on, tid, x, y * DS5_TOUCH_H // DS4_TOUCH_MAX_Y))
-
-
+# ---------------- DualSense ----------------
 def build_ds5_report(s: Mapping[str, Any], counter: int, mmode: bool, b: bytearray | None = None) -> bytearray:
     """Fill (and return) the DualSense USB input report 0x01 without the ID byte (63 B).
 
@@ -123,7 +126,7 @@ def build_ds5_report(s: Mapping[str, Any], counter: int, mmode: bool, b: bytearr
                           clamp(ax, S16_MIN, S16_MAX), clamp(ay, S16_MIN, S16_MAX), clamp(az, S16_MIN, S16_MAX),
                           s["ts"] * 3 & UINT32_MASK)
     t1, t2 = (NO_TOUCH, NO_TOUCH) if mmode else s["touch"]
-    put_touch_ds5(b, 32, t1)
-    put_touch_ds5(b, 36, t2)
+    put_touch(b, 32, t1)
+    put_touch(b, 36, t2)
     b[52] = s["batt_ds5"]
     return b

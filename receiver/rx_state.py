@@ -92,7 +92,7 @@ def new_state() -> PadState:
         "gyro_on": False,                    # gyro active (stick or mouse mode and the "hold" condition is met)
         "gyro_vel": None,                    # cursor velocity from the gyro [px/s] in mouse mode, None = off
         "gs": None,                          # stick driven by pad tilt (rx_gstick_io): (target, x, y, button mask) or None
-        "lat": None,                         # latency measurement of the last change (rx_net -> rx_ds4 -> rx_latency)
+        "lat": None,                         # latency measurement of the last change (rx_net -> rx_vpad -> rx_latency)
         "blat": None,                        # the same, only for a button / D-pad / trigger change (button -> game)
     }
 
@@ -171,14 +171,14 @@ def sender_online(now: float | None = None) -> bool:
     return (now or time.monotonic()) - last_pkt < SENDER_TIMEOUT
 
 
-# rx_ds4.push: a report to the virtual pad at once in the changing thread (without rx_ds4 - only a wake-up)
+# rx_vpad.push: a report to the virtual pad at once in the changing thread (without rx_vpad - only a wake-up)
 push: Callable[[int], None] | None = None
 # rx_feedback: a new slot profile -> send the trigger resistance at once (without waiting for the loop)
 on_remap: Callable[[], None] | None = None
 
 
 def notify(i: int) -> None:
-    """A change of slot i state: a virtual pad report at once (rx_ds4.push), the DSU server sends from its own thread."""
+    """A change of slot i state: a virtual pad report at once (rx_vpad.push), the DSU server sends from its own thread."""
     if push is not None:
         push(i)
     else:

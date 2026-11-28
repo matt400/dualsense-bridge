@@ -12,8 +12,9 @@ from collections.abc import Mapping
 from typing import Any, Final
 
 import rx_state as S
-from proto import UINT32_MASK, clamp
+from proto import TOUCH_MAX_Y, UINT32_MASK, clamp
 from rx_buttons import PS_BIT, bits_from
+from rx_report import DS4_TOUCH_MAX_Y
 from rx_config import C
 from rx_winapi import bind_udp, boost_thread
 
@@ -115,7 +116,11 @@ def build_data_packet(slot: int, s: Mapping[str, Any], counter: int) -> bytes:
     b2 = bb2 | (0x02 if s["rt"] else 0) | (0x01 if s["lt"] else 0)
     # analog: d-pad(4) | Y B A X | R1 L1 | R2 L2 (the triggers with their real value)
     analog = analog_bytes(b1, b2) + bytes((s["rt"], s["lt"]))
-    touch = ZERO12 if mm else DSU_TOUCH.pack(*s["touch"][0], *s["touch"][1])
+    if mm:
+        touch = ZERO12
+    else:              # DSU clients read the touch in the DS4 scale (1920x943): y is scaled down from the DualSense's 1080 lines
+        (a1, i1, x1, y1), (a2, i2, x2, y2) = s["touch"]
+        touch = DSU_TOUCH.pack(a1, i1, x1, y1 * DS4_TOUCH_MAX_Y // TOUCH_MAX_Y, a2, i2, x2, y2 * DS4_TOUCH_MAX_Y // TOUCH_MAX_Y)
     k0, k1, k2 = C.ACC_SIGN
     g0, g1, g2 = C.GYRO_SIGN
     ax, ay, az = s["acc"]

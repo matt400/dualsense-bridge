@@ -120,7 +120,7 @@ def infos() -> dict[str, Info]:
         "tap_max_s": i(_("Najdłuższe stuknięcie"), " s", 0.2, 2,
                        _("Dłuższy dotyk nie jest stuknięciem, tylko przytrzymaniem.")),
         "tap_max_move": i(_("Największy ruch podczas stuknięcia"), "", 40, 0,
-                          _("Dotyk, w którym palec przesunął się dalej (w jednostkach panelu 1920x943), nie jest stuknięciem.")),
+                          _("Dotyk, w którym palec przesunął się dalej (w jednostkach panelu 1920x1080), nie jest stuknięciem.")),
         "touch_coalesce_ms": i(_("Łączenie dotyku (DS4 / DSU)"), " ms", 2, 0,
                                _("Dotyk dla pada DS4 i serwera DSU wychodzi najwyżej raz na tyle milisekund. 0 = każda zmiana.")),
         "touch_deadzone": i(_("Próg szumu dotyku"), "", 2, 0,

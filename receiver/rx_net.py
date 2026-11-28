@@ -33,7 +33,7 @@ from proto import (BATT_CHARGING, BATT_UNKNOWN, BODY, CAL_MOVED, CAL_OK, CLICK_P
                    EpochClock, T_BTCTRL, T_BTDEV, T_BTLINK, T_BTSTATE, T_BUILD3, T_BYE, T_CALRES, T_CFGVAL, T_CLICK,
                    T_CMD, T_EVENT, T_FB, T_HAPT, T_IDENT, T_INFO, T_LEDS, NS_PER_MS, SEQ_MASK,
                    T_MOUSE, T_PADKIND, T_PING, T_PONG2, T_SCFG, T_SPK, T_STATE, T_STATE2, T_STCMD, T_STRES, T_TOUCH, T_TRIG3,
-                   T_UPDMSG,
+                   T_UPDMSG, TOUCH_MAX_X, TOUCH_MAX_Y,
                    T_VERSION, clamp, cstr, mac_bytes, mac_text)
 from rx_buttons import BUTTON_CODES, MASK_ALL, PS_BIT, TRIG_ON
 from rx_config import MAX_PADS, C
@@ -60,8 +60,6 @@ SEQ_HALF: Final = 0x8000
 STATE_HEAD: Final = 11
 STATE_ACC: Final = slice(11, 14)        # accelerometer and gyroscope inside a state packet
 STATE_GYRO: Final = slice(14, 17)
-TOUCH_MAX_X: Final = 1919             # the DualSense touchpad resolution (0-based)
-TOUCH_MAX_Y: Final = 942
 KEY_WARN_S: Final = 60.0               # a warning about a different HMAC key in the sender at most this often
 
 
@@ -559,7 +557,7 @@ def _on_state(t: int, i: int, data: bytes, arr: int, now: float) -> None:
         S.recompute(s, S.remap_maps[i])
         s["batt_dsu"], s["batt_ds4"], s["batt_ds5"] = batt_dsu, batt_ds4, batt_ds5
         s["ts"] = now_us         # the arrival time of the sample - better for DSU than the packet build time (jitter)
-        if s["lat"] is None and measured:   # measuring the oldest change waiting for a report (rx_ds4 - HIDMaestro)
+        if s["lat"] is None and measured:   # measuring the oldest change waiting for a report (rx_vpad - HIDMaestro)
             s["lat"] = lat
         if pressed and s["blat"] is None:   # separately: the oldest waiting button / trigger change
             s["blat"] = lat
@@ -667,7 +665,7 @@ def _on_ident(i: int, data: bytes) -> None:
 
 
 def _on_padkind(i: int, data: bytes) -> None:
-    """What kind of pad is in the slot (DualSense / DualShock 4 / Xbox / other): the virtual pad is chosen to match (rx_ds4)."""
+    """What kind of pad is in the slot (DualSense / DualShock 4 / Xbox / other): the virtual pad is chosen to match (rx_vpad)."""
     family, features, vendor, product = BODY[T_PADKIND].unpack_from(data, 4)
     kind = (family, features)
     if kind != S.pad_kind[i]:

@@ -4,7 +4,7 @@ import os, sys
 sys.path.insert(0, os.path.dirname(__file__))
 from dataclasses import replace
 from rxenv import *                                              # noqa
-import rx_ds4, rx_mouse, rx_net, rx_ptp, rx_settings
+import rx_vpad, rx_mouse, rx_net, rx_ptp, rx_settings
 import rx_state as S
 import rx_winapi as W
 from chk import check, fails
@@ -20,7 +20,7 @@ class Ctrl:
 sent, moved = [], []
 W.send_mouse = lambda *a, **k: moved.append(a)
 W.send_click = lambda *a: moved.append(a)
-rx_ds4.hm_backend = lambda: object()
+rx_vpad.hm_backend = lambda: object()
 rx_ptp.create = lambda _b, _i: rx_ptp.Device(Ctrl(), lambda _c, f, down: sent.append((f, down)))
 
 
@@ -39,7 +39,7 @@ check(moved, "receiver engine: the receiver moves the cursor")
 engine("driver")
 check(rx_ptp.active(0), "driver engine: the touchpad is created")
 del moved[:], sent[:]
-rx_ptp.touch(0, ((1, 5, 1919, 942), (0, 6, 0, 0)))
+rx_ptp.touch(0, ((1, 5, 1919, 1079), (0, 6, 0, 0)))
 check(sent[-1] == (((5, 4095, 4095),), False), f"the finger that is down, scaled: {sent[-1]}")
 rx_mouse.mouse_rel(0, 20, 20, 0)
 rx_mouse.mouse_button(0, 1)
@@ -55,10 +55,10 @@ check(not rx_ptp.devices and device.ctrl.disposed, "DS4 touch mode: the device i
 S.mouse_mode[0] = True
 
 engine("receiver")
-rx_ds4.hm_backend = lambda: None
+rx_vpad.hm_backend = lambda: None
 engine("driver")
 check(not rx_ptp.active(0) and not rx_ptp.devices, "HIDMaestro does not load: the receiver handles the touchpad")
-rx_ds4.hm_backend = lambda: object()
+rx_vpad.hm_backend = lambda: object()
 
 
 def broken(_b: object, _i: int) -> None:

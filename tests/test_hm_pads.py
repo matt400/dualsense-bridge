@@ -5,7 +5,7 @@ import ctypes, os, sys, types
 from dataclasses import replace
 sys.path.insert(0, os.path.dirname(__file__))
 from rxenv import *                                              # noqa
-import rx_ds4, rx_hm, rx_report, rx_settings, rx_xbox
+import rx_vpad, rx_hm, rx_report, rx_settings, rx_xbox
 import rx_state as S
 from proto import PF_MOTION, PF_RUMBLE, PK_DS4, PK_DUALSENSE, PK_OTHER, PK_XBOX
 
@@ -122,13 +122,13 @@ import rx_feedback as F  # noqa: E402
 ctrl2 = Ctrl()
 quiet = types.SimpleNamespace(IntPtr=int, submit_fn=lambda c, p, n: None)
 ds4_backend = types.SimpleNamespace(create_ds4=lambda slot, on_fb: rx_hm.DS4Pad(quiet, ctrl2, on_fb))
-ds4, kind = rx_ds4._hm_pad(ds4_backend, 0, PK_DS4)
+ds4, kind = rx_vpad._hm_pad(ds4_backend, 0, PK_DS4)
 F.init()
 F.reset(0)
 S.alive[0], S.game = True, "game.exe"                             # the game colour applies only in a game
 ctrl2.OutputReceived.handlers[0](ctrl2, Pkt(rx_hm.HID_OUTPUT, 0x05, [0x03, 0, 0, 90, 200, 255, 10, 0] + [0] * 23))
 f = F.fb[0]
-check(kind == "hm_ds4" and (f["large"], f["small"], f["r"], f["g"], f["b"], f["rgb"]) == (200, 90, 255, 10, 0, True),
+check(kind == "ds4" and (f["large"], f["small"], f["r"], f["g"], f["b"], f["rgb"]) == (200, 90, 255, 10, 0, True),
       f"game rumble and colour of the DS4 arrive in the slot's feedback: {f}")
 val, ours, _b = F._target(0, time.monotonic())
 check(val == (90, 200, 255, 10, 0) and ours, f"to the sender: game rumble and colour {val}")
@@ -185,51 +185,51 @@ class HM:
         return self._make("x360", slot, on_fb)
 
 
-rx_ds4.init()
+rx_vpad.init()
 real_get = rx_hm.get
 hm = HM()
 rx_hm.get = lambda path="": hm
 vpad()
-cases = (((PK_DUALSENSE, PF_MOTION), "hm", "ds5"), ((PK_DS4, PF_MOTION), "hm_ds4", "ds4"), ((PK_XBOX, PF_RUMBLE), "hm_x360", "x360"),
-         ((PK_OTHER, PF_RUMBLE), "hm_x360", "x360"))
+cases = (((PK_DUALSENSE, PF_MOTION), "ds5", "ds5"), ((PK_DS4, PF_MOTION), "ds4", "ds4"), ((PK_XBOX, PF_RUMBLE), "x360", "x360"),
+         ((PK_OTHER, PF_RUMBLE), "x360", "x360"))
 for kind, label, made in cases:
     S.pad_kind[0] = kind
-    pad, got = rx_ds4.create_pad(0)
+    pad, got = rx_vpad.create_pad(0)
     check(got == label and pad.what == made, f"family {kind[0]} -> {label} ({got}, {pad.what})")
-check(all(lbl in rx_ds4.LABELS for _k, lbl, _m in cases), "every kind has a label for the window")
+check(all(lbl in rx_vpad.LABELS for _k, lbl, _m in cases), "every kind has a label for the window")
 S.pad_kind[0] = (PK_DS4, PF_MOTION)
-pad, _label = rx_ds4.create_pad(0)
+pad, _label = rx_vpad.create_pad(0)
 import rx_feedback as F                                               # noqa: E402
 F.reset(0)
 pad.on_fb((180, 20), (5, 6, 7))
 check((F.fb[0]["large"], F.fb[0]["small"]) == (180, 20), "the DS4's rumble reaches the game feedback of its slot")
 vpad(mirror=False)
 S.pad_kind[0] = (PK_XBOX, PF_RUMBLE)
-check(rx_ds4.create_pad(0)[1] == "hm", "mirror off: an Xbox pad gets a DualSense")
+check(rx_vpad.create_pad(0)[1] == "ds5", "mirror off: an Xbox pad gets a DualSense")
 vpad()
 
 # no fallback: a refused device is an error for the slot thread, and so is a HIDMaestro that does not load
 hm.fail = "x360"
-raises(RuntimeError, lambda: rx_ds4.create_pad(0), "HIDMaestro Xbox refused: the error reaches the slot thread")
+raises(RuntimeError, lambda: rx_vpad.create_pad(0), "HIDMaestro Xbox refused: the error reaches the slot thread")
 hm.fail = None
 def no_hm(path=""):
     raise rx_hm.HMError("administrator rights required")
 rx_hm.get = no_hm
-e = raises(rx_ds4.NoBackendError, lambda: rx_ds4.create_pad(0), "HIDMaestro does not load: no pad")
-check("administrator" in str(e) and "administrator" in rx_ds4.hm_note and "administrator" in rx_ds4.no_hm_reason(),
-      f"the reason goes with the error and to the window ({rx_ds4.hm_note})")
+e = raises(rx_vpad.HMUnavailableError, lambda: rx_vpad.create_pad(0), "HIDMaestro does not load: no pad")
+check("administrator" in str(e) and "administrator" in rx_vpad.hm_note and "administrator" in rx_vpad.no_hm_reason(),
+      f"the reason goes with the error and to the window ({rx_vpad.hm_note})")
 rx_hm.get = lambda path="": hm
-check(rx_ds4.create_pad(0)[1] == "hm_x360" and rx_ds4.hm_note is None and rx_ds4.no_hm_reason() == "",
+check(rx_vpad.create_pad(0)[1] == "x360" and rx_vpad.hm_note is None and rx_vpad.no_hm_reason() == "",
       "HIDMaestro loads again: the reason is gone")
 
 # the placeholder (and a pad before its padkind) keeps the slot's last kind
 S.pad_kind[0] = (PK_XBOX, PF_RUMBLE)
-check(rx_ds4.physical_family(0) == PK_XBOX, "padkind known: its family")
+check(rx_vpad.physical_family(0) == PK_XBOX, "padkind known: its family")
 S.pad_kind[0] = None
-check(rx_ds4.physical_family(0) == PK_XBOX and rx_ds4.create_pad(0)[1] == "hm_x360",
+check(rx_vpad.physical_family(0) == PK_XBOX and rx_vpad.create_pad(0)[1] == "x360",
       "padkind not known (placeholder / just connected): the slot's last family, no re-plug of an Xbox placeholder")
-check(rx_ds4.physical_family(1) == PK_DUALSENSE, "a slot that never had a pad: a DualSense")
-rx_ds4.init()
-check(rx_ds4.physical_family(0) == PK_DUALSENSE, "init() starts every slot as a DualSense")
+check(rx_vpad.physical_family(1) == PK_DUALSENSE, "a slot that never had a pad: a DualSense")
+rx_vpad.init()
+check(rx_vpad.physical_family(0) == PK_DUALSENSE, "init() starts every slot as a DualSense")
 rx_hm.get = real_get
 print("HM PADS OK")

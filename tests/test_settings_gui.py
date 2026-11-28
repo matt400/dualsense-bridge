@@ -99,7 +99,7 @@ assert saved["mouse"]["click_freeze_ms"] == 250 and saved["master"]["only_master
 ok("saving mouse and master: works at once, without a restart, settings.json")
 
 # ---------- Settings -> Pads: DLL path, fixed order; restart as administrator ----------
-import rx_ds4, rx_hm, rx_winapi
+import rx_vpad, rx_hm, rx_winapi
 dlg.tabs.setCurrentIndex(6); pump()
 assert dlg.vpad_fixed.isChecked() and dlg.vpad_dll.text() == "" and dlg.vpad_mirror.isChecked()
 assert dlg.vpad_dll.placeholderText() == "automatycznie" and dlg.vpad_auto.isChecked()

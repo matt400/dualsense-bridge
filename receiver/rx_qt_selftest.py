@@ -29,7 +29,7 @@ from rx_qt_widgets import Segmented, SegmentBar, button, label, section
 JOIN_S: Final = 2.0             # how long stopping the run waits for its thread (it reacts within a tick and then cleans up)
 
 STEP_TEXT: Final = {
-    "meta": "Metadane: wersje, pad, backend",
+    "meta": "Metadane: wersje, pad, wirtualny pad",
     "idle": "Sieć i Bluetooth w spoczynku - nie dotykaj pada",
     "latency": "Opóźnienie - naciskaj przyciski i ruszaj gałkami",
     "vibration": "Wibracje: impulsy, zatrzymanie, brak odświeżeń",

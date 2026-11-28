@@ -8,7 +8,7 @@ import rx_hm, rx_hm_update as U
 
 REAL_PIN = (U.PINNED_TAG, dict(U.PINNED_SHA256))
 
-from chk import check, fails, ok                              # noqa: E402  (shared helper, tests/chk.py)
+from chk import check, fails, ok, raises                      # noqa: E402  (shared helper, tests/chk.py)
 
 sha = lambda b: hashlib.sha256(b).hexdigest()
 
@@ -208,26 +208,26 @@ U.PINNED_TAG, U.PINNED_SHA256, U.PIN_ERROR = real_vars
 U.PINNED_TAG, U.PINNED_SHA256 = REAL_PIN
 
 # ---------- receiver: turning auto-download on / off, the slots waiting for HIDMaestro after the download ----------
-import rx_ds4, rx_settings
+import rx_vpad, rx_settings
 from dataclasses import replace
 def vpad(**kw):
     rx_settings.apply(replace(rx_settings.cur, vpad=replace(rx_settings.VpadConfig(), **kw)))
 vpad()
-check(rx_ds4.hm_auto_enabled(), "download on by default")
+check(rx_vpad.hm_auto_enabled(), "download on by default")
 for kw in ({"hm_auto": False}, {"hm_dll": "C:\\HM"}):
     vpad(**kw)
-    check(not rx_ds4.hm_auto_enabled(), f"no download: {kw}")
+    check(not rx_vpad.hm_auto_enabled(), f"no download: {kw}")
 vpad()
 import rx_events as ev
 seq = ev.since(0)[-1].seq if ev.since(0) else 0
 rx_hm._loaded = None
-retry = rx_ds4.retry_gen
-rx_ds4.hm_installed("v1.13.0")
-check(any("powstają teraz" in e.text for e in ev.since(seq)) and rx_ds4.retry_gen == retry + 1,
+retry = rx_vpad.retry_gen
+rx_vpad.hm_installed("v1.13.0")
+check(any("powstają teraz" in e.text for e in ev.since(seq)) and rx_vpad.retry_gen == retry + 1,
       "nothing loaded: the slots without a virtual pad try again at once")
 rx_hm._loaded = object()
 seq = ev.since(0)[-1].seq if ev.since(0) else 0
-rx_ds4.hm_installed("v1.14.0")
+rx_vpad.hm_installed("v1.14.0")
 check(any("po restarcie" in e.text for e in ev.since(seq)), "an older one loaded: the new one after a restart")
 check(rx_hm.get("") is rx_hm._loaded, "one HIDMaestro version per process")
 rx_hm._loaded = None
@@ -421,13 +421,23 @@ class HMResourceInUseException(Exception): pass
 class Plain(Exception): pass
 check("another program" in rx_hm.describe_error(HMResourceInUseException("key held")) and
       rx_hm.describe_error(HMResourceInUseException("key held")).startswith("HMResourceInUseException: key held"),
-      "2.0 exception: type, message and hint")
+      "a HIDMaestro exception: type, message and hint")
 check(rx_hm.describe_error(Plain("x")) == "Plain: x", "another exception: no hint")
 issue = _t.SimpleNamespace(File="p/dualsense.json", JsonPath="$.inputReportSize", Reason="unknown key")
 check(rx_hm.profile_issues(_t.SimpleNamespace(ProfileLoadIssues=[issue])) == ["p/dualsense.json: $.inputReportSize: unknown key"],
       "ProfileLoadIssues: file, path, reason")
-check(rx_hm.profile_issues(_t.SimpleNamespace()) == [] and rx_hm.profile_issues(_t.SimpleNamespace(ProfileLoadIssues=[issue] * 5))[-1] == "... +2 more",
-      "HIDMaestro 1.x without ProfileLoadIssues: empty; more than 3: a summary")
+check(rx_hm.profile_issues(_t.SimpleNamespace(ProfileLoadIssues=[])) == []
+      and rx_hm.profile_issues(_t.SimpleNamespace(ProfileLoadIssues=[issue] * 5))[-1] == "... +2 more",
+      "no issues: empty; more than 3: a summary")
+
+ver = _t.SimpleNamespace(Assembly=_t.SimpleNamespace(GetName=lambda: _t.SimpleNamespace(Version=_t.SimpleNamespace(Major=2, Minor=4, Build=1))))
+check(rx_hm.assembly_version(ver) == (2, 4, 1), "the assembly version as (major, minor, build)")
+rx_hm.require_version(rx_hm.MIN_VERSION)
+rx_hm.require_version((3, 0, 0))
+e = raises(rx_hm.HMError, lambda: rx_hm.require_version((2, 3, 9)), "an older HIDMaestro is refused")
+check("2.3.9" in str(e) and "2.4.1" in str(e), f"the error names both versions: {e}")
+pin = json.load(open(os.path.join(os.path.dirname(rx_hm.__file__), "hm_pin.json")))["tag"]
+check(tuple(int(x) for x in pin.lstrip("v").split(".")) >= rx_hm.MIN_VERSION, f"the pinned release {pin} meets MIN_VERSION")
 
 print("HM UPDATE", "OK" if not fails else f"FAILURES: {len(fails)}")
 if fails:

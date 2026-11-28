@@ -198,9 +198,9 @@ win.bt_drawer.close_drawer()
 pump(400)
 
 # ---------- settings: console mode, master, pads (HIDMaestro) ----------
-import rx_ds4, rx_hm_update, rx_winapi                           # noqa: E402,E401
+import rx_vpad, rx_hm_update, rx_winapi                           # noqa: E402,E401
 rx_winapi.is_admin = lambda: True                                 # as on a set-up PC: no "restart as administrator" note
-rx_ds4.kinds[:] = ["hm", "hm_x360"]                         # a DualSense and an Xbox pad plugged
+rx_vpad.kinds[:] = ["ds5", "x360"]                         # a DualSense and an Xbox pad plugged
 rx_hm_update.refresh_status = lambda: rx_hm_update.Status(version=rx_hm_update.PINNED_TAG, latest=rx_hm_update.PINNED_TAG)
 win.open_settings()
 pump(150)

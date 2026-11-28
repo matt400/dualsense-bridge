@@ -83,7 +83,7 @@ class Store:
 
 
 class StateSink(Sink):
-    """Sink for the receiver's virtual pad (the HIDMaestro pads of rx_ds4 read the slot state).
+    """Sink for the receiver's virtual pad (the HIDMaestro pads of rx_vpad read the slot state).
 
     Other sinks (vJoy, uinput) = further Sink subclasses; Runner knows only this interface.
     """
