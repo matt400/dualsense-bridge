@@ -7,7 +7,7 @@ Files: proto.py (shared), rx_config.py, rx_state.py, rx_buttons.py (remap + rema
        rx_shape.py (deadzones, curves, gyro), rx_hotkeys.py (PS shortcuts), rx_games.py (profile per game),
        rx_gyro.py (gyro as a mouse), rx_gstick.py + rx_gstick_io.py (pad tilt as a stick),
        rx_feedback.py (rumble, lightbar, confirmations),
-       rx_winapi.py, rx_mouse.py, rx_report.py, rx_net.py, rx_dsu.py, rx_ds4.py, rx_haptics.py (game HD haptics),
+       rx_winapi.py, rx_mouse.py, rx_report.py, rx_net.py, rx_dsu.py, rx_vpad.py, rx_haptics.py (game HD haptics),
        rx_speaker.py (pad speaker),
        rx_console.py + rx_audio.py (console mode: monitor / TV, console.json),
        rx_settings.py (settings.json: mouse, master pad), rx_master.py (master pad: permissions, PS + button),
@@ -199,7 +199,7 @@ def _init_modules() -> None:
     import rx_buttons
     import rx_console
     import rx_diag
-    import rx_ds4
+    import rx_vpad
     import rx_dsu
     import rx_gstick_io
     import rx_haptics
@@ -222,7 +222,7 @@ def _init_modules() -> None:
     rx_hotkeys.init(C.NUM_PADS)
     rx_master.init(C.NUM_PADS)
     rx_testmode.init(C.NUM_PADS)
-    rx_ds4.init()
+    rx_vpad.init()
     rx_haptics.init()
     rx_speaker.init()
     rx_gstick_io.runner.init()
@@ -238,7 +238,7 @@ def _start_workers() -> tuple[list[threading.Thread], threading.Thread]:
 
     Returns the slot threads and the feedback thread - the ones shutdown has to join.
     """
-    import rx_ds4
+    import rx_vpad
     import rx_feedback
     import rx_games
     import rx_gstick_io
@@ -250,13 +250,13 @@ def _start_workers() -> tuple[list[threading.Thread], threading.Thread]:
 
     gc.collect()
     gc.freeze()        # objects from startup are no longer scanned by the GC - shorter, rarer pauses in the real-time threads
-    slot_threads = [S.start_thread(f"slot{i}", rx_ds4.slot_thread, i) for i in range(C.NUM_PADS)]
+    slot_threads = [S.start_thread(f"slot{i}", rx_vpad.slot_thread, i) for i in range(C.NUM_PADS)]
     fb_thread = S.start_thread("feedback", rx_feedback.feedback_thread, rx_net.send_feedback, rx_net.send_triggers,
                               rx_net.send_leds)
     if os.name == "nt":
         import rx_hm_update
-        rx_hm_update.on_installed = rx_ds4.hm_installed
-        S.start_thread("hidmaestro update", rx_hm_update.thread, S.stop, rx_ds4.hm_auto_enabled)
+        rx_hm_update.on_installed = rx_vpad.hm_installed
+        S.start_thread("hidmaestro update", rx_hm_update.thread, S.stop, rx_vpad.hm_auto_enabled)
         # joined with the slot threads at shutdown: it removes its virtual touchpads when it ends
         slot_threads.append(S.start_thread("touchpad driver", rx_ptp.thread, S.stop, rx_mouse.release_own))
     S.start_thread("gyro mouse", rx_gyro.mouse_thread)

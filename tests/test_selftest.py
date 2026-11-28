@@ -244,7 +244,7 @@ check({"latency", "vibration"} <= seen_steps, f"the window sees the long steps g
 check(res["meta"].status == T.OK and res["meta"].data["sender_version"] == SENDER_VERSION and res["meta"].data["rumble_ways"] == ["hidraw"],
       f"meta: versions and rumble ways ({res['meta'].data})")
 check(res["meta"].data["pad_mac"] == "aa:bb:cc:xx:xx:xx" and res["meta"].data["pad_firmware"] == "0x0123", "meta: the pad MAC is masked, the firmware comes from the sender")
-check(res["meta"].data["pad_family"] == "DualSense" and "backend" in res["meta"].data, "meta: the pad family and the virtual pad backend")
+check(res["meta"].data["pad_family"] == "DualSense" and "vpad" in res["meta"].data, "meta: the pad family and the virtual pad")
 idle = res["idle"].data
 check(res["idle"].status == T.OK and idle["series"]["rtt_ms"]["n"] > 0 and idle["series"]["rtt_ms"]["p50"] == 12.0, f"idle: round trip series with percentiles ({idle['series']['rtt_ms']})")
 lat = res["latency"].data
@@ -281,8 +281,8 @@ check(run.error == "" and run.finished, "a run that ended by itself has no error
 # ---------- the report ----------
 data = R.build(run)
 text = R.render(data)
-check(text.startswith("# Pad self-test report (version 1)"), "the report starts with its title and version")
-check(data["schema"] == "dualsense-bridge/selftest/1" and data["report_version"] == 1 and data["result"] == "complete", "schema, version, result")
+check(text.startswith("# Pad self-test report (version 2)"), "the report starts with its title and version")
+check(data["schema"] == "dualsense-bridge/selftest/2" and data["report_version"] == 2 and data["result"] == "complete", "schema, version, result")
 block = re.search(r"```json\n(.*)\n```", text, re.S)
 check(block is not None and json.loads(block.group(1)) == json.loads(json.dumps(data)), "the JSON block holds all the data")
 check("END OF THE WRITE" in text and "not the sound" in text and "not supported" in text and "half the round trip" in text, "the limits are written out")

@@ -15,6 +15,7 @@ from evdev import ecodes as ec
 
 import cfgspec
 import sender_migrate
+import proto
 from proto import clamp
 from fileio import PERMISSION_BITS, load_config, read_json_object
 from sender_opus import DEFAULT_MODE as DEFAULT_OPUS_MODE
@@ -87,7 +88,7 @@ L2_AXIS, R2_AXIS = ec.ABS_Z, ec.ABS_RZ
 HAT_AXES: Final = (ec.ABS_HAT0X, ec.ABS_HAT0Y)     # the D-pad: -1, 0, 1
 AXIS_MAX: Final = 255                   # the pad reports its axes as 0..255
 STICK_CENTER: Final = 128
-TOUCH_W, TOUCH_H = 1919, 942            # the DS4 touchpad scale of the touch packet
+TOUCH_W, TOUCH_H = proto.TOUCH_MAX_X, proto.TOUCH_MAX_Y   # the touch packet's scale (the DualSense touchpad)
 IDLE_TP: Final = ((0, 0, 0, 0), (0, 0, 0, 0))     # the touch packet with no finger down
 NEUTRAL_PAD: Final = (STICK_CENTER, STICK_CENTER, 0, STICK_CENTER, STICK_CENTER, 0)
 # Everything a failing or fake evdev device can raise when asked for an axis: the device is going away (OSError), is not an

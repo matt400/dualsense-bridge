@@ -6,7 +6,7 @@ from dataclasses import replace
 sys.path.insert(0, os.path.dirname(__file__))
 from rxenv import *                                              # noqa
 import proto
-import rx_ds4, rx_settings, rx_xbox
+import rx_vpad, rx_settings, rx_xbox
 import rx_state as S
 from proto import PF_MOTION, PF_RUMBLE, PK_DS4, PK_DUALSENSE, PK_OTHER, PK_XBOX, T_PADKIND
 
@@ -62,7 +62,7 @@ class LogPad(FakePad):
 
 
 hm = fake_hm(LogPad)
-rx_ds4.init()
+rx_vpad.init()
 vpad()
 
 
@@ -70,53 +70,53 @@ vpad()
 check(S.pad_kind[0] is None, "no padkind packet yet = unknown (a DualSense)")
 feed(T_PADKIND, 0, PK_XBOX, PF_RUMBLE, 0x045E, 0x0B13)
 check(S.pad_kind[0] == (PK_XBOX, PF_RUMBLE), f"the packet is stored ({S.pad_kind[0]})")
-check(rx_ds4.physical_family(0) == PK_XBOX and rx_ds4.physical_family(1) == PK_DUALSENSE, "the slot's family; an empty slot = a DualSense")
-check(rx_ds4.virtual_family(0) == PK_XBOX, "mirror on (the default): the virtual pad is an Xbox pad")
+check(rx_vpad.physical_family(0) == PK_XBOX and rx_vpad.physical_family(1) == PK_DUALSENSE, "the slot's family; an empty slot = a DualSense")
+check(rx_vpad.virtual_family(0) == PK_XBOX, "mirror on (the default): the virtual pad is an Xbox pad")
 vpad(mirror=False)
-check(rx_ds4.virtual_family(0) == PK_DUALSENSE, "mirror off: always a DualSense")
+check(rx_vpad.virtual_family(0) == PK_DUALSENSE, "mirror off: always a DualSense")
 vpad()
 
 # ---------- which virtual pad ----------
 def kind_for(kind):
     S.pad_kind[0] = kind
-    pad, label = rx_ds4.create_pad(0)
-    rx_ds4.close_pad(pad)
+    pad, label = rx_vpad.create_pad(0)
+    rx_vpad.close_pad(pad)
     return label
 
-check(kind_for((PK_XBOX, PF_RUMBLE)) == "hm_x360", "Xbox pad -> an Xbox 360 pad")
-check(kind_for((PK_OTHER, PF_RUMBLE)) == "hm_x360", "another pad (Switch Pro) -> an Xbox 360 pad")
-check(kind_for((PK_DS4, PF_MOTION)) == "hm_ds4", "DualShock 4 -> a DS4")
-check(kind_for((PK_DUALSENSE, 0)) == "hm", "DualSense -> a DualSense")
-rx_ds4.last_family[0] = PK_DUALSENSE
-check(kind_for(None) == "hm", "an older sender (no packet) -> a DualSense")
+check(kind_for((PK_XBOX, PF_RUMBLE)) == "x360", "Xbox pad -> an Xbox 360 pad")
+check(kind_for((PK_OTHER, PF_RUMBLE)) == "x360", "another pad (Switch Pro) -> an Xbox 360 pad")
+check(kind_for((PK_DS4, PF_MOTION)) == "ds4", "DualShock 4 -> a DS4")
+check(kind_for((PK_DUALSENSE, 0)) == "ds5", "DualSense -> a DualSense")
+rx_vpad.last_family[0] = PK_DUALSENSE
+check(kind_for(None) == "ds5", "an older sender (no packet) -> a DualSense")
 vpad(mirror=False)
-check(kind_for((PK_XBOX, PF_RUMBLE)) == "hm", "mirror off: an Xbox pad gets a DualSense")
+check(kind_for((PK_XBOX, PF_RUMBLE)) == "ds5", "mirror off: an Xbox pad gets a DualSense")
 vpad()
 no_hm("administrator rights required")
 try:
-    rx_ds4.create_pad(0)
+    rx_vpad.create_pad(0)
     check(False, "without HIDMaestro no pad gets a virtual pad")
-except rx_ds4.NoBackendError as e:
+except rx_vpad.HMUnavailableError as e:
     check("administrator" in str(e), f"without HIDMaestro there is no virtual pad - an error with the reason ({e})")
 fake_hm(LogPad)
-g = rx_ds4.gen
+g = rx_vpad.gen
 vpad(mirror=False)
 vpad()
-check(rx_ds4.gen == g, "the mirror switch does not re-plug every pad (gen unchanged)")
+check(rx_vpad.gen == g, "the mirror switch does not re-plug every pad (gen unchanged)")
 
 # ---------- a pad's virtual pad: plugged, driven, replaced when another kind arrives ----------
 S.pad_kind[0] = None
-rx_ds4.last_family[0] = PK_DUALSENSE                            # a fresh slot (the checks above left an Xbox pad as its last kind)
+rx_vpad.last_family[0] = PK_DUALSENSE                            # a fresh slot (the checks above left an Xbox pad as its last kind)
 S.sender_info[0] = (proto.SENDER_VERSION, 0, 0)                 # the padkind packet got lost: the pad waits KIND_WAIT_S at most
 log.clear()
-t = threading.Thread(target=rx_ds4.slot_thread, args=(0,), daemon=True)
+t = threading.Thread(target=rx_vpad.slot_thread, args=(0,), daemon=True)
 t.start()
 S.want[0].set()
-check(wait(lambda: rx_ds4.kinds[0] == "hm"), "a pad without a padkind packet gets a DualSense")
+check(wait(lambda: rx_vpad.kinds[0] == "ds5"), "a pad without a padkind packet gets a DualSense")
 feed(T_PADKIND, 0, PK_XBOX, PF_RUMBLE, 0x045E, 0x0B13)
-check(wait(lambda: rx_ds4.kinds[0] == "hm_x360"), f"the padkind packet re-plugs the slot as an Xbox 360 pad ({rx_ds4.kinds[0]})")
-check(any(e[0] == "hm" and e[2] == "unplug" for e in log), "the DualSense was unplugged first")
-x = rx_ds4.outs[0].pad if rx_ds4.outs[0] is not None else None
+check(wait(lambda: rx_vpad.kinds[0] == "x360"), f"the padkind packet re-plugs the slot as an Xbox 360 pad ({rx_vpad.kinds[0]})")
+check(any(e[0] == "ds5" and e[2] == "unplug" for e in log), "the DualSense was unplugged first")
+x = rx_vpad.outs[0].pad if rx_vpad.outs[0] is not None else None
 S.states[0]["lx"], S.states[0]["rt"] = 255, 99
 S.notify(0)
 
@@ -128,12 +128,12 @@ def sent_state():
 check(wait(lambda: (v := sent_state()) is not None and v[0] == 1.0 and round(v[5] * 255) == 99),
       "state changes reach the Xbox 360 state block (the pad's own buffer)")
 vpad(mirror=False)
-check(wait(lambda: rx_ds4.kinds[0] == "hm"), "turning the mirror off re-plugs a DualSense")
+check(wait(lambda: rx_vpad.kinds[0] == "ds5"), "turning the mirror off re-plugs a DualSense")
 vpad()
-check(wait(lambda: rx_ds4.kinds[0] == "hm_x360"), "turning it on again returns the Xbox 360 pad")
+check(wait(lambda: rx_vpad.kinds[0] == "x360"), "turning it on again returns the Xbox 360 pad")
 S.want[0].clear()
 S.wake[0].set()
-check(wait(lambda: rx_ds4.kinds[0] is None), "the pad leaves: the virtual pad is unplugged")
+check(wait(lambda: rx_vpad.kinds[0] is None), "the pad leaves: the virtual pad is unplugged")
 S.stop.set()
 S.wake[0].set()
 

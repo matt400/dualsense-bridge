@@ -888,7 +888,7 @@ EN: Final[dict[str, str]] = {
     "Test przerwany - raport z tego, co zdążono zmierzyć: {path}": "Test stopped - report of what was measured so far: {path}",
     "Nie udało się zapisać raportu ({err}) - można go skopiować.": "Could not save the report ({err}) - you can still copy it.",
     "Raport skopiowany do schowka (plik: {path}).": "Report copied to the clipboard (file: {path}).",
-    "Metadane: wersje, pad, backend": "Metadata: versions, pad, backend",
+    "Metadane: wersje, pad, wirtualny pad": "Metadata: versions, pad, virtual pad",
     "Sieć i Bluetooth w spoczynku - nie dotykaj pada": "Network and Bluetooth at rest - do not touch the pad",
     "Opóźnienie - naciskaj przyciski i ruszaj gałkami": "Latency - press buttons and move the sticks",
     "Wibracje: impulsy, zatrzymanie, brak odświeżeń": "Vibration: pulses, stopping, no refreshes",
@@ -1266,8 +1266,8 @@ EN: Final[dict[str, str]] = {
     "Najdłuższe stuknięcie": "Longest tap",
     "Dłuższy dotyk nie jest stuknięciem, tylko przytrzymaniem.": "A longer touch is not a tap but a hold.",
     "Największy ruch podczas stuknięcia": "Largest movement during a tap",
-    "Dotyk, w którym palec przesunął się dalej (w jednostkach panelu 1920x943), nie jest stuknięciem.":
-        "A touch where the finger moved farther (in touchpad units, 1920x943) is not a tap.",
+    "Dotyk, w którym palec przesunął się dalej (w jednostkach panelu 1920x1080), nie jest stuknięciem.":
+        "A touch where the finger moved farther (in touchpad units, 1920x1080) is not a tap.",
     "Łączenie dotyku (DS4 / DSU)": "Touch coalescing (DS4 / DSU)",
     "Dotyk dla pada DS4 i serwera DSU wychodzi najwyżej raz na tyle milisekund. 0 = każda zmiana.":
         ("Touch for the DS4 pad and the DSU server goes out at most once per this many milliseconds. 0 = every"

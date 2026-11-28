@@ -44,9 +44,9 @@ def state(i=0, mask=0, hat=(0, 0), lt=0, rt=0, sticks=(128, 128, 128, 128), gyro
 
 
 class FakePad:
-    """A virtual pad the way rx_ds4 sees an rx_hm.RawPad: build / buf / submit / close; reports = copies of buf at each submit.
+    """A virtual pad the way rx_vpad sees an rx_hm.RawPad: build / buf / submit / close; reports = copies of buf at each submit.
 
-    on_fb is the callback rx_ds4 gave the backend: call it like HIDMaestro's output thread would (motors, rgb, trig, leds).
+    on_fb is the callback rx_vpad gave the backend: call it like HIDMaestro's output thread would (motors, rgb, trig, leds).
     """
     def __init__(self, slot, on_fb, kind, build):
         from rx_state import NEUTRAL_OUT
@@ -63,7 +63,6 @@ class FakePad:
 
 class FakeHM:
     """rx_hm.Backend for tests: create / create_ds4 / create_x360 make `pad` objects (FakePad or a subclass), kept in pads."""
-    name = "hm"
 
     def __init__(self, pad=FakePad):
         self.pad, self.pads = pad, []
@@ -75,15 +74,15 @@ class FakeHM:
 
     def create(self, slot, on_fb, composite=False):
         from rx_report import build_ds5_report
-        return self._make(slot, on_fb, "hm", build_ds5_report)
+        return self._make(slot, on_fb, "ds5", build_ds5_report)
 
     def create_ds4(self, slot, on_fb):
         from rx_report import build_report
-        return self._make(slot, on_fb, "hm_ds4", build_report)
+        return self._make(slot, on_fb, "ds4", build_report)
 
     def create_x360(self, slot, on_fb):
         import rx_xbox
-        return self._make(slot, on_fb, "hm_x360", rx_xbox.build_state)
+        return self._make(slot, on_fb, "x360", rx_xbox.build_state)
 
 
 import rx_hm

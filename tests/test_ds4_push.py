@@ -14,7 +14,7 @@ connected = []
 real_pc = rx_console.pad_connected
 
 # ---------- a creation error is no pad reconnect, and the next connection tries again ----------
-import threading, rx_ds4
+import threading, rx_vpad
 attempts = []
 class BrokenPad(FakePad):
     def __init__(self, *a):
@@ -27,14 +27,14 @@ S.ignore_until[1] = 0.0
 S.want[0].clear()                                   # slot 0 does not wait in the queue (wait_turn)
 from dataclasses import replace as _replace
 rx_settings.apply(_replace(rx_settings.cur, vpad=rx_settings.VpadConfig(fixed_slots=False)))   # without the placeholder slot 0
-t = threading.Thread(target=rx_ds4.slot_thread, args=(1,), daemon=True)
+t = threading.Thread(target=rx_vpad.slot_thread, args=(1,), daemon=True)
 t.start()
 end = time.monotonic() + 2.4
 while time.monotonic() < end:
     state(1); time.sleep(0.05)
 check(len(attempts) == 1, f"one attempt per connection, no retry loop while the pad stays ({len(attempts)})")
 check(connected.count(1) == 1, f"a creation error is not a new pad connection (pad_connected {connected.count(1)}x)")
-check(rx_ds4.failing[1] and "refused" in rx_ds4.errors[1], f"the reason is kept for the pad card: {rx_ds4.errors[1]!r}")
+check(rx_vpad.failing[1] and "refused" in rx_vpad.errors[1], f"the reason is kept for the pad card: {rx_vpad.errors[1]!r}")
 S.ignore_until[1] = 0.0
 feed(T_BYE, 1); S.ignore_until[1] = 0.0            # the pad leaves and comes back: its next connection tries again
 check(wait_for(lambda: not S.want[1].is_set()), "bye: the slot is released")
@@ -44,21 +44,21 @@ rx_console.pad_connected = real_pc
 S.want[1].clear(); S.stop.set(); S.wake[1].set(); t.join(3); S.stop.clear()
 
 # ---------- the report right on the network thread (no switch to the slot thread), a burst merged without loss ----------
-import threading, rx_ds4
+import threading, rx_vpad
 rx_settings.apply(_replace(rx_settings.cur, vpad=rx_settings.VpadConfig(fixed_slots=False)))   # the mechanics of one slot
 reports = []
 class FastPad(FakePad):
     def submit(self):
         reports.append((threading.get_ident(), time.perf_counter(), self.buf[0]))
 fake_hm(FastPad)
-rx_ds4.init()
+rx_vpad.init()
 S.ignore_until[0] = 0.0
 feed(T_BYE, 0); S.ignore_until[0] = 0.0
 state(0)
 S.want[0].set()
-t = threading.Thread(target=rx_ds4.slot_thread, args=(0,), daemon=True); t.start()
+t = threading.Thread(target=rx_vpad.slot_thread, args=(0,), daemon=True); t.start()
 end = time.monotonic() + 2
-while rx_ds4.outs[0] is None and time.monotonic() < end:
+while rx_vpad.outs[0] is None and time.monotonic() < end:
     time.sleep(0.01)
 time.sleep(0.05); reports.clear()
 me = threading.get_ident()
@@ -83,7 +83,7 @@ dups = sum(1 for a, b in zip(vals, vals[1:]) if a == b)
 check(dups == 0, f"no duplicate reports (push + slot thread): {dups} duplicates out of {len(vals)}")
 check(vals[-1] == seq[-1], "the last state always gets through")
 S.want[0].clear(); S.wake[0].set(); t.join(2)
-check(rx_ds4.outs[0] is None and not S.plugged[0], "detach: push no longer uses the detached pad")
+check(rx_vpad.outs[0] is None and not S.plugged[0], "detach: push no longer uses the detached pad")
 state(0, sticks=(50, 128, 128, 128))                      # after detach it only wakes the slot thread, no exception
 S.push = None
 

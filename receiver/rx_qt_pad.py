@@ -15,6 +15,7 @@ from PySide6.QtGui import (QColor, QFocusEvent, QFont, QFontMetricsF, QKeyEvent,
                            QPaintEvent, QPen, QRadialGradient, QTransform)
 from PySide6.QtWidgets import QSizePolicy, QWidget
 
+from proto import TOUCH_MAX_X, TOUCH_MAX_Y
 import rx_buttons as B
 from rx_editor import L3_OF, SHORT
 from rx_i18n import _
@@ -33,8 +34,8 @@ TRIG_FX = QColor("#a78bfa")                           # the trigger resistance b
 NAV_ORDER = ("l2", "l1", "dpad_up", "dpad_left", "dpad_right", "dpad_down", "share", "left_stick", "ps", "right_stick",
              "options", "triangle", "square", "circle", "cross", "r1", "r2")
 STICK_TRAVEL = 14      # by this much (drawing units) the stick knob moves at full deflection
-TOUCH_RECT = QRectF(300, 112, 200, 96)                # the touchpad in the drawing; the sender's touch is in the DS4 1920x943 scale
-TOUCH_W, TOUCH_H = 1919, 942
+TOUCH_RECT = QRectF(300, 112, 200, 96)                # the touchpad in the drawing; the sender's touch is in the DualSense scale
+TOUCH_W, TOUCH_H = TOUCH_MAX_X, TOUCH_MAX_Y
 TOUCH_CLICK_TWO = 2     # touchpad click state: 0 = none, 1 = pressed, 2 = pressed with two fingers
 TRIG_VISIBLE = 0.02     # a trigger deflection below 2 % is not drawn (the part stays in its rest colour)
 FINGER = (QColor("#ffb547"), QColor("#5bc0ff"))       # first / second finger

@@ -1,4 +1,4 @@
-"""Receiver: a plugged virtual pad is published before its flag - whoever sees S.plugged[i] also finds rx_ds4.outs[i].
+"""Receiver: a plugged virtual pad is published before its flag - whoever sees S.plugged[i] also finds rx_vpad.outs[i].
 
 _publish used to raise S.plugged first and assign outs a few lines later; a thread reading in between (the window, a test
 waiting for "both plugged") saw a plugged slot without a pad (test_vpad failed now and then on that).
@@ -6,7 +6,7 @@ waiting for "both plugged") saw a plugged slot without a pad (test_vpad failed n
 import os, sys
 sys.path.insert(0, os.path.dirname(__file__))
 from rxenv import *                                              # noqa
-import rx_ds4
+import rx_vpad
 import rx_state as S
 from rx_report import build_ds5_report
 
@@ -20,16 +20,16 @@ class Watched(list):
 
     def __setitem__(self, i, value):
         if value:
-            seen.append(rx_ds4.outs[i] is not None and rx_ds4.outs[i].pad is pad)
+            seen.append(rx_vpad.outs[i] is not None and rx_vpad.outs[i].pad is pad)
         super().__setitem__(i, value)
 
 
-rx_ds4.init()
+rx_vpad.init()
 S.plugged = Watched(S.plugged)
-pad = FakePad(0, None, "hm", build_ds5_report)
-rx_ds4._publish(0, pad, "hm")
+pad = FakePad(0, None, "ds5", build_ds5_report)
+rx_vpad._publish(0, pad, "ds5")
 check(seen == [True], f"the Out is in place when the slot is flagged as plugged: {seen}")
-check(S.plugged[0] and rx_ds4.outs[0].pad is pad and rx_ds4.kinds[0] == "hm", "slot published")
-rx_ds4._release_slot(0)
-check(not S.plugged[0] and rx_ds4.outs[0] is None, "release: flag down and the Out gone")
+check(S.plugged[0] and rx_vpad.outs[0].pad is pad and rx_vpad.kinds[0] == "ds5", "slot published")
+rx_vpad._release_slot(0)
+check(not S.plugged[0] and rx_vpad.outs[0] is None, "release: flag down and the Out gone")
 sys.exit(1 if fails else 0)

@@ -85,8 +85,7 @@ python receiver_controller.py
   z najwyższymi uprawnieniami (`DualSenseBridgeAdmin`, autostart tak samo). `--no-elevate` wyłącza samo podnoszenie
   uprawnień (wtedy żaden wirtualny pad nie powstanie).
 - HIDMaestro to jedyny sterownik wirtualnych padów. Gdy nie może działać, gry nie widzą pada: okno mówi dlaczego
-  (karta pada, Ustawienia → Pady, dziennik), a pad próbuje ponownie przy następnym połączeniu. ViGEmBus nie jest już
-  używany; jeśli zainstalowała go starsza wersja, można go odinstalować.
+  (karta pada, Ustawienia → Pady, dziennik), a pad próbuje ponownie przy następnym połączeniu.
 - Przy pierwszym starcie zapora Windows zapyta o dostęp do sieci. Zezwól w **sieciach prywatnych** (UDP 5005).
 - `--autostart on` uruchamia receiver zaraz po zalogowaniu do Windows (`--autostart off` wyłącza).
 - Receiver działa w zasobniku. Kliknij jego ikonę, żeby otworzyć okno.

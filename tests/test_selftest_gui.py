@@ -72,7 +72,7 @@ check(until(lambda: "/7" in box.status.text() and box.bar.isVisible(), 5) and bo
 check(until(lambda: not box.busy), "the run ends by itself")
 pump(100)
 check(not S.states[0]["blocked"], "the output lock goes back to what the user chose (off)")
-check(box.text.startswith("# Pad self-test report (version 1)") and box.copy_btn.isVisible() and not box.bar.isVisible(), "a report, the copy button, no progress bar")
+check(box.text.startswith("# Pad self-test report (version 2)") and box.copy_btn.isVisible() and not box.bar.isVisible(), "a report, the copy button, no progress bar")
 check(box.path and os.path.exists(box.path) and os.path.dirname(box.path) == reports and "Raport zapisany" in box.status.text(), f"the report was saved to reports/ ({box.path})")
 check("latency_window_s\": 1" in box.text or '"window_s": 1' in box.text, "the report holds the chosen window (the plan was shrunk to 1 s by the test)")
 box.copy_btn.click(); pump()

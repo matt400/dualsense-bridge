@@ -12,7 +12,7 @@ There is one copy, in common/. The entry scripts (and the tests) add common/ to 
 Header "!BBH" = (VER<<4 | type), controller idx, sequence number; then the body,
 optionally 8 B of HMAC-SHA256 (when a key is set).
   1 state   "6BbbHBB6i"  lx ly lt rx ry rt hatx haty mask battery% flags acc xyz gyro xyz
-  2 touch   "BBHHBBHH"   2 fingers: active id x y   (DS4 scale: 1920x943)
+  2 touch   "BBHHBBHH"   2 fingers: active id x y   (DualSense scale: 1920x1080)
   3 click   "B"          touchpad button: 0 released, 1 pressed, 2 pressed with 2 fingers (right button in mouse mode)
   4 mouse   "hhB"        dx dy flags: bit0 = tap (left button), bit1 = scrolling (dx, dy = the sum of the movements
                          of two fingers, not cursor movement), bit2 = two-finger tap (right button),
@@ -208,7 +208,9 @@ FRESH_EXEMPT = frozenset({T_PING})
 # ---------------------------------------------------------------------------------------------------------------------
 # Capabilities and limits announced in the version packet, trigger effects.
 # ---------------------------------------------------------------------------------------------------------------------
-SENDER_VERSION: Final = 20                              # 20: one format per packet (no variants for an older peer)
+SENDER_VERSION: Final = 21                              # 21: touch in the DualSense scale (1920x1080, was the DS4 1920x943)
+TOUCH_MAX_X: Final = 1919                               # the touch packet's scale: the DualSense touchpad, 0-based
+TOUCH_MAX_Y: Final = 1079
 # bits of the version packet: what works for this pad. CAP_TRIGGERS: trigger effects (the HID report); CAP_HAPTICS / CAP_SPEAKER:
 # hapt chunks / spk frames (a Bluetooth pad with the HID report; the speaker also needs libopus). Bits 8, 16, 32 were version
 # flags of older senders (trig2, calibration, trig3) and are left unused.

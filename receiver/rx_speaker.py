@@ -10,7 +10,7 @@ ring (its own read position, no second copy of the audio and no second .NET call
   resample    48 kHz -> 45 kHz (16 : 15, cubic): 512 source samples (10.667 ms) -> one frame of 480 samples
   SpeakerLink one per slot: ring -> mix -> resample -> 480-sample frames -> a short paced queue -> spk packets (one per 10.667 ms).
               One thread per link, started on first use, asleep while nothing plays (rx_net.send_speaker)
-  glue        wanted / attach / detach / test(), used by rx_haptics (composite pad), rx_ds4 (through rx_haptics) and the window
+  glue        wanted / attach / detach / test(), used by rx_haptics (composite pad), rx_vpad (through rx_haptics) and the window
 
 Why 48 -> 45 kHz. The pad's Bluetooth speaker plays every 480-sample Opus frame over one report period, 10.667 ms (measured on a
 real pad: a 1234 Hz tone comes out at 1157 Hz, exactly x 15/16), i.e. at an effective 45 kHz. Sound sent as it is would play 6.25 %

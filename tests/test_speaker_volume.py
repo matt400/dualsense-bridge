@@ -137,7 +137,6 @@ pad._detach_frames()
 check(len(audio.ControlChanged.handlers) == 1, "attach_audio (frames only) leaves the volume subscription alone")
 pad.detach_audio()
 check(not audio.ControlChanged.handlers and pad._ctl_handler is None, "detach_audio unsubscribes")
-check(bare_pad(SimpleNamespace()).attach_audio_controls(lambda *a: None) is False, "an old HIDMaestro without the event: False, no exception")
 check(bare_pad(None).attach_audio_controls(lambda *a: None) is False, "a pad without USB audio: False")
 
 # a sink that raises must not escape the .NET event thread

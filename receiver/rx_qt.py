@@ -25,7 +25,7 @@ from PySide6.QtWidgets import (QApplication, QFrame, QHBoxLayout, QMenu, QPushBu
 
 import rx_console
 import rx_diag
-import rx_ds4
+import rx_vpad
 import rx_events as ev
 import rx_feedback as F
 import rx_games
@@ -343,8 +343,8 @@ class PadCard(QFrame):
         pct, flags = S.batt_info[i]
         low = ST.is_low(i, ST.low_pct())
         master = rx_master.is_master(i)
-        kind = rx_ds4.kinds[i] if i < len(rx_ds4.kinds) else None
-        no_vpad = rx_ds4.errors[i] if alive and not S.plugged[i] and i < len(rx_ds4.errors) else ""
+        kind = rx_vpad.kinds[i] if i < len(rx_vpad.kinds) else None
+        no_vpad = rx_vpad.errors[i] if alive and not S.plugged[i] and i < len(rx_vpad.errors) else ""
         key = (alive, want, pct, flags, S.plugged[i], kind, S.mouse_mode[i], S.profile_changes(i), S.active[i],
                master, S.pad_id[i], S.sender_info[i], ST.low_pct(), no_vpad)
         if key == self._key:
@@ -404,7 +404,7 @@ class PadCard(QFrame):
         self.mode_icon.setPixmap(pm)
         self.mode_icon.setToolTip((_("Touchpad jako mysz") if S.mouse_mode[i] else _("Touchpad jako dotyk DS4")) + "\n"
                                   + _("Wirtualny pad: {pad}  ·  touchpad: {tp}").format(
-                                      pad=rx_ds4.LABELS[kind] if S.plugged[i] and kind else _("wył."),
+                                      pad=rx_vpad.LABELS[kind] if S.plugged[i] and kind else _("wył."),
                                       tp=_("mysz") if S.mouse_mode[i] else _("dotyk w grze")))
         self.profile.setText(_("profil: {name}").format(name=_profile_label(S.active[i])) + (f" ({n})" if n else ""))
 

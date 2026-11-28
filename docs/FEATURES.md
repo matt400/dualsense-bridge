@@ -31,8 +31,8 @@
   never through the DualSense HID report.
 - **DSU server (Cemuhook)** with motion and touch for emulators (Cemu, Yuzu/Ryujinx, Dolphin) on this PC; an emulator
   on another device needs `dsu_bind = "0.0.0.0"`.
-- **Who handles the touchpad** (Settings → Mouse): the receiver (default, described below) or the **HIDMaestro driver**
-  (2.4.0+), which creates a Windows precision touchpad - cursor speed, taps, scrolling and gestures then come from
+- **Who handles the touchpad** (Settings → Mouse): the receiver (default, described below) or the **HIDMaestro driver**,
+  which creates a Windows precision touchpad - cursor speed, taps, scrolling and gestures then come from
   Windows Settings → Touchpad, and the sliders of the Mouse tab do not apply. While HIDMaestro does not work the
   receiver handles it and the tab says why. A newer HIDMaestro on GitHub is announced under the header; it
   is installed only once the project's pin moves.
@@ -165,7 +165,7 @@
       problem with vibration, latency or audio can be diagnosed from numbers. The output to the game stays blocked for the
       whole run (even with the lock switch off); leaving the Test view, another pad or the button stop it, and what was
       measured so far still goes to the report. The report is also saved to `receiver/reports/selftest-YYYY-MM-DD-HHMMSS.md`.
-      Steps (each with a time limit): metadata (versions, pad, virtual pad backend, rumble ways, pad firmware, Bluetooth
+      Steps (each with a time limit): metadata (versions, pad, virtual pad kind, rumble ways, pad firmware, Bluetooth
       adapter); ~10 s of network and Bluetooth at rest (round trip, jitter, loss, RSSI, link quality, report rate);
       **latency** over a window you pick (5 / 15 / 30 / 60 s - press buttons and move the sticks): p50 / p95 / p99 / max of
       the total and of the segments Bluetooth / phone / network / PC, with the sample count; **vibration** - pulses on the

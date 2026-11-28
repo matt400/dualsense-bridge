@@ -1,15 +1,10 @@
 """Receiver: the HIDMaestro backend - virtual DualSense, DualShock 4 and Xbox 360 pads (a user-mode UMDF2 driver, MIT).
 
-Compatible with HIDMaestro 1.x, 2.0.x, 2.1.x, 2.2.x, 2.3.x and 2.4.x up to 2.4.1 (no signature used here changed since 2.0.3; 2.1.0
-only snapshots HMProfile.ButtonMap / AxisMap / ExtendedReport / Layout, which this module never touches; 2.2.0 only makes a frame
-wait for a pending protocol reply on profiles with a protocol host, which the profiles used here do not have; 2.3.0 adds a
-backend choice (HMBackend), and its default Auto keeps the plain DualSense on the UMDF2 driver on x64 and the composite on
-USB/IP - this module never names a backend; 2.4.0 adds touch and pen devices and loads usbip-win2's filter on HIDMaestro's own
-root hub, so Windows hands the composite pad's speaker stream over every 10 ms instead of in 20 ms pairs; 2.4.1 changes nothing
-used here). Calls used: LoadDefaultProfiles, InstallDriver, GetProfile, CreateControllerAt, SubmitRawReport, SubmitState,
-HMGamepadStateHelpers.StandardAxes, OutputReceived, Dispose - the same in all versions; 2.0 only adds diagnostics:
-ProfileLoadIssues, LastDriverInstall, TransportIndex and exceptions derived from InvalidOperationException - see describe_error.
-Composite pads also use UsbAudio.Output (FramesReceived, Channels, SampleRateHz, BitsPerSample, ChannelRoles), unchanged in 2.4.1.
+Needs HIDMaestro 2.4.1 or newer (MIN_VERSION, the assembly version is checked on load; rx_hm_update downloads the pinned release).
+Calls used: LoadDefaultProfiles, InstallDriver, LastDriverInstall, ProfileLoadIssues, GetProfile, CreateControllerAt (index, profile,
+identity key), TransportIndex, SubmitRawReport, SubmitState, SubmitTouch, HMGamepadStateHelpers.StandardAxes, OutputReceived,
+Dispose; composite pads also UsbAudio.Output (FramesReceived, Channels, SampleRateHz, BitsPerSample, ChannelRoles) and
+UsbAudio.ControlChanged. HIDMaestro picks the driver itself (HMBackend.Auto: the plain pads on UMDF2, the composite on USB/IP).
 
 HIDMaestro is a .NET library (HIDMaestro.Core.dll, .NET 10) - called from Python through pythonnet (CoreCLR). The driver
 lives inside the DLL and installs on first use (InstallDriver, idempotent). Creating a device needs administrator
@@ -70,6 +65,7 @@ HID_OUTPUT = 0                 # HMOutputSource.HidOutput
 XINPUT_OUTPUT: Final = 2       # HMOutputSource.XInput: XInputSetState as the XUSB vibration packet
 
 
+MIN_VERSION: Final = (2, 4, 1)  # the oldest HIDMaestro.Core this module is written against (every call above exists there)
 NET_MAJOR = 10                 # HIDMaestro.Core.dll targets net10.0 - an older runtime cannot load its types
 WINGET_NET = "Microsoft.DotNet.Runtime.10"
 RUNTIMES_TTL_S: Final = 30.0   # how long a list of installed .NET runtimes is reused (finding them starts the dotnet host)
@@ -179,10 +175,10 @@ def get(cfg_path: str = "") -> "Backend":
         return hit
 
 
-# HIDMaestro 2.0+ exceptions (all derive from InvalidOperationException) -> what they usually mean
+# HIDMaestro's exceptions (all derive from InvalidOperationException) -> what they usually mean
 _HM_HINTS = {
     "HMResourceInUseException": "another program or a second receiver holds this controller's index or identity,"
-                                " or all USB/IP ports are taken (2.3.0: 30, shared by every program on the machine)",
+                                " or all USB/IP ports are taken (30, shared by every program on the machine)",
     "HMDriverVersionException": "the installed driver does not serve this HIDMaestro version",
     "HMPayloadMissingException": "this HIDMaestro build lacks the driver it needs",
     "HMProfileException": "the profile was refused",
@@ -192,7 +188,7 @@ _HM_HINTS = {
 
 
 def describe_error(e: BaseException) -> str:
-    """A HIDMaestro error as one readable line: the .NET type, the message and (for 2.0 exceptions) a hint.
+    """A HIDMaestro error as one readable line: the .NET type, the message and (for HIDMaestro's own exceptions) a hint.
 
     The fields of HMProfileException / HMDriverVersionException (ProfileId, JsonPath, Reason, Problem) are already in
     the message - only the hint is added.
@@ -203,14 +199,11 @@ def describe_error(e: BaseException) -> str:
 
 
 def profile_issues(ctx: Any, limit: int = 3) -> list[str]:
-    """Profile files refused by HIDMaestro (2.0: HMContext.ProfileLoadIssues; 1.x has none -> []) as ["file: path: reason"]."""
-    try:
-        issues = list(getattr(ctx, "ProfileLoadIssues", None) or ())
-    except Exception:  # noqa: BLE001 - a .NET property that throws just means: no issues to show
-        return []
+    """Profile files refused by HIDMaestro (HMContext.ProfileLoadIssues) as ["file: path: reason"]."""
+    issues = list(ctx.ProfileLoadIssues or ())
     out: list[str] = []
     for i in issues[:limit]:
-        parts = [str(getattr(i, k, "") or "") for k in ("File", "JsonPath", "Reason")]
+        parts = [str(x or "") for x in (i.File, i.JsonPath, i.Reason)]
         out.append(": ".join(p for p in parts if p) or str(i))
     return out + ([f"... +{len(issues) - limit} more"] if len(issues) > limit else [])
 
@@ -500,6 +493,23 @@ def state_delegates(clr: Any, ctrl_type: Any, keys: Sequence[Any]) -> tuple[Call
         raise HMError(f"cannot bind SubmitState: {e!r}") from e
 
 
+def assembly_version(hm_type: Any) -> tuple[int, int, int]:
+    """The (major, minor, build) of the HIDMaestro.Core assembly that defines hm_type (its <Version> from the release)."""
+    v = hm_type.Assembly.GetName().Version
+    return int(v.Major), int(v.Minor), int(v.Build)
+
+
+def require_version(version: tuple[int, int, int]) -> None:
+    """Refuse a HIDMaestro older than MIN_VERSION (an own DLL path can point to any build).
+
+    Raises:
+        HMError: The version is too old; the message names both versions.
+    """
+    if version < MIN_VERSION:
+        need, have = ".".join(map(str, MIN_VERSION)), ".".join(map(str, version))
+        raise HMError(f"HIDMaestro {have} is too old - {need} or newer is needed (clear the own DLL path to use the downloaded one)")
+
+
 def _type_error(path: str) -> str | None:
     """The DLL loaded but has no types: the first missing component from LoaderExceptions (a dependency, the runtime version)."""
     try:
@@ -543,16 +553,13 @@ def touch_delegate(clr: Any, ctrl_type: Any, contact_type: Any, buttons_type: An
 
 def create_touchpad(backend: "Backend", index: int, vid: int, pid: int, contacts: int, width_mm: int, height_mm: int,
                     key: str) -> tuple[Any, Callable[[Any, Sequence[tuple[int, int, int]], bool], None]]:
-    """A virtual Windows precision touchpad (HIDMaestro 2.4.0+). -> (controller, send(controller, [(id, x, y)], clicked)).
+    """A virtual Windows precision touchpad (HidDescriptorBuilder.Touchpad). -> (controller, send(controller, [(id, x, y)], clicked)).
 
     Raises:
-        HMError: This HIDMaestro has no touch support, or binding SubmitTouch failed.
+        HMError: Binding SubmitTouch failed.
     """
-    try:
-        from HIDMaestro import HidDescriptorBuilder, HMController, HMMouseButtons, HMProfileBuilder, HMTouchContact
-        from System import Array, UInt16
-    except ImportError as e:
-        raise HMError(f"HIDMaestro 2.4.0 or newer is needed for a touchpad ({e})") from None
+    from HIDMaestro import HidDescriptorBuilder, HMController, HMMouseButtons, HMProfileBuilder, HMTouchContact
+    from System import Array, UInt16
     submit = touch_delegate(backend.clr, HMController, HMTouchContact, HMMouseButtons)
     descriptor = HidDescriptorBuilder().Touchpad(contacts, width_mm, height_mm, 1)
     name = "DualSense bridge touchpad"
@@ -576,8 +583,6 @@ def create_touchpad(backend: "Backend", index: int, vid: int, pid: int, contacts
 class Backend:
     """The loaded HIDMaestro library: creates virtual DualSense (create), DualShock 4 (create_ds4) and Xbox 360 (create_x360) pads."""
 
-    name = "hm"
-
     def __init__(self, path: str) -> None:
         """Load the CLR and the DLL, install the driver.
 
@@ -590,20 +595,21 @@ class Backend:
             from HIDMaestro import HMContext, HMController
         except ImportError:
             raise HMError(f"{os.path.basename(path)}: {_type_error(path)}") from None
+        require_version(assembly_version(clr.GetClrType(HMContext)))
         from System import IntPtr
         self.IntPtr = IntPtr
         self.ctx = HMContext()
         self.ctx.LoadDefaultProfiles()
         try:
-            self.ctx.InstallDriver()           # idempotent: ~50 ms when current (2.0: a full install once after a version change)
+            self.ctx.InstallDriver()           # idempotent: ~50 ms when current, a full install once after a version change
         except Exception as e:
             raise HMError(f"driver install: {describe_error(e)}") from e
-        last = getattr(self.ctx, "LastDriverInstall", None)          # 2.0: what the install did (AlreadyCurrent / Upgraded ...)
+        last = self.ctx.LastDriverInstall                            # what the install did (AlreadyCurrent / Upgraded ...)
         if last is not None:
             print(f"HIDMaestro driver: {last}")
         self.profile = self.ctx.GetProfile(PROFILE)
         if self.profile is None:
-            # 2.0 loads profiles strictly - the reason for refusal is in ProfileLoadIssues
+            # profiles load strictly - the reason for a refusal is in ProfileLoadIssues
             why = "; ".join(profile_issues(self.ctx))
             raise HMError(f"HIDMaestro has no '{PROFILE}' profile" + (f" (refused: {why})" if why else ""))
         self.submit_fn = submit_delegate(clr, HMController)
@@ -652,15 +658,11 @@ class Backend:
         return self._state_fn
 
     def _controller(self, slot: int, profile: Any, key: str) -> Any:
-        """CreateControllerAt on a fixed index with a fixed identity (an old SDK without the identity key: the index alone)."""
-        try:
-            ctrl = self.ctx.CreateControllerAt(slot, profile, key)
-        except TypeError:
-            ctrl = self.ctx.CreateControllerAt(slot, profile)
-        # 2.0: when another program holds the index, the controller gets a different one
-        ti = getattr(ctrl, "TransportIndex", None)
-        if ti is not None and int(ti) != slot:
-            print(f"Controller {slot}: HIDMaestro transport index {int(ti)} (slot {slot} is used by another program)")
+        """CreateControllerAt on a fixed index with a fixed identity key (the same device paths after every recreation)."""
+        ctrl = self.ctx.CreateControllerAt(slot, profile, key)
+        ti = int(ctrl.TransportIndex)          # another program holding the index gives the controller a different one
+        if ti != slot:
+            print(f"Controller {slot}: HIDMaestro transport index {ti} (slot {slot} is used by another program)")
         return ctrl
 
     def create(self, slot: int, on_fb: Callable[..., None], composite: bool = False) -> "Pad":
@@ -819,7 +821,7 @@ class RawPad:
     game sends back (_on_output).
     """
 
-    kind = "hm"
+    kind = "ds5"
     build = staticmethod(build_ds5_report)
 
     def __init__(self, backend: Backend, ctrl: Any, on_fb: Callable[..., None]) -> None:
@@ -862,7 +864,7 @@ class RawPad:
 class DS4Pad(RawPad):
     """One virtual DualShock 4: the 63-byte DS4 report of rx_report (the profile's input report 0x01 without its ID)."""
 
-    kind = "hm_ds4"
+    kind = "ds4"
     build = staticmethod(build_report)
 
     def _on_output(self, _ctrl: Any, pkt: Any) -> None:
@@ -880,7 +882,7 @@ class DS4Pad(RawPad):
 class X360Pad(RawPad):
     """One virtual wired Xbox 360 pad: buf is the native state block of rx_xbox.build_state, submit() is the SubmitState delegate."""
 
-    kind = "hm_x360"
+    kind = "x360"
     build = staticmethod(rx_xbox.build_state)
 
     def __init__(self, backend: Backend, ctrl: Any, on_fb: Callable[..., None], submit: Callable[[Any, Any, Any], None]) -> None:
@@ -914,7 +916,7 @@ class X360Pad(RawPad):
 class Pad(RawPad):
     """One virtual DualSense: rumble, lightbar, trigger effects and LEDs from report 0x02; the composite one also has USB audio."""
 
-    kind = "hm"
+    kind = "ds5"
     build = staticmethod(build_ds5_report)
 
     def __init__(self, backend: Backend, ctrl: Any, on_fb: Callable[..., None]) -> None:
@@ -999,7 +1001,7 @@ class Pad(RawPad):
         subscription is not replayed.
 
         Returns:
-            True when subscribed, False when this HIDMaestro has no ControlChanged (an old version) or the pad has no USB audio.
+            True when subscribed, False when the pad has no USB audio.
         """
         audio = getattr(self.ctrl, "UsbAudio", None)
         if audio is None:
@@ -1012,10 +1014,7 @@ class Pad(RawPad):
             except Exception:  # noqa: BLE001, S110 - the HIDMaestro event thread: a failing sink must not stall the audio events
                 pass
 
-        try:
-            audio.ControlChanged += on_control
-        except Exception:  # noqa: BLE001 - no such event (HIDMaestro older than the audio controls): the speaker stays at full level
-            return False
+        audio.ControlChanged += on_control
         self._ctl_handler = on_control                       # a reference: the .NET delegate must not vanish through the GC
         return True
 

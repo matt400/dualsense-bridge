@@ -85,8 +85,7 @@ python receiver_controller.py
   through a Task Scheduler task with highest privileges (`DualSenseBridgeAdmin`, same for autostart). `--no-elevate`
   turns off just the elevation (then no virtual pad is created).
 - HIDMaestro is the only virtual pad driver. If it cannot work, games see no pad: the window says why (the pad card,
-  Settings → Pads, the event log) and the pad tries again on its next connection. ViGEmBus is no longer used; if an
-  older version installed it, you can uninstall it.
+  Settings → Pads, the event log) and the pad tries again on its next connection.
 - On the first start Windows Firewall asks for network access. Allow it on **private networks** (UDP 5005).
 - `--autostart on` starts the receiver right after you log in to Windows (`--autostart off` turns it off).
 - The receiver lives in the system tray. Click its icon to open the window.

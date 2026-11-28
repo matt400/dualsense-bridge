@@ -22,7 +22,7 @@ import rx_selftest as T
 from fileio import write_file
 from rx_config import C
 
-REPORT_VERSION: Final = 1
+REPORT_VERSION: Final = 2      # 2: meta.backend became meta.vpad (the kind of virtual pad, HIDMaestro is the only driver)
 SCHEMA: Final = f"dualsense-bridge/selftest/{REPORT_VERSION}"
 FILE_PREFIX: Final = "selftest-"
 LIMITS: Final = (
@@ -139,7 +139,7 @@ def render(data: Mapping[str, Any]) -> str:
     lines = [f"# Pad self-test report (version {data['report_version']})", "",
              (f"{data['started']}, pad slot {data['slot']}, result: {data['result']}. Sender v{meta.get('sender_version')}, "
               f"receiver {meta.get('receiver_commit')}, sender {meta.get('sender_commit')}, {meta.get('pad_family')}, "
-              f"virtual pad: {meta.get('backend')}, rumble: {ways}."), "",
+              f"virtual pad: {meta.get('vpad')}, rumble: {ways}."), "",
              "## Limits", ""]
     lines += [*(f"- {text}" for text in data["limits"]), "", "## Steps", "", *_steps_table(steps)]
     idle = steps.get("idle", {})

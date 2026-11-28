@@ -60,7 +60,6 @@ NS_PER_S: Final = 1_000_000_000
 NS_PER_MS: Final = 1_000_000
 SILENCE_S: Final = 0.1                           # the gap between the tone and the sweep (shorter than the silence that ends a stream)
 FAMILY_NAMES: Final = {PK_DUALSENSE: "DualSense", PK_DS4: "DualShock 4", PK_XBOX: "Xbox", PK_OTHER: "other"}
-BACKEND_NAMES: Final = {"hm": "HIDMaestro (DualSense)", "hm_ds4": "HIDMaestro (DS4)", "hm_x360": "HIDMaestro (Xbox 360)"}
 
 
 class AbortedError(Exception):
@@ -484,7 +483,7 @@ class SelfTest:
             "no_hidraw_reason": why,
             "pad_family": FAMILY_NAMES.get(kind[0], "?") if kind else "DualSense (no padkind packet)",
             "pad_mac": _mask_mac(S.pad_id[i]),
-            "backend": self._backend(),
+            "vpad": self._vpad(),
             "bluetooth": self._adapter(),
             "channel": None,                # the radio channel / band is not known to the sender
         }
@@ -501,11 +500,11 @@ class SelfTest:
         else:
             r.note = "the sender did not answer the self-test request"
 
-    def _backend(self) -> str:
-        """The virtual pad of this slot ("HIDMaestro (DualSense)", ...), or "none"."""
+    def _vpad(self) -> str:
+        """The virtual pad of this slot ("DualSense", "DualShock 4", "Xbox 360"), or "none"."""
         try:
-            import rx_ds4
-            return BACKEND_NAMES.get(rx_ds4.kinds[self.slot] or "", "none")
+            import rx_vpad
+            return rx_vpad.LABELS.get(rx_vpad.kinds[self.slot] or "", "none")
         except (ImportError, IndexError):
             return "unknown"
 

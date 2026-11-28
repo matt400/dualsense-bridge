@@ -7,7 +7,7 @@
             (the same threshold drives the warning on the pad card) - rx_feedback, rx_lightbar
   wol       Wake-on-LAN from the pad (PS + button while the receiver is silent) - sent to the sender (the scfg packet)
   log       the event log in the window: level, line limit, events from the sender
-  vpad      virtual pads (HIDMaestro): the DLL / download, fixed player order, mirror (rx_ds4, rx_hm); an old vpad.backend key is ignored
+  vpad      virtual pads (HIDMaestro): the DLL / download, fixed player order, mirror (rx_vpad, rx_hm)
   haptics   game HD haptics per pad (by MAC): on / off and the strength - rx_haptics
   speaker   the game's sound on the pad's speaker per pad (by MAC): on / off, the volume and the equalizer - rx_speaker, rx_eq
   sender    the sender's own settings chosen in the Sender tab (only what differs from its sender.toml) - rx_sender_cfg
@@ -332,11 +332,7 @@ def _path(v: Any) -> str:
 
 @dataclass(frozen=True, slots=True)
 class VpadConfig:
-    """Virtual pads (HIDMaestro).
-
-    settings.json from before HIDMaestro became the only backend has a ``backend`` key: _section reads only the fields of this
-    class, so the old key is skipped and the rest of the section still loads.
-    """
+    """Virtual pads (HIDMaestro); _section reads only the fields of this class, so a key it does not know is skipped."""
 
     fixed_slots: bool = True      # keep the player order: pad 2 never becomes player 1 just because it connected first
     slot_mode: str = "placeholder"   # placeholder = a neutral pad holds slot 1 if pad 1 is late | hold = pad 2 waits for pad 1

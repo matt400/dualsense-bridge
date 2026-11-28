@@ -91,7 +91,7 @@ _lock = threading.Lock()
 _lock_state = threading.Lock()
 upstream = ""                                # the latest release tag GitHub reported (check_newer), "" = not asked / unknown
 failed_tag = ""                              # the version that failed to load in this process (set by rx_hm), "" = none
-# fn(version) after a new version is downloaded (rx_ds4: HIDMaestro from the next pad connection)
+# fn(version) after a new version is downloaded (rx_vpad: HIDMaestro from the next pad connection)
 on_installed: Callable[[str], None] | None = None
 
 

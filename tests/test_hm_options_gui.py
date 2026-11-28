@@ -7,7 +7,7 @@ os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 from rxenv import *                                              # noqa
 from PySide6.QtWidgets import QApplication
 
-import rx_ds4, rx_hm, rx_hm_update, rx_ptp, rx_qt_console
+import rx_vpad, rx_hm, rx_hm_update, rx_ptp, rx_qt_console
 from chk import check, fails, ok
 app = QApplication.instance() or QApplication([])
 d = rx_qt_console.ConsoleSettings(None)
@@ -19,7 +19,7 @@ def game_widgets() -> list:
 
 
 def state(note: str | None = None) -> None:
-    rx_ds4.hm_note = note
+    rx_vpad.hm_note = note
     d._vpad_state()
 
 
@@ -63,7 +63,7 @@ check(rx_hm_update.upstream == "v3.0.0", "the tag is read from GitHub's answer")
 rx_hm_update.check_newer(lambda _url: io.BytesIO(b"<html>"))
 check(rx_hm_update.upstream == "v3.0.0", "a bad answer keeps what was known")
 
-rx_ds4.hm_note = None
+rx_vpad.hm_note = None
 ok("settings greyed while HIDMaestro does not work")
 d.close()
 sys.exit(1 if fails else 0)

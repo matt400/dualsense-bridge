@@ -141,7 +141,7 @@ rx_net.handle(T_STATE2, 0, cod.pack(T_STATE2, 0, *st2, 1, 5, 5), arr + 10)
 assert S.states[0]["lat"] == (arr, 900, 100, 400), "the measurement of the oldest unsent change stays"
 rx_net.clear_slot(0)
 assert S.states[0]["lat"] is None and not S.alive[0]
-ok("handle: measurement from state2 into the slot state (rx_ds4 ends it at the HIDMaestro submit), slot clearing")
+ok("handle: measurement from state2 into the slot state (rx_vpad ends it at the HIDMaestro submit), slot clearing")
 
 # ---------- trigger resistance: normalization, profile, sending from the feedback loop ----------
 assert normalize_triggers({"l2": {"start": 15, "force": 99}, "r2": {"force": 0}, "x": {}}) == \
@@ -193,7 +193,7 @@ ok("resistance status: unknown / no HID / works / pad not connected")
 
 # ---------- attaching the virtual pad: a change from before it is not latency ----------
 import threading
-import rx_ds4
+import rx_vpad
 
 
 class SlowPad(FakePad):                                   # creating a PnP device takes time (here 0.3 s)
@@ -203,14 +203,14 @@ class SlowPad(FakePad):                                   # creating a PnP devic
 
 
 fake_hm(SlowPad)
-rx_ds4.init()
+rx_vpad.init()
 L.clear(0); L.reset_buttons(0)
 arr = time.perf_counter_ns()
 with S.lock:                                              # the first state after connecting, before the virtual pad exists
     S.states[0]["lat"] = (arr, 500, LAT_NONE, 800)
     S.states[0]["blat"] = (arr, 500, LAT_NONE, 800)
 S.want[0].set()
-t = threading.Thread(target=rx_ds4.slot_thread, args=(0,), daemon=True)
+t = threading.Thread(target=rx_vpad.slot_thread, args=(0,), daemon=True)
 t.start()
 end = time.monotonic() + 3
 while not S.plugged[0] and time.monotonic() < end:

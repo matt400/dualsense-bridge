@@ -4,7 +4,7 @@ import json, os, sys, time, types
 sys.path.insert(0, os.path.dirname(__file__))
 from rxenv import *                                              # noqa
 import rxenv
-import rx_ds4, rx_feedback as F, rx_master, rx_settings, rx_swap
+import rx_vpad, rx_feedback as F, rx_master, rx_settings, rx_swap
 import rx_state as S
 from dataclasses import replace
 from proto import T_IDENT
@@ -23,14 +23,14 @@ reports = {0: [], 1: []}
 def fake_out(idx):
     pad = types.SimpleNamespace(buf=bytearray(64), submit=lambda: None,
                                 build=lambda st, counter, mouse, ba, i=idx: reports[i].append(st["mask"]))
-    return rx_ds4.Out(pad)
+    return rx_vpad.Out(pad)
 
 C.NUM_PADS = 3                                       # a third slot: checks that the swap works only with exactly two pads
 S.init(store); M.init(3); H.init(3); F.init(); rx_master.init(3); rxenv.rx_testmode.init(3)
-rx_ds4.init()
+rx_vpad.init()
 for i in (0, 1):
-    rx_ds4.outs[i] = fake_out(i)
-rx_ds4.interval = 0.0
+    rx_vpad.outs[i] = fake_out(i)
+rx_vpad.interval = 0.0
 
 def ident(i, pid):
     feed(T_IDENT, i, pid.encode())
@@ -68,7 +68,7 @@ check(any(m & BIT[CROSS] for m in reports[1]), "virtual pad 1 got the state of p
 F.game(0, large=200, small=10)                       # the game rumbles player 0 = (after the swap) physical pad 1
 check((F.fb[1]["large"], F.fb[1]["small"]) == (200, 10) and F.fb[0]["large"] == 0, f"rumble gracza 0 -> pad 1: {F.fb[0]['large']}/{F.fb[1]['large']}")
 from proto import PK_DS4  # noqa: E402
-ds4, _kind = rx_ds4._hm_pad(rxenv.FakeHM(), 1, PK_DS4)    # the same through a HIDMaestro pad's output callback
+ds4, _kind = rx_vpad._hm_pad(rxenv.FakeHM(), 1, PK_DS4)    # the same through a HIDMaestro pad's output callback
 ds4.on_fb((77, 5), None)
 check(F.fb[0]["large"] == 77, "the output report of virtual pad 1 -> pad 0")
 
