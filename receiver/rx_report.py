@@ -1,4 +1,4 @@
-"""Receiver: build the virtual pad report from the raw state: DS4 (63 B, ViGEm) and DualSense (63 B without the ID byte, HIDMaestro)."""
+"""Receiver: build the virtual pad reports from the raw state: DS4 and DualSense, both the USB input report 0x01 without the ID (63 B)."""
 from __future__ import annotations
 
 import struct

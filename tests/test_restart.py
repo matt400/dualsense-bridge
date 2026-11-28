@@ -1,4 +1,4 @@
-"""Restart from the settings: main() closes the slots (virtual DS4), the UDP sockets and the instance lock, and only then starts the new process."""
+"""Restart from the settings: main() closes the slots (virtual pads), the UDP sockets and the instance lock, and only then starts the new process."""
 import ctypes, sys, types, threading, time, socket, tempfile, os
 RX = sys.argv[1]; sys.path.insert(0, RX)
 sys.path.insert(1, RX + "/../common")
@@ -7,14 +7,19 @@ class _F:
     def __call__(s, *a, **k): return 1
 ctypes.windll = types.SimpleNamespace(kernel32=_F(), user32=_F(), winmm=_F(), shcore=_F())
 EVENTS = []
-class Pad:
-    def __init__(self): EVENTS.append("plug")
-    def register_notification(self, cb): pass
-    def unregister_notification(self): pass
-    def update_extended_report(self, rep): pass
-    def __del__(self): EVENTS.append("unplug")
-vg = types.ModuleType("vgamepad"); vg.DS4_REPORT_EX = ctypes.c_char * 63; vg.VDS4Gamepad = Pad
-sys.modules["vgamepad"] = vg
+class Pad:                                     # a HIDMaestro DualSense as rx_ds4 drives it (rx_hm.RawPad's interface)
+    def __init__(self, build):
+        from rx_state import NEUTRAL_OUT
+        self.build, self.buf = build, build(NEUTRAL_OUT, 0, False)
+        EVENTS.append("plug")
+    def submit(self): pass
+    def close(self): EVENTS.append("unplug")     # Dispose: the device leaves the system
+class HM:                                      # rx_hm.Backend: HIDMaestro loaded
+    def create(self, slot, on_fb, composite=False):
+        from rx_report import build_ds5_report
+        return Pad(build_ds5_report)
+import rx_hm
+rx_hm.get = lambda cfg_path="": HM()
 errors = []
 threading.excepthook = lambda a: errors.append(f"{a.thread.name}: {a.exc_type.__name__}: {a.exc_value}")
 tmp = tempfile.mkdtemp()
@@ -47,7 +52,7 @@ c = Codec(); s = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
 for k in range(10):
     s.sendto(c.pack(T_STATE, 0, 200, 128, 0, 128, 128, 0, 0, 0, 1, 77, 0, 0, 0, 8192, 0, 0, 0), ("127.0.0.1", 25105)); time.sleep(0.02)
 time.sleep(0.3)
-assert S.plugged[0], "the virtual DS4 should be attached"
+assert S.plugged[0], "the virtual pad should be attached"
 for _ in range(100):                     # without a master the first pad turns console mode on (rx_console.auto_pad)
     if rx_console.is_on():
         break
@@ -60,4 +65,4 @@ assert "relaunch" in EVENTS, EVENTS
 assert state_at_relaunch == {"in": True, "dsu": True, "plugged": [False, False], "env": {"DSB_CONSOLE_ON": "1"}}, state_at_relaunch
 assert EVENTS.index("unplug") < EVENTS.index("release_mutex") < EVENTS.index("relaunch"), EVENTS
 assert not errors, errors
-print("RESTART OK - order:", [e for e in EVENTS if e != "plug"], "| ports free, virtual DS4 detached")
+print("RESTART OK - order:", [e for e in EVENTS if e != "plug"], "| ports free, virtual pads removed")

@@ -1,4 +1,4 @@
-"""Receiver window: the Pads tab of the settings window: virtual pad backend, HIDMaestro, fixed player order."""
+"""Receiver window: the Pads tab of the settings window: HIDMaestro (download, DLL, state), the kind of pad, fixed player order."""
 from __future__ import annotations
 
 import threading
@@ -16,17 +16,15 @@ from rx_config import C
 from rx_qt_icons import icon
 from rx_qt_style import set_prop
 from rx_qt_widgets import (Combo, button, field, group, label, spinbox)
-from rx_settings import (PADS_COUNT, SLOT_GRACE_MS, SLOT_MODES, VPAD_BACKENDS, UiConfig, VpadConfig)
+from rx_settings import (PADS_COUNT, SLOT_GRACE_MS, SLOT_MODES, UiConfig, VpadConfig)
 from rx_qt_console_util import row_of, TabBase
 
 
 class VpadTab(TabBase):
-    """The Pads tab of the settings window: virtual pad backend, HIDMaestro, fixed player order."""
+    """The Pads tab of the settings window: HIDMaestro, the kind of pad, fixed player order."""
 
     def _vpad_tab(self) -> list[QWidget | QLayout]:
-        """The Pads tab: the backend, HIDMaestro download / path, the current state and the fixed player order."""
-        self.vpad_backend = Combo([(k, _(v)) for k, v in VPAD_BACKENDS.items()])
-        self.vpad_backend.changed.connect(lambda _v: self._vpad_state())
+        """The Pads tab: HIDMaestro download / path, the current state, the kind of pad and the fixed player order."""
         self.vpad_dll = QLineEdit()
         self.vpad_dll.setPlaceholderText(_("automatycznie"))
         self.vpad_now = label("", "dim", wrap=True)
@@ -58,12 +56,11 @@ class VpadTab(TabBase):
         self.outputs_listed.connect(self._outputs_ready)
         self._hm_timer = QTimer(self, interval=500)
         self._hm_timer.timeout.connect(self._vpad_state)
-        backend = group(_("WIRTUALNE PADY"),
-                        label(_("HIDMaestro tworzy natywny DualSense (gry widzą pada PS5) sterownikiem w trybie użytkownika - "
-                                "jest rozwijany. Receiver pobiera go sam i uruchamia się jako administrator (tego wymaga "
-                                "tworzenie padów). ViGEmBus (DualShock 4) nie jest już rozwijany, zostaje jako zapas."),
+        hidmaestro = group(_("WIRTUALNE PADY"),
+                        label(_("HIDMaestro tworzy natywne pady (DualSense, DualShock 4, Xbox 360) sterownikiem w trybie "
+                                "użytkownika. Wymaga uprawnień administratora i .NET 10: receiver pobiera przypiętą wersję sam "
+                                "i uruchamia się jako administrator. Bez HIDMaestro nie powstaje żaden wirtualny pad."),
                               "dim", wrap=True),
-                        field(_("Backend"), self.vpad_backend),
                         self.vpad_auto,
                         field(_("Własna HIDMaestro.Core.dll (plik albo folder; puste = pobrana automatycznie)"), self.vpad_dll),
                         self.vpad_limits, self.vpad_now, row_of(self.vpad_check, self.vpad_net, self.vpad_admin, self.vpad_restart))
@@ -83,8 +80,7 @@ class VpadTab(TabBase):
         kind = group(_("RODZAJ PADA W GRZE"),
                      self.vpad_mirror,
                      label(_("Włączone: pad DualSense widać w grze jako DualSense, DualShock 4 jako DS4, a pady Xbox (i inne, np. "
-                             "Switch Pro) jako Xbox 360 - gra pokazuje właściwe ikony przycisków. Xbox 360 i DS4 działają przez "
-                             "ViGEmBus; bez niego taki pad jest widoczny jako DualSense. Wyłączone: zawsze DualSense."),
+                             "Switch Pro) jako Xbox 360 - gra pokazuje właściwe ikony przycisków. Wyłączone: zawsze DualSense."),
                            "dim", wrap=True))
         order = group(_("KOLEJNOŚĆ GRACZY"),
                       self.vpad_fixed,
@@ -96,11 +92,10 @@ class VpadTab(TabBase):
                               "który pad 1 potem przejmuje. Tryb „czekaj” nie tworzy zastępczego, ale pad 2 może wtedy "
                               "zostać graczem 1. Który fizyczny pad to pad 1 / 2, pamięta nadajnik (slots.json, wg MAC)."),
                             "dim", wrap=True))
-        return [shown, backend, kind, order]
+        return [shown, hidmaestro, kind, order]
 
     def _load_vpad(self, v: VpadConfig) -> None:
         """Fill the Pads tab from a VpadConfig."""
-        self.vpad_backend.set_data(v.backend)
         self.vpad_dll.setText(v.hm_dll)
         self.vpad_fixed.setChecked(v.fixed_slots)
         self.vpad_mode.set_data(v.slot_mode)
@@ -126,25 +121,24 @@ class VpadTab(TabBase):
         self._vpad_state(busy=True)
 
     def _net_install(self) -> None:
-        """.NET 10 through winget in the background (several minutes); after the install HIDMaestro works from the next pad connection."""
+        """.NET 10 through winget in the background (several minutes); after the install the pads without a virtual pad try again."""
 
         def run() -> None:
             ok, msg = rx_hm.install_dotnet()
-            self._net_msg = _("✓ .NET 10 zainstalowany - HIDMaestro zadziała przy następnym połączeniu pada") if ok \
+            self._net_msg = _("✓ .NET 10 zainstalowany - wirtualne pady powstają teraz") if ok \
                 else _("Instalacja .NET 10 nie udała się: {err}").format(err=msg)
             self._net_busy = False
+            if ok:
+                rx_ds4.retry_failed()
         self._net_busy, self._net_msg = True, ""
         threading.Thread(target=run, name="dotnet install", daemon=True).start()
         self._hm_timer.start()
         self._vpad_state()
 
-    def _vpad_limits(self, backend: str) -> None:
-        """Say what games lose without HIDMaestro (and why the HIDMaestro fields are grey under the ViGEmBus choice)."""
-        why = rx_ds4.no_hm_reason(backend)
-        text = _("Bez HIDMaestro gra nie ustawi spustów adaptacyjnych, diod gracza ani diody mute i nie zagra haptyką ani "
-                 "głośnikiem pada.") if why else ""
-        if backend == "vigem":
-            text = _("Ustawienia HIDMaestro są nieaktywne: wybrany backend to ViGEmBus.") + " " + text
+    def _vpad_limits(self) -> None:
+        """Say what HIDMaestro not working means: no virtual pad at all, and when the pads try again."""
+        text = _("Dopóki HIDMaestro nie działa, gry nie widzą żadnego pada. Pad spróbuje ponownie przy następnym połączeniu "
+                 "(albo od razu po pobraniu HIDMaestro / instalacji .NET 10).") if rx_ds4.no_hm_reason() else ""
         self.vpad_limits.setText(text)
         self.vpad_limits.setVisible(bool(text))
 
@@ -154,7 +148,6 @@ class VpadTab(TabBase):
         The HIDMaestro version (downloaded / newest / downloading / error), the reason for working without HIDMaestro, the
         restart-as-administrator button.
         """
-        backend = self.vpad_backend.currentData()
         fixed = self.vpad_fixed.isChecked()
         self.vpad_mode.setEnabled(fixed)
         self.vpad_grace.setEnabled(fixed and self.vpad_mode.currentData() == "placeholder")
@@ -163,30 +156,28 @@ class VpadTab(TabBase):
         st = rx_hm_update.refresh_status() if not rx_hm_update.status.busy else rx_hm_update.status
         busy = busy or st.busy
         lines += self._hm_download_lines(st, busy)
-        if backend != "vigem" and (bad := rx_hm_update.bad_versions()):
+        if bad := rx_hm_update.bad_versions():
             lines.append(_("Wersje HIDMaestro, które nie zadziałały: {v}").format(v=", ".join(sorted(bad))))
-        need_net = backend != "vigem" and rx_hm.need_dotnet()
+        need_net = rx_hm.need_dotnet()
         lines += self._net_lines(need_net)
         self.vpad_net.setVisible(need_net or self._net_busy)
         self.vpad_net.setEnabled(not self._net_busy)
         if not busy and not self._net_busy:
             self._hm_timer.stop()
         self.sender_cfg.stop()
-        self.vpad_check.setEnabled(not busy and backend != "vigem")
-        self.vpad_auto.setEnabled(backend != "vigem")
-        self.vpad_dll.setEnabled(backend != "vigem")
-        self._vpad_limits(backend)
-        self._haptics_backend_state()
+        self.vpad_check.setEnabled(not busy)
+        self._vpad_limits()
+        self._haptics_hm_state()
         self._touchpad_state()
-        if backend != "vigem" and rx_ds4.hm_note:
-            lines.append(_("HIDMaestro nieużywany: {why}").format(why=rx_ds4.hm_note))
-        need_admin = backend != "vigem" and not rx_winapi.is_admin()
+        if why := rx_ds4.no_hm_reason():
+            lines.append(why)
+        need_admin = not rx_winapi.is_admin()
         if need_admin:
             lines.append(_("Receiver działa bez uprawnień administratora - HIDMaestro nie utworzy padów."))
         self.vpad_now.setText("\n".join(lines))
-        set_prop(self.vpad_now, "level", "warn" if need_admin or (backend == "hidmaestro" and rx_ds4.hm_note) else "")
+        set_prop(self.vpad_now, "level", "warn" if need_admin or why else "")
         self.vpad_admin.setVisible(need_admin)
-        again = rx_hm_update.restart_tag() if backend != "vigem" else ""
+        again = rx_hm_update.restart_tag()
         self.vpad_restart.setVisible(bool(again))
         self.vpad_restart.setText(_("Uruchom ponownie, by użyć HIDMaestro {v}").format(v=again))
 
@@ -214,6 +205,6 @@ class VpadTab(TabBase):
 
     def _collect_vpad(self) -> VpadConfig:
         """-> the VpadConfig described by the Pads tab."""
-        return VpadConfig(backend=self.vpad_backend.currentData(), fixed_slots=self.vpad_fixed.isChecked(),
+        return VpadConfig(fixed_slots=self.vpad_fixed.isChecked(),
                           slot_mode=self.vpad_mode.currentData(), slot_grace_ms=self.vpad_grace.value(),
                           hm_dll=self.vpad_dll.text().strip(), hm_auto=self.vpad_auto.isChecked(), mirror=self.vpad_mirror.isChecked())

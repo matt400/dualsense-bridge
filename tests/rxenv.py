@@ -1,4 +1,4 @@
-"""Receiver test environment on Linux: Windows stubs (ctypes.windll, vgamepad) and a call log."""
+"""Receiver test environment on Linux: Windows stubs (ctypes.windll), a fake HIDMaestro backend (fake_hm) and a call log."""
 import ctypes, sys, types, tempfile, os
 RX = sys.argv[1]
 sys.path.insert(0, RX)
@@ -7,8 +7,6 @@ class _F:
     def __getattr__(s, n): return _F()
     def __call__(s, *a, **k): return 1
 ctypes.windll = types.SimpleNamespace(kernel32=_F(), user32=_F(), winmm=_F(), shcore=_F())
-vg = types.ModuleType("vgamepad"); vg.DS4_REPORT_EX = ctypes.c_char * 63; vg.VDS4Gamepad = object
-sys.modules["vgamepad"] = vg
 TMP = tempfile.mkdtemp()
 import rx_config
 rx_config.init(["--pads", "2", "--remap-file", os.path.join(TMP, "remap.json")])      # tests run with two slots
@@ -43,3 +41,64 @@ def state(i=0, mask=0, hat=(0, 0), lt=0, rt=0, sticks=(128, 128, 128, 128), gyro
     from proto import T_STATE
     lx, ly, rx, ry = sticks
     feed(T_STATE, i, lx, ly, lt, rx, ry, rt, hat[0], hat[1], mask, batt, 0, 0, 0, 8192, *gyro)
+
+
+class FakePad:
+    """A virtual pad the way rx_ds4 sees an rx_hm.RawPad: build / buf / submit / close; reports = copies of buf at each submit.
+
+    on_fb is the callback rx_ds4 gave the backend: call it like HIDMaestro's output thread would (motors, rgb, trig, leds).
+    """
+    def __init__(self, slot, on_fb, kind, build):
+        from rx_state import NEUTRAL_OUT
+        self.slot, self.on_fb, self.kind, self.build = slot, on_fb, kind, build
+        self.buf = build(NEUTRAL_OUT, 0, False)
+        self.reports, self.closed = [], False
+
+    def submit(self):
+        self.reports.append(bytes(self.buf))
+
+    def close(self):
+        self.closed = True
+
+
+class FakeHM:
+    """rx_hm.Backend for tests: create / create_ds4 / create_x360 make `pad` objects (FakePad or a subclass), kept in pads."""
+    name = "hm"
+
+    def __init__(self, pad=FakePad):
+        self.pad, self.pads = pad, []
+
+    def _make(self, slot, on_fb, kind, build):
+        p = self.pad(slot, on_fb, kind, build)
+        self.pads.append(p)
+        return p
+
+    def create(self, slot, on_fb, composite=False):
+        from rx_report import build_ds5_report
+        return self._make(slot, on_fb, "hm", build_ds5_report)
+
+    def create_ds4(self, slot, on_fb):
+        from rx_report import build_report
+        return self._make(slot, on_fb, "hm_ds4", build_report)
+
+    def create_x360(self, slot, on_fb):
+        import rx_xbox
+        return self._make(slot, on_fb, "hm_x360", rx_xbox.build_state)
+
+
+import rx_hm
+REAL_HM_GET = rx_hm.get
+
+
+def fake_hm(pad=FakePad):
+    """Make rx_hm.get() return a FakeHM (HIDMaestro "loaded") whose pads are `pad`; -> the FakeHM."""
+    hm = FakeHM(pad)
+    rx_hm.get = lambda cfg_path="": hm
+    return hm
+
+
+def no_hm(err="no DLL", **flags):
+    """Make rx_hm.get() raise HMError(err) - HIDMaestro cannot load (flags: missing / need_dotnet)."""
+    def get(cfg_path=""):
+        raise rx_hm.HMError(err, **flags)
+    rx_hm.get = get

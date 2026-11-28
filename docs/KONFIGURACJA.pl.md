@@ -57,7 +57,7 @@ Tryb konsoli ma własny plik `receiver/console.json` (obok skryptu). Brak pliku 
 | `tv_scale` | 200 | skalowanie TV w %: 100, 125, 150, 175, 200, 225, 250, 300... (0 = bez zmiany) |
 
 Mysz touchpada, pad master, lightbar, haptyka gry, Wake-on-LAN, ustawienia dziennika i wirtualne pady są w `receiver/settings.json`
-(okno → Ustawienia, działa od razu). Wirtualne pady (`vpad`): `backend` = `auto` | `hidmaestro` | `vigem`,
+(okno → Ustawienia, działa od razu). Wirtualne pady (`vpad`, zawsze HIDMaestro; klucz `backend` ze starszej wersji jest pomijany),
 `fixed_slots` = stała kolejność graczy, `slot_mode` = sposób: `placeholder` (domyślnie; pad 2 czeka ~1 s na pad 1, potem neutralny pad zajmuje pusty niższy slot) | `hold` (czeka do 6 s, bez pada zastępczego), `slot_grace_ms` = czekanie przed padem zastępczym w ms (0-5000, domyślnie 1000), `mirror` = wirtualny pad taki jak fizyczny (DualShock 4 → DS4, Xbox / inny → Xbox 360; `false` = zawsze DualSense), `hm_auto` = pobieranie wersji HIDMaestro
 przypiętej w `receiver/hm_pin.json` z GitHuba (do `receiver/hidmaestro/vX.Y.Z/`; nowa wersja działa po restarcie, gdy starsza jest
 już w użyciu; poprzednia wersja zostaje na dysku, a wersja, która się nie załaduje, trafia do `receiver/hidmaestro/state.json` jako zła - po restarcie ładuje się poprzednia, usuń plik, żeby spróbować jeszcze raz; w Ustawienia → Pady jest do tego przycisk restartu), `hm_dll` = własna `HIDMaestro.Core.dll` albo jej folder (wtedy bez pobierania). Preferencje okna (`ui`): `lang` = `pl` | `en`, `pads_mode` = `dynamic` (kolumna po lewej pokazuje

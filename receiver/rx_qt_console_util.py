@@ -71,10 +71,10 @@ class TabBase:
     restart: Any
     outputs_listed: Any
     sender_cfg: SenderCfgPanel
-    vpad_backend: Any                       # the Pads tab's backend choice: other tabs grey what it rules out
+    vpad_dll: Any                           # the Pads tab's own DLL path: the Mouse tab checks that a DLL is there
 
     if TYPE_CHECKING:
-        def _haptics_backend_state(self) -> None:
+        def _haptics_hm_state(self) -> None:
             """Grey the Haptics tab when HIDMaestro does not work."""
 
         def _touchpad_state(self) -> None:

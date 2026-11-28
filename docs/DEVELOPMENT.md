@@ -51,9 +51,8 @@ The tests cover:
   `test_gametrig_tx.py`);
 - regressions from bug reviews (topic-named tests such as `test_master_follow.py`, `test_hidraw_write_retry_tx.py`, and the ones below) - among others starting /
   stopping a Bluetooth scan at the same time, a finger resting on the touchpad when connecting, a touchpad click
-  released in the Test view, PS shortcuts in TV mode, registering game rumble in ViGEm (callback signature from
-  vgamepad, lightbar colour as a struct), receiver without ViGEmBus, COM audio objects released before
-  CoUninitialize; shortcuts, master actions and the console mode button at the edge of the Test view computed from
+  released in the Test view, PS shortcuts in TV mode, COM audio objects released before CoUninitialize
+  (`test_audio_com.py`); shortcuts, master actions and the console mode button at the edge of the Test view computed from
   held inputs, sender Bluetooth without busctl / permissions, autobias after calibration from the window
   (`test_input_state_boundaries.py`, `test_bt_window_errors_tx.py`); a new DSU client gets the state immediately, atomic settings file writes
   with fsync - `fileio.write_file` / `write_json` (`test_atomic_writes.py`, `test_atomic_writes_tx.py`); HIDMaestro downloaded with
@@ -97,10 +96,14 @@ The tests cover:
   `/dev/input` and bye / command / trigger repeats as the same packet spread over time (`test_devwatch_tx.py`,
   `test_receiver_core.py`, `test_e2e.py`), reading only the needed bytes of the HIDMaestro output report (`test_vpad.py`),
   kernel receive timeout (SO_RCVTIMEO) instead of select() before every packet (`test_receiver_core.py`);
-- virtual pads: HIDMaestro / ViGEmBus backend and switching between them at runtime, placeholder pad for fixed
-  player order, DualSense report, feedback from the DualSense output report (`test_vpad.py`, the Pads tab in
-  `test_settings_gui.py`), downloading HIDMaestro via HTTP Range, versions, zip / network errors and running as
-  administrator (`test_hm_update.py`);
+- virtual pads (HIDMaestro, faked by `rxenv.fake_hm`): placeholder pad for fixed player order, DualSense report,
+  feedback from the DualSense output report, no pad and a clear reason when HIDMaestro fails, the retry on the next
+  connection (`test_vpad.py`, `test_ds4_push.py`, the Pads tab in `test_settings_gui.py`, `test_hm_options_gui.py`);
+  the DS4 and Xbox 360 pads, the XInput rumble packets and the virtual pad that follows the physical one
+  (`test_hm_pads.py`, `test_padkind.py`); downloading HIDMaestro via HTTP Range, versions, zip / network errors and
+  running as administrator (`test_hm_update.py`); the IL helpers on a real CoreCLR and, with
+  `HM_DLL=path/to/HIDMaestro.Core.dll`, the pinned DLL's profiles, delegates and enum values (`test_hm_il.py`, skips
+  itself without pythonnet / .NET 10);
 - security: protocol v3 with a key - freshness token, exact replays, signed v2 always rejected, the sender's PC clock
   after a receiver restart, a replayed ping can't
   move the sender clock back, end to end over UDP including a recorded packet sent again (`test_security_tx.py`,
@@ -109,7 +112,7 @@ The tests cover:
   adapter not left pairable, trust only for pads (`test_bt.py`); the key in `/etc/dualsense-sender.env` instead of
   `ExecStart`, systemd restrictions (`test_service_tx.py`).
 
-Behaviour with a real pad, ViGEm, HIDMaestro (pythonnet, driver), `DisplaySwitch.exe`, audio switching (pycaw) and
+Behaviour with a real pad, HIDMaestro's devices (driver, XInput, games), `DisplaySwitch.exe`, audio switching (pycaw) and
 Windows notifications has to be checked manually.
 
 ## Moving the HIDMaestro pin

@@ -7,7 +7,7 @@ sees no disconnect and keeps its own player assignment.
   route(i)   the partner slot while the swap is on, else i. A swap is its own inverse, so one function serves both ways:
              virtual pad j is fed by physical pad route(j), and a change of physical pad i goes to virtual pad route(i)
              (rx_ds4.push / Out.send), the game's rumble / lightbar / trigger writes for virtual pad j go to physical pad
-             route(j) (rx_feedback.game, make_cb).
+             route(j) (rx_feedback.game).
   toggle()   on / off (a master action, see rx_master); refused unless exactly two pads are connected
   end()      back to normal; called when a pad connects or leaves, so the swap never outlives the pair it was made for
 

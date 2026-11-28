@@ -1,5 +1,4 @@
-vgamepad>=0.1.0      # wirtualny DS4 przez ViGEmBus (zapas, gdy nie ma HIDMaestro)
-pythonnet>=3.0.5     # wirtualny DualSense przez HIDMaestro (.NET 10, HIDMaestro.Core.dll w receiver\hidmaestro)
+pythonnet>=3.0.5     # wirtualne pady przez HIDMaestro (.NET 10, HIDMaestro.Core.dll w receiver\hidmaestro)
 PySide6-Essentials>=6.6
 pycaw>=20260927      # console mode: listing and switching audio devices
 winotify>=1.1        # tryb konsoli: powiadomienia (toast)

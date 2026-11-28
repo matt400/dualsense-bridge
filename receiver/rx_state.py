@@ -106,8 +106,8 @@ def init(store_: RemapStore) -> None:
     store = store_
     states = [new_state() for _ in range(n)]
     wake = [threading.Event() for _ in range(n)]     # wakes the pad thread after a state change
-    want = [threading.Event() for _ in range(n)]     # set = the virtual DS4 should exist
-    plugged = [False] * n                            # the virtual DS4 is plugged into ViGEm
+    want = [threading.Event() for _ in range(n)]     # set = the virtual pad should exist
+    plugged = [False] * n                            # the slot's virtual pad is plugged in (HIDMaestro)
     last_seen = [0.0] * n
     connected_at = [None] * n
     alive = [False] * n
@@ -171,14 +171,14 @@ def sender_online(now: float | None = None) -> bool:
     return (now or time.monotonic()) - last_pkt < SENDER_TIMEOUT
 
 
-# rx_ds4.push: a report to the virtual DS4 at once in the changing thread (without rx_ds4 - only a wake-up)
+# rx_ds4.push: a report to the virtual pad at once in the changing thread (without rx_ds4 - only a wake-up)
 push: Callable[[int], None] | None = None
 # rx_feedback: a new slot profile -> send the trigger resistance at once (without waiting for the loop)
 on_remap: Callable[[], None] | None = None
 
 
 def notify(i: int) -> None:
-    """A change of slot i state: a DS4 report at once (rx_ds4.push), the DSU server sends from its own thread."""
+    """A change of slot i state: a virtual pad report at once (rx_ds4.push), the DSU server sends from its own thread."""
     if push is not None:
         push(i)
     else:
@@ -297,7 +297,7 @@ NEUTRAL_OUT = {**new_state(), "ver": None}
 
 
 def output(i: int) -> PadState:
-    """Return the state of a slot for the game (DS4 report, DSU); call under lock.
+    """Return the state of a slot for the game (virtual pad report, DSU); call under lock.
 
     A blocked slot (Test view) = a neutral state: released buttons, sticks centred, no motion and touch; battery and
     sample time as they really are.

@@ -32,7 +32,7 @@ max-complexity = 12
 
 [tool.mypy]
 python_version = "3.11"
-ignore_missing_imports = true   # evdev, vgamepad, pythonnet, pycaw, PySide6 are optional or platform specific
+ignore_missing_imports = true   # evdev, pythonnet, pycaw, PySide6 are optional or platform specific
 warn_unused_ignores = true
 warn_redundant_casts = true
 exclude = ["^tests/", "^tools/"]

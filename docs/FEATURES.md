@@ -2,41 +2,30 @@
 
 **English** | [Polski](FUNKCJE.pl.md)
 
-- **Virtual DualSense** (HIDMaestro) or **DS4** (ViGEmBus) with buttons, sticks, triggers, touchpad, gyro, rumble
-  and the lightbar colour from the game. Settings → Pads: `auto` (HIDMaestro when the DLL is present and the receiver
-  runs as administrator, otherwise ViGEmBus), `hidmaestro` (the same, but a missing HIDMaestro is a warning in the
-  event log) or `vigem`. HIDMaestro downloads itself from GitHub - the version pinned in `receiver/hm_pin.json` (a fixed link, the SHA-256 of every file checked), so a release the
-  author publishes later is never installed on its own; the pin moves with a receiver update (only the DLL and its dependencies from the release zip, via
-  HTTP Range), and the receiver starts as administrator (UAC; autostart task with highest privileges). The change takes
-  effect immediately (pads are recreated). A HIDMaestro error while creating a pad = that pad goes through ViGEmBus
-  and a warning in the event log. The pad card (touchpad icon) shows what kind of pad the slot is.
+- **Virtual pads through HIDMaestro** - a DualSense, a DualShock 4 or an Xbox 360 pad, with buttons, sticks, triggers,
+  touchpad, gyro, game rumble and the lightbar colour, plus everything the DualSense adds: adaptive trigger effects,
+  player LEDs and the mute LED set by the game, the mute button as a button, game HD haptics and the pad's speaker
+  (opt-in, the composite pad). HIDMaestro is the only backend: it needs administrator rights and .NET 10 (Settings → Pads
+  offers to install it). It downloads itself from GitHub - the version pinned in `receiver/hm_pin.json` (a fixed link, the
+  SHA-256 of every file checked), so a release the author publishes later is never installed on its own; the pin moves with
+  a receiver update (only the DLL and its dependencies from the release zip, via HTTP Range), and the receiver starts as
+  administrator (UAC; autostart task with highest privileges). An own `HIDMaestro.Core.dll` (Settings → Pads) takes effect
+  immediately (pads are recreated). The pad card (touchpad icon) shows what kind of pad the slot is.
 
-  What works with which backend (the rest of the bridge does not depend on it):
-
-  | | HIDMaestro (DualSense) | ViGEmBus (DS4) |
-  |---|:---:|:---:|
-  | Buttons, sticks, triggers, touchpad, gyro | ✅ | ✅ |
-  | Game rumble | ✅ | ✅ |
-  | Lightbar colour set by the game | ✅ | ✅ |
-  | Adaptive trigger effects set by the game | ✅ | ❌ (only from the profile, set by the sender) |
-  | Player LEDs and mute LED set by the game | ✅ | ❌ |
-  | Mute button as a button for the game | ✅ | ❌ |
-  | Game HD haptics and the pad's speaker | ✅ (opt-in, needs the composite pad) | ❌ |
-  | DSU server, touchpad as mouse, profiles, remap, shortcuts | ✅ | ✅ |
-  | Needs | administrator, .NET 10, the HIDMaestro driver | the ViGEmBus driver; no administrator needed |
-  | Maintenance | active | retired by its author, no updates - a fallback |
-
-  When HIDMaestro is not what works (the ViGEmBus choice, or a fallback to it), the settings window greys out what only
-  it can do - game haptics and the speaker (their test buttons keep working) and, with the ViGEmBus choice, the
-  HIDMaestro download and DLL fields - and says why.
+  When HIDMaestro cannot work (still downloading, no .NET 10, no administrator rights, a driver error) or refuses to create a
+  pad, there is no virtual pad and no fallback: the pad card shows "No virtual pad" with the reason, Settings → Pads names it,
+  and the event log gets an error. The pad tries again on its next connection, or at once after HIDMaestro finishes
+  downloading or .NET 10 is installed. Meanwhile the settings window greys out what needs HIDMaestro - game haptics and the
+  speaker (their test buttons keep working) and the driver's touchpad - and says why.
 - **DualShock 4, Xbox and other pads** next to the DualSense (sender v18+). The sender recognises the pad by its USB id (DualSense, DualShock 4,
   Xbox 360 / One / Series, Switch Pro; an unknown pad that calls itself an "Xbox" pad counts as Xbox) and translates it into the one layout
   the rest of the bridge speaks, so the remap, profiles, shortcuts and the window work for every pad. The right stick and the triggers are
   found from what the kernel driver reports (xpad, xpadneo, hid-microsoft, hid-sony, hid-playstation and hid-nintendo disagree on where they
   live); the Xbox X / Y buttons land on square / triangle by position; a D-pad or triggers that are buttons (Switch Pro) become a hat and
-  full triggers. The sender tells the receiver what the pad is (the `padkind` packet), and the virtual pad follows it - **DualSense → DualSense**
-  (HIDMaestro, else DS4), **DualShock 4 → DS4** (ViGEmBus), **Xbox / other → Xbox 360** (ViGEmBus), so a game shows the right button icons.
-  Without ViGEmBus an Xbox or DS4 pad is served as a DualSense. Settings → Pads → "Pad type in the game" turns it off (always a DualSense).
+  full triggers. The sender tells the receiver what the pad is (the `padkind` packet), and the virtual pad follows it - **DualSense → DualSense**,
+  **DualShock 4 → DS4**, **Xbox / other → Xbox 360** (all three through HIDMaestro), so a game shows the right button icons. The Xbox 360 pad
+  reaches XInput through HIDMaestro's XUSB companion, and XInput rumble comes back from it. Settings → Pads → "Pad type in the game" turns it
+  off (always a DualSense).
   What a pad does not have simply does not exist: Xbox and other pads have no gyro, touchpad, lightbar, adaptive triggers, haptics or speaker;
   a DualShock 4 has gyro, touchpad and rumble (its lightbar follows only with the hid-playstation driver, which exposes it as an RGB LED). Rumble of these pads goes through the kernel driver (evdev),
   never through the DualSense HID report.
@@ -44,8 +33,8 @@
   on another device needs `dsu_bind = "0.0.0.0"`.
 - **Who handles the touchpad** (Settings → Mouse): the receiver (default, described below) or the **HIDMaestro driver**
   (2.4.0+), which creates a Windows precision touchpad - cursor speed, taps, scrolling and gestures then come from
-  Windows Settings → Touchpad, and the sliders of the Mouse tab do not apply. Without HIDMaestro (or with the ViGEmBus
-  backend) the receiver handles it and the tab says why. A newer HIDMaestro on GitHub is announced under the header; it
+  Windows Settings → Touchpad, and the sliders of the Mouse tab do not apply. While HIDMaestro does not work the
+  receiver handles it and the tab says why. A newer HIDMaestro on GitHub is announced under the header; it
   is installed only once the project's pin moves.
 - **Touchpad as mouse:** cursor, tap = left button, two-finger scrolling, two-finger tap = right button.
   Toggle: PS + touchpad click. A physical click doesn't move the cursor: movement from the last ~80 ms before the
@@ -261,8 +250,8 @@
   - **Haptics and speaker:** game HD haptics and the pad's speaker per pad (same pad bar at the top) - enable, strength / volume, speaker equalizer, test (strength, volume and equalizer immediately, enable on the pad's reconnect);
   - **Wake-on-LAN:** enable, the button paired with PS, hold time, MAC and broadcast (empty = automatic);
   - **Pads:** which pad cards the window shows - dynamic (only connected) or a fixed number of slots (1-4, takes effect
-    immediately; the slots themselves are set by `pads` in `receiver.toml`, 4 by default) - plus the virtual pad
-    backend, HIDMaestro and the fixed player order;
+    immediately; the slots themselves are set by `pads` in `receiver.toml`, 4 by default) - plus HIDMaestro (download,
+    own DLL, .NET 10, what works now and why not), the kind of pad in the game and the fixed player order;
   - **Window:** the screen the window appears on (always centred; when the screen is missing - on an available one),
     window filling the screen, window with a chosen resolution, or full screen (also F11 and the side menu button), language: Polski / English (takes effect after a restart).
     After switching screens (console mode, TV resolution / scaling) the window returns to the centre and fits the
@@ -286,8 +275,8 @@
   - shortcut confirmations (master's gold flash, profile, mouse) are always on top;
   - the **low battery threshold** is shared with the warning on the pad card and the notification (`low_batt` from
     toml is only the initial value).
-- **Game haptics (HD haptics)** (Settings → Haptics), opt-in, separately for each pad (MAC) or as the default; needs the
-  HIDMaestro backend and sender v13+:
+- **Game haptics (HD haptics)** (Settings → Haptics), opt-in, separately for each pad (MAC) or as the default; needs
+  a virtual DualSense and sender v13+:
   - a game that drives the DualSense voice coils renders the waveform as audio on channels 3-4 of a USB audio device. With
     this option the virtual pad is created from HIDMaestro's `dualsense-composite` profile (it has that device); the
     receiver filters the waveform to 3 kHz / 8-bit and sends it to the sender, which plays it on the Bluetooth pad.
@@ -299,7 +288,7 @@
     the pad works as before and the event log says why (no new attempt for 10 minutes or until the setting changes);
   - the sender must announce haptics (v13+, update it from the window); "Haptics" is also a master-only feature.
 - **Pad speaker** (Settings → Haptics and speaker), opt-in, separately for each pad (MAC) or as the default; needs
-  the HIDMaestro backend, sender v14+ and libopus on the sender (`libopus0` / `opus`):
+  a virtual DualSense, sender v14+ and libopus on the sender (`libopus0` / `opus`):
   - the game's sound from the "Wireless Controller" output (channels 1-2) is mixed to mono and resampled 48 -> 45 kHz (the pad
     plays each frame over its 10.667 ms report period, so the sound keeps its pitch and tempo); the sender encodes it with Opus
     and plays it on the pad's speaker through Bluetooth, sharing the clock with haptics.
@@ -314,7 +303,7 @@
     applies on reconnect). Without libopus the sender does not announce the speaker and haptics work as before;
   - "Speaker" is a master-only feature. Headphone jack and microphone are not supported.
 - **Mute button and LEDs** (no setting, always on; sender v15+):
-  - the pad's **mute button** reaches the PC as the mute button of the virtual DualSense (HIDMaestro backend; the DS4 backend has no
+  - the pad's **mute button** reaches the PC as the mute button of the virtual DualSense (a virtual DS4 or Xbox 360 pad has no
     such button). The kernel driver does not report that button as an input event, it only toggles its own "muted" state and shows
     it on the pad's LED (`*:micmute` in sysfs). The sender watches that LED and turns every change into a short press (about
     80 ms). It cannot be remapped and does not take part in shortcuts. Without the kernel LED (an older kernel) the sender logs
@@ -389,5 +378,7 @@
 | Diagnostics: network link and Bluetooth link of each pad | Settings → Console mode |
 | ![Settings: master pad](img/settings_master.png) | ![Pad self-test](img/selftest.png) |
 | Settings → Master | Test view: the pad self-test (one button, a report to copy) |
+| ![Settings: pads](img/settings_pads.png) | |
+| Settings → Pads: HIDMaestro, the virtual pads plugged now, the pad type in the game | |
 
 The screenshots are generated with mock data: `python3 tools/screenshots.py` (see [DEVELOPMENT.md](DEVELOPMENT.md)).

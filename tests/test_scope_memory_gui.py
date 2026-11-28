@@ -85,7 +85,7 @@ s = rx_settings.Settings(
     speaker=rx_settings.SpeakerConfig(pads={A: PadSpeaker(True, 135, (3, 0, -2, 0, 4))}),
     ui=rx_settings.UiConfig(lang="en", pads_mode="fixed", pads_count=3),
     wol=rx_settings.WolConfig(enabled=False, mac="aa:bb:cc:dd:ee:ff", bcast="192.168.1.255", button="share", hold_ms=2000),
-    vpad=rx_settings.VpadConfig(backend="vigem", fixed_slots=False, hm_dll="C:\\x", hm_auto=False))
+    vpad=rx_settings.VpadConfig(fixed_slots=False, hm_dll="C:\\x", hm_auto=False, mirror=False))
 path = os.path.join(TMP, "roundtrip.json")
 rx_settings.save(s, path)
 back = rx_settings.load(path)

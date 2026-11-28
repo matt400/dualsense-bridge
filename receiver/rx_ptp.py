@@ -4,7 +4,7 @@ The alternative to rx_mouse's own mouse (SendInput): the fingers and the click o
 touchpad (HIDMaestro 2.4.0: HidDescriptorBuilder.Touchpad), and Windows does the rest - cursor speed, taps, scrolling and its
 other gestures are those of Windows Settings -> Touchpad.
 
-  wanted()          the settings ask for the driver and the backend does not rule HIDMaestro out
+  wanted()          the settings ask for the driver
   active(i)         the touchpad of slot i exists: rx_mouse sends here instead of moving the cursor itself
   touch / button    the network thread: the new fingers / click of slot i, submitted at once
   thread(stop)      creates and removes the devices (it takes seconds - never on the network thread) and repeats a contact
@@ -88,8 +88,8 @@ _wake = threading.Event()
 
 
 def wanted() -> bool:
-    """The settings ask for the driver's touchpad and the backend choice allows HIDMaestro."""
-    return rx_settings.cur.mouse.engine == "driver" and rx_settings.cur.vpad.backend != "vigem"
+    """The settings ask for the driver's touchpad (it needs HIDMaestro to load: sync() reports when it does not)."""
+    return rx_settings.cur.mouse.engine == "driver"
 
 
 def active(i: int) -> bool:
@@ -191,7 +191,7 @@ def thread(stop: threading.Event, release_own: Callable[[int], None]) -> None:
 
 
 def _settings_changed(old: rx_settings.Settings, new: rx_settings.Settings) -> None:
-    """Another engine or backend: try again after a failure and apply at once."""
+    """Another engine or HIDMaestro DLL: try again after a failure and apply at once."""
     global error
     if old.mouse.engine != new.mouse.engine or old.vpad != new.vpad:
         error = ""

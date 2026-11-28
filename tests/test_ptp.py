@@ -24,9 +24,9 @@ rx_ds4.hm_backend = lambda: object()
 rx_ptp.create = lambda _b, _i: rx_ptp.Device(Ctrl(), lambda _c, f, down: sent.append((f, down)))
 
 
-def engine(name: str, backend: str = "auto") -> None:
+def engine(name: str) -> None:
     cur = rx_settings.cur
-    rx_settings.apply(replace(cur, mouse=replace(cur.mouse, engine=name), vpad=replace(cur.vpad, backend=backend)))
+    rx_settings.apply(replace(cur, mouse=replace(cur.mouse, engine=name)))
     rx_ptp.sync(rx_mouse.release_own)
 
 
@@ -54,8 +54,11 @@ rx_ptp.sync(rx_mouse.release_own)
 check(not rx_ptp.devices and device.ctrl.disposed, "DS4 touch mode: the device is removed")
 S.mouse_mode[0] = True
 
-engine("driver", "vigem")
-check(not rx_ptp.active(0) and not rx_ptp.devices, "ViGEmBus: the receiver handles the touchpad")
+engine("receiver")
+rx_ds4.hm_backend = lambda: None
+engine("driver")
+check(not rx_ptp.active(0) and not rx_ptp.devices, "HIDMaestro does not load: the receiver handles the touchpad")
+rx_ds4.hm_backend = lambda: object()
 
 
 def broken(_b: object, _i: int) -> None:

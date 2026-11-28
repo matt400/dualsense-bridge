@@ -1,5 +1,5 @@
-"""Receiver: virtual pads - HIDMaestro (DualSense) / ViGEmBus (DS4) backend, fixed player order (placeholder pad),
-the DualSense report, feedback from the output report, backend change in the settings.
+"""Receiver: virtual pads (HIDMaestro) - fixed player order (placeholder pad), the DualSense report, feedback from the output
+report, a DLL change in the settings, no pad (and a clear reason) when HIDMaestro does not work, the retry on the next connection.
     python3 tests/test_vpad.py receiver"""
 import os, sys, threading, time, types
 from dataclasses import replace
@@ -22,24 +22,25 @@ def wait(cond, t=3.0):
     return cond()
 
 
-# ---------- ViGEm (stub): creation order ----------
-created = []                                       # (pad number, slot) in creation order
+# ---------- HIDMaestro (fake): creation order ----------
+created = []                                       # pad numbers in creation order
 alive_pads = set()
-class VPad:
+class VPad(FakePad):
     n = 0
-    def __init__(self):
+    def __init__(self, *a):
+        super().__init__(*a)
         VPad.n += 1
         self.id = VPad.n
         time.sleep(0.05)                           # creation takes time - a higher slot would have to wait
         created.append(self.id)
         alive_pads.add(self.id)
-    def register_notification(self, cb): pass
-    def unregister_notification(self): alive_pads.discard(self.id)
-    def update_extended_report(self, rep): pass
+    def close(self):
+        super().close()
+        alive_pads.discard(self.id)
 
-rx_ds4.vg.VDS4Gamepad = VPad
+fake_hm(VPad)
 rx_ds4.init()
-vpad(backend="vigem", slot_grace_ms=300)
+vpad(slot_grace_ms=300)
 threads = [threading.Thread(target=rx_ds4.slot_thread, args=(i,), daemon=True) for i in range(2)]
 for t in threads:
     t.start()
@@ -55,7 +56,7 @@ S.want[1].set(); S.wake[1].set()
 check(wait(lambda: S.plugged[0] and S.plugged[1]), "pad 2 alone: both slots have a virtual pad (0 the placeholder)")
 first0, first1 = pad_id(0), pad_id(1)
 check(created.index(first0) < created.index(first1), f"the placeholder slot 0 was created before slot 1: {created}")
-check(rx_ds4.kinds[0] == rx_ds4.kinds[1] == "vigem", "pad kind in kinds (window)")
+check(rx_ds4.kinds[0] == rx_ds4.kinds[1] == "hm", "pad kind in kinds (window)")
 # pad 1 joins: slot 0 is the same virtual pad (player 1 without reconnecting)
 S.want[0].set(); S.wake[0].set()
 time.sleep(0.3)
@@ -72,14 +73,14 @@ check(S.plugged[0] and pad_id(0) == first0, "pad 1 disconnected with 2 connected
 # pad 2 leaves too: nothing stays
 S.want[1].clear(); S.wake[1].set()
 check(wait(lambda: not S.plugged[0] and not S.plugged[1]), "both disconnected: no virtual pads")
-check(wait(lambda: not alive_pads), f"all pads detached from ViGEm: {alive_pads}")
+check(wait(lambda: not alive_pads), f"all pads removed (HIDMaestro Dispose): {alive_pads}")
 
 # without the fixed order: pad 2 alone = one virtual pad
-vpad(backend="vigem", fixed_slots=False, slot_grace_ms=300)
+vpad(fixed_slots=False, slot_grace_ms=300)
 S.want[1].set(); S.wake[1].set()
 check(wait(lambda: S.plugged[1]) and not S.plugged[0], "fixed_slots=false: only slot 1 (the old behaviour)")
 # turning the fixed order on midway: slot 0 gets the placeholder at once (the slot thread checks needed)
-vpad(backend="vigem", fixed_slots=True, slot_grace_ms=300)
+vpad(fixed_slots=True, slot_grace_ms=300)
 check(wait(lambda: S.plugged[0]), "fixed_slots turned on midway: placeholder slot 0")
 S.want[1].clear(); S.wake[1].set()
 check(wait(lambda: not S.plugged[0] and not S.plugged[1]), "cleanup")
@@ -96,7 +97,7 @@ check(wait(lambda: not S.plugged[0] and not S.plugged[1]), "grace: cleanup")
 check(not rx_ds4.holding, "grace: nothing left in holding")
 
 # hold mode: no placeholder device ever; pad 2 waits for pad 1, then both are plugged in slot order
-vpad(backend="vigem", slot_mode="hold")
+vpad(slot_mode="hold")
 created.clear()
 S.want[1].set(); S.wake[1].set()
 time.sleep(0.5)
@@ -122,40 +123,18 @@ S.want[1].clear(); S.wake[1].set()
 check(wait(lambda: not S.plugged[1]), "hold: cleanup 2")
 
 
-# ---------- HIDMaestro (backend stub): DualSense report, feedback, backend change ----------
-class HMPad:
-    kind = "hm"
-    build = staticmethod(R.build_ds5_report)
-    def __init__(self, slot, on_fb):
-        self.slot, self.on_fb = slot, on_fb
-        self.buf = bytearray(63)
-        self.sent = []
-        self.closed = False
-    def submit(self):
-        self.sent.append(bytes(self.buf))
-    def close(self):
-        self.closed = True
-
-class HMBackend:
-    def __init__(self):
-        self.pads = []
-    def create(self, slot, on_fb):
-        p = HMPad(slot, on_fb)
-        self.pads.append(p)
-        return p
-
-hm = HMBackend()
-real_get = rx_hm.get
-rx_hm.get = lambda path="": hm
-vpad(backend="auto")
+# ---------- HIDMaestro (fake): DualSense report, feedback, DLL change ----------
+hm = fake_hm()
+vpad()
 S.want[0].set(); S.wake[0].set()
-check(wait(lambda: S.plugged[0]) and rx_ds4.kinds[0] == "hm", "auto + HIDMaestro available: DualSense")
+check(wait(lambda: S.plugged[0]) and rx_ds4.kinds[0] == "hm", "HIDMaestro loaded: DualSense")
 with S.lock:
     S.states[0].update(lx=10, ly=20, rx=30, ry=40, lt=200, rt=0, mask=BIT[304])
 S.notify(0)
 p = hm.pads[-1]
-check(wait(lambda: p.sent and p.sent[-1][0] == 10), "the report goes through the pad's submit() (pad buffer, no copy)")
-r = p.sent[-1]
+check(wait(lambda: p.reports and p.reports[-1][0] == 10), "the report goes through the pad's submit() (pad buffer, no copy)")
+check(rx_ds4.outs[0].ba is p.buf, "Out builds straight into the pad's own buffer")
+r = p.reports[-1]
 check(r[:6] == bytes((10, 20, 30, 40, 200, 0)) and r[7] & 0x20 and r[8] & 0x04, f"DualSense report layout: {r[:10].hex()}")
 
 # game feedback: output report 0x02 (motors + lightbar with validity flags)
@@ -202,40 +181,65 @@ check((f["large"], f["small"], f["r"], f["g"], f["b"], f["rgb"], f["set"]) == (2
 p.on_fb(None, (9, 9, 9))
 check((f["large"], f["small"], f["r"]) == (200, 40, 9), "the colour alone does not zero the rumble")
 
-# backend change in the window: pads recreated in the new one (no restart)
-vpad(backend="vigem")
-check(wait(lambda: p.closed and S.plugged[0] and rx_ds4.kinds[0] == "vigem"), "change to ViGEm: DualSense closed, DS4 attached")
-vpad(backend="auto")
-check(wait(lambda: rx_ds4.kinds[0] == "hm" and len(hm.pads) == 2), "i z powrotem na HIDMaestro")
+# another DLL in the window: pads recreated with it (no restart)
+vpad(hm_dll="C:\\HM")
+check(wait(lambda: p.closed and S.plugged[0] and len(hm.pads) == 2), "DLL change: the DualSense removed and created again")
+vpad()
+check(wait(lambda: S.plugged[0] and len(hm.pads) == 3), "and back")
+vpad(mirror=False)
+vpad()
+check(len(hm.pads) == 3 and S.plugged[0], "the mirror switch leaves a DualSense alone")
 
-# HIDMaestro create error: this pad through ViGEm, a warning in the log
+# a HIDMaestro create error: no pad, the reason in the log and on the pad card, the next connection tries again
 S.want[0].clear(); S.wake[0].set()
 check(wait(lambda: not S.plugged[0]), "detached")
-class BadHM:
-    def create(self, slot, on_fb):
+tries = []
+class BadPad(FakePad):
+    def __init__(self, *a):
+        tries.append(1)
         raise OSError("PnP timeout")
-rx_hm.get = lambda path="": BadHM()
+fake_hm(BadPad)
 seq = ev.since(0)[-1].seq if ev.since(0) else 0
+S.connected_at[0] = 1.0
 S.want[0].set(); S.wake[0].set()
-check(wait(lambda: S.plugged[0]) and rx_ds4.kinds[0] == "vigem", "HIDMaestro create error: ViGEm fallback")
-check(any(e.level == "warn" and "HIDMaestro" in e.text for e in ev.since(seq)), "a warning in the log")
+check(wait(lambda: rx_ds4.failing[0] and rx_ds4.errors[0]) and not S.plugged[0], "create error: no virtual pad, no fallback")
+check("PnP timeout" in rx_ds4.errors[0], f"the reason for the pad card: {rx_ds4.errors[0]!r}")
+check(any(e.level == "error" and "PnP timeout" in e.text and "Następne połączenie" in e.text for e in ev.since(seq)),
+      "an error in the log with the reason and what happens next")
+time.sleep(0.6)
+check(len(tries) == 1, f"no retry loop while the pad stays connected ({len(tries)} tries)")
+hm = fake_hm()
+S.connected_at[0] = 2.0                            # the pad's next connection (rx_net sets the time) - even without a gap in want
+check(wait(lambda: S.plugged[0]) and not rx_ds4.failing[0] and not rx_ds4.errors[0], "the next connection: the pad is created")
 S.want[0].clear(); S.wake[0].set()
 check(wait(lambda: not S.plugged[0]), "detached")
-rx_hm.get = real_get
 
-# no DLL: auto = info only, hidmaestro = a warning
-rx_ds4._hm_warned = None
+# HIDMaestro does not load: the same, and a download / .NET install retries at once (retry_failed)
+no_hm("administrator rights required")
 seq = ev.since(0)[-1].seq if ev.since(0) else 0
-vpad(backend="auto", hm_dll="/nie/ma/tego")
-check(rx_ds4.hm_backend() is None and rx_ds4.hm_note, "auto without the DLL: ViGEm, the reason in hm_note")
-check([e.level for e in ev.since(seq) if "HIDMaestro" in e.text] == ["info"], "auto without the DLL: info, not a warning")
-seq = ev.since(0)[-1].seq if ev.since(0) else 0
-vpad(backend="hidmaestro", hm_dll="/nie/ma/tego")
-rx_ds4.hm_backend()
-rx_ds4.hm_backend()
-check([e.level for e in ev.since(seq) if "HIDMaestro" in e.text] == ["warn"], "HIDMaestro chosen without the DLL: one warning")
-vpad(backend="vigem")
-check(rx_ds4.hm_backend() is None and rx_ds4.hm_note is None, "vigem: no reason in the window")
+S.connected_at[0] = 3.0
+S.want[0].set(); S.wake[0].set()
+check(wait(lambda: rx_ds4.errors[0]) and "administrator" in rx_ds4.errors[0] and "administrator" in rx_ds4.no_hm_reason(),
+      f"no HIDMaestro: the reason on the card and in the window ({rx_ds4.errors[0]!r})")
+check(any(e.level == "error" and "administrator" in e.text for e in ev.since(seq)), "no HIDMaestro: an error in the log")
+hm = fake_hm()
+rx_ds4.retry_failed()
+check(wait(lambda: S.plugged[0]) and rx_ds4.hm_note is None and rx_ds4.no_hm_reason() == "",
+      "retry_failed: the waiting slot creates its pad at once, the reason is gone")
+S.want[0].clear(); S.wake[0].set()
+check(wait(lambda: not S.plugged[0]), "detached")
+rx_hm.get = REAL_HM_GET
+
+# no DLL: the reason says the download is still running (auto) or that the file is missing (own path / download off)
+vpad(hm_dll="/nie/ma/tego")
+rx_hm.reset()
+check(rx_ds4.hm_backend() is None and "not found" in rx_ds4.hm_note, f"an own path without the DLL: {rx_ds4.hm_note}")
+vpad()
+rx_hm.reset()
+real_find = rx_hm.find_dll
+rx_hm.find_dll = lambda cfg_path="": None
+check(rx_ds4.hm_backend() is None and rx_ds4.hm_note == "HIDMaestro jest jeszcze pobierany", f"auto-download: {rx_ds4.hm_note}")
+rx_hm.find_dll = real_find
 
 # a folder in hm_dll = the DLL in that folder
 import tempfile
@@ -269,10 +273,14 @@ check(b[9] == 0x01 and b[32] & 0x80, "mouse mode: no touchpad click and no touch
 
 # ---------- settings.json ----------
 path = os.path.join(TMP, "s_vpad.json")
-cur = replace(rx_settings.defaults(), vpad=rx_settings.VpadConfig(backend="hidmaestro", fixed_slots=False, hm_dll="C:\\HM"))
+cur = replace(rx_settings.defaults(), vpad=rx_settings.VpadConfig(fixed_slots=False, hm_dll="C:\\HM"))
 rx_settings.save(cur, path)
 check(rx_settings.load(path).vpad == cur.vpad, "vpad write / read (path without case change)")
 import json
+check("backend" not in json.load(open(path))["vpad"], "no backend key is written any more")
+json.dump({"vpad": {"backend": "vigem", "fixed_slots": False, "hm_dll": "C:\\HM", "mirror": False}}, open(path, "w"))
+check(rx_settings.load(path).vpad == rx_settings.VpadConfig(fixed_slots=False, hm_dll="C:\\HM", mirror=False),
+      "an old settings.json with backend = vigem still loads, its other vpad values are kept")
 json.dump({"vpad": {"backend": "xinput", "fixed_slots": "tak"}}, open(path, "w"))
 check(rx_settings.load(path).vpad == rx_settings.VpadConfig(), "bad values -> defaults")
 

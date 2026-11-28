@@ -1,12 +1,12 @@
 # DualSense bridge – instructions for Claude
 
-DualSense pad → Bluetooth → **sender** (Linux, evdev) → UDP 5005 → **receiver** (Windows) → virtual DualSense
-(HIDMaestro) or DS4 (ViGEmBus) + DSU server (127.0.0.1:26760). Feedback (rumble, lightbar, triggers) flows back.
+DualSense pad → Bluetooth → **sender** (Linux, evdev) → UDP 5005 → **receiver** (Windows) → virtual DualSense / DS4 / Xbox 360
+(HIDMaestro, the only backend: admin + .NET 10) + DSU server (127.0.0.1:26760). Feedback (rumble, lightbar, triggers) flows back.
 
 ## Stack
 - Python 3.11+ (CI: 3.12 and 3.13, plus an import check on Windows), no framework, no build step.
 - Sender: `evdev`, asyncio, BlueZ (`busctl` / `bluetoothctl`), systemd; also works on musl (postmarketOS, `doas`).
-- Receiver: PySide6 (window + tray), `pythonnet` + HIDMaestro (.NET 10), `vgamepad` (ViGEm), `pycaw`, `winotify`, ctypes WinAPI.
+- Receiver: PySide6 (window + tray), `pythonnet` + HIDMaestro (.NET 10), `pycaw`, `winotify`, ctypes WinAPI.
 
 ## Layout
 ```
@@ -39,8 +39,8 @@ Every module has a docstring with its role; find the file here before opening an
 **Receiver** (`receiver/`)
 - Core: `receiver_controller` (main), `rx_config` (DEFAULTS + CLI), `rx_state` (`S.xxx`, `run_forever`), `rx_net` (packet receive, events, silence),
   `rx_winapi` (timer, SendInput, single instance, UDP sockets), `rx_settings` (settings.json, changed without restart).
-- Virtual pads: `rx_ds4` (pads on demand, backend choice), `rx_hm` (HIDMaestro: DualSense, DS4 and Xbox 360 pads, the IL submit delegates), `rx_hm_update` (downloads the HIDMaestro pinned in `hm_pin.json`), `rx_report` (DS4 / DualSense
-  reports), `rx_xbox` (the Xbox 360 state: HIDMaestro's SubmitState block, the ViGEm report and the vgamepad wrapper, for an Xbox / other physical pad), `rx_feedback` (game rumble, lightbar, pulses; also the public face of `rx_fbstate` = per-slot state + constants, `rx_fbtrig` = trigger effects + game LEDs), `rx_haptics` (game HD haptics: composite pad audio → 3 kHz → `T_HAPT`, default audio guard), `rx_speaker` (game sound → mono, equalizer, resampled 48 → 45 kHz → `T_SPK` frames, second reader of the haptics audio ring), `rx_eq` (the speaker's 5-band equalizer: biquads, presets, no Qt), `rx_lightbar`, `rx_dsu` (Cemuhook server).
+- Virtual pads: `rx_ds4` (pads on demand, the reason when HIDMaestro fails, retry on the next connection), `rx_hm` (HIDMaestro: DualSense, DS4 and Xbox 360 pads, the IL submit delegates), `rx_hm_update` (downloads the HIDMaestro pinned in `hm_pin.json`), `rx_report` (DS4 / DualSense
+  reports), `rx_xbox` (the Xbox 360 state: HIDMaestro's SubmitState block, for an Xbox / other physical pad), `rx_feedback` (game rumble, lightbar, pulses; also the public face of `rx_fbstate` = per-slot state + constants, `rx_fbtrig` = trigger effects + game LEDs), `rx_haptics` (game HD haptics: composite pad audio → 3 kHz → `T_HAPT`, default audio guard), `rx_speaker` (game sound → mono, equalizer, resampled 48 → 45 kHz → `T_SPK` frames, second reader of the haptics audio ring), `rx_eq` (the speaker's 5-band equalizer: biquads, presets, no Qt), `rx_lightbar`, `rx_dsu` (Cemuhook server).
 - Input processing: `rx_buttons` (tables, remap, remap.json), `rx_profiles` + `rx_editor` (profile model, no Qt), `rx_shape` (sticks / triggers),
   `rx_gyro` (gyro mouse), `rx_gstick` + `rx_gstick_io` (tilt → stick), `rx_mouse` (touchpad mouse), `rx_ptp` (the touchpad served by the HIDMaestro driver), `rx_padcal` + `rx_drift` (drift deadzone), `rx_access` + `rx_reach` (accessibility mode: range / deadzone / curve / tremor damping of the physical sticks + wizard),
   `rx_hotkeys` + `rx_shortcuts` (PS-modifier shortcuts), `rx_master` (master pad), `rx_swap` (temporary P1 <-> P2 swap), `rx_testmode` (Test view, emergency exit).
@@ -78,8 +78,7 @@ Every module has a docstring with its role; find the file here before opening an
 - Sender: asyncio; loops are wrapped in `forever()` (restart after an exception, never kill the process).
 - Configuration: `DEFAULTS` in `sender_config` / `rx_config`, TOML/JSON file, CLI flags override the file.
 - Lint and types: `ruff` and `mypy` per `pyproject.toml` (line length 140, py311). New functions get type annotations; a
-  return type is required for new code (`-> None` included). Do not annotate the ViGEm notification callback in
-  `rx_feedback.make_cb`: vgamepad compares its signature, annotations included.
+  return type is required for new code (`-> None` included).
 - Docstrings follow the Google convention (ruff `D`); complexity is capped (C901 max 12, PLR0912 / PLR0915): split a long function instead of adding `noqa`.
 - Per-pad state lists in `rx_state` are empty until `init()` fills them (one entry per slot); a listener that can run earlier checks `if S.states`.
 
@@ -95,7 +94,9 @@ ruff check receiver sender tests                                 # lint only
   the rest = receiver; a test that needs both sides goes into `BOTH` in `run_tests.sh` (`test_e2e*`, `test_bt`).
 - Shared helpers: `chk.py` (check / raises / wait_for), `fakenet.py` (PacketSock: queued datagrams in, sends recorded), `rxenv.py`.
 - Regressions from bug reviews go into topic-named tests (e.g. `test_atomic_writes.py`, `test_bt_scan_lifecycle_tx.py`), not numbered ones.
-- Manual only (can't be done in CI): a real pad, ViGEm, HIDMaestro, DisplaySwitch, pycaw, notifications.
+- Manual only (can't be done in CI): a real pad, HIDMaestro (pads, driver), DisplaySwitch, pycaw, notifications.
+- `test_hm_il.py` checks the IL helpers on a real CoreCLR (pythonnet + .NET 10, apt on Linux); with `HM_DLL=.../HIDMaestro.Core.dll`
+  also the pinned DLL's profiles and delegates. Without pythonnet / .NET it skips itself. Tests fake HIDMaestro with `rxenv.fake_hm`.
 
 ## Running
 - Receiver: `cd receiver && pip install -r requirements.txt && python receiver_controller.py` (elevates itself to admin; `--no-elevate`).

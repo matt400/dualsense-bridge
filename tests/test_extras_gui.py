@@ -25,12 +25,12 @@ win = rx_qt.create_window(os.path.join(TMP, "ui.ini")); win.resize(1180, 820); w
 # ---------- event log ----------
 assert not win.log_panel.isVisible() and not win.log_btn.isChecked(), "hidden by default"
 ev.clear()
-ev.info("Pad 1 połączony"); ev.warn("Nadajnik offline"); ev.error("błąd ViGEm")
+ev.info("Pad 1 połączony"); ev.warn("Nadajnik offline"); ev.error("błąd HIDMaestro")
 ev.add("info", "Wysłano Wake-on-LAN", sender=True)
 win.log_btn.click(); pump()
 assert win.log_panel.isVisible() and win.log_btn.isChecked()
 text = win.log_panel.view.toPlainText()
-assert "Pad 1 połączony" in text and "błąd ViGEm" in text and "Wake-on-LAN" not in text, "sender events off by default"
+assert "Pad 1 połączony" in text and "błąd HIDMaestro" in text and "Wake-on-LAN" not in text, "sender events off by default"
 win.log_panel.level.set_data("warn"); win.log_panel.level.changed.emit("warn"); pump()
 text = win.log_panel.view.toPlainText()
 assert "Pad 1" not in text and "Nadajnik offline" in text and R.cur.log.level == "warn"

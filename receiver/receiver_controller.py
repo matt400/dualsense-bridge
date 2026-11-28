@@ -1,7 +1,7 @@
 """DualSense UDP receiver (Windows).
 
-A virtual DS4 (ViGEm) + a DSU (Cemuhook) server + one window (PySide6) with battery, link and remapping. Protocol:
-proto.py.
+Virtual pads (HIDMaestro: DualSense, DS4, Xbox 360) + a DSU (Cemuhook) server + one window (PySide6) with battery, link and
+remapping. Protocol: proto.py.
 
 Files: proto.py (shared), rx_config.py, rx_state.py, rx_buttons.py (remap + remap.json),
        rx_shape.py (deadzones, curves, gyro), rx_hotkeys.py (PS shortcuts), rx_games.py (profile per game),
@@ -19,7 +19,7 @@ Files: proto.py (shared), rx_config.py, rx_state.py, rx_buttons.py (remap + rema
        rx_lightbar.py (lightbar colour: fixed / by battery, blinking on low battery),
        rx_editor.py (profile editing model), rx_profiles.py, rx_status.py, rx_icon.py.
 
-The virtual DS4 is created only after the first packet from a given slot and disappears when the sender
+The virtual pad is created only after the first packet from a given slot and disappears when the sender
 reports the pad disconnect (packet 8) or stays silent longer than unplug_s.
 
 After startup only the tray icon is visible. A click on the icon shows the single window: pads with battery and link on the left,
@@ -95,7 +95,7 @@ def _startup_events(rx_winapi: ModuleType) -> None:
 
 
 def _gamebar() -> None:
-    """The PS of the virtual DS4 / Win+G without Game Bar installed -> the "choose an app for ms-gamebar" window (rx_gamebar)."""
+    """The PS of the virtual pad / Win+G without Game Bar installed -> the "choose an app for ms-gamebar" window (rx_gamebar)."""
     import rx_gamebar
     try:
         for change in rx_gamebar.suppress():
@@ -141,7 +141,8 @@ def elevate() -> None:
     """Windows without administrator rights: the receiver again as administrator, then exit.
 
     First through the DualSenseBridgeAdmin task (no UAC prompt; created by a receiver running as administrator), without
-    it - a UAC prompt. A refusal in UAC / --no-elevate -> carry on without privileges (virtual pads through ViGEmBus).
+    it - a UAC prompt. A refusal in UAC / --no-elevate -> carry on without privileges: the window, DSU and the mouse work, but
+    HIDMaestro creates no virtual pad (the Pads tab and the pad cards say so, with a restart-as-administrator button).
     Before rx_config.init: --autostart on always goes through UAC (the task would run the receiver without that flag).
     The receiver already running -> no elevation: the second copy exits soon anyway, so a UAC prompt would be for nothing.
     """
@@ -169,7 +170,7 @@ def elevate() -> None:
     cmd = [sys.executable, os.path.abspath(sys.argv[0]), *sys.argv[1:]]
     if rx_winapi.relaunch_admin(cmd):
         sys.exit(0)
-    print("Administrator rights declined (UAC) - running without them: virtual pads via ViGEmBus")
+    print("Administrator rights declined (UAC) - running without them: HIDMaestro cannot create virtual pads")
 
 
 _restart_once = threading.Lock()      # a new process starts once: a normal shutdown or the restart guard
@@ -336,7 +337,7 @@ def _shutdown(slot_threads: list[threading.Thread], fb_thread: threading.Thread)
         rx_net.clear_slot(i)
         S.wake[i].set()
     deadline = time.monotonic() + 2.0
-    for t in slot_threads:      # slot threads disconnect the virtual DS4 from ViGEm (thread end = disconnected)
+    for t in slot_threads:      # slot threads remove their virtual pads (HIDMaestro Dispose; thread end = removed)
         t.join(max(0.0, deadline - time.monotonic()))
     rx_console.close(restart=bool(S.restart))
     rx_net.close()
@@ -345,7 +346,7 @@ def _shutdown(slot_threads: list[threading.Thread], fb_thread: threading.Thread)
     rx_winapi.end_timer()
     if guard is not None:       # the cleanup finished in time: the guard has nothing left to do
         guard.cancel()
-    if S.restart:               # ports, ViGEm and the instance lock are already released - the new process starts as from autostart
+    if S.restart:               # ports, virtual pads and the instance lock are already released - the new process starts as from autostart
         _restart_now(console_on)
     if C.log_handle is not None:
         try:

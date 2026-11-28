@@ -8,7 +8,7 @@ sys.path.insert(0, os.path.dirname(__file__))
 from rxenv import *                                              # noqa
 import rx_ds4
 import rx_state as S
-import vgamepad
+from rx_report import build_ds5_report
 
 from chk import check, fails                                  # noqa: E402  (shared helper, tests/chk.py)
 
@@ -26,10 +26,10 @@ class Watched(list):
 
 rx_ds4.init()
 S.plugged = Watched(S.plugged)
-pad = vgamepad.VDS4Gamepad()
-rx_ds4._publish(0, pad, "vigem")
+pad = FakePad(0, None, "hm", build_ds5_report)
+rx_ds4._publish(0, pad, "hm")
 check(seen == [True], f"the Out is in place when the slot is flagged as plugged: {seen}")
-check(S.plugged[0] and rx_ds4.outs[0].pad is pad and rx_ds4.kinds[0] == "vigem", "slot published")
+check(S.plugged[0] and rx_ds4.outs[0].pad is pad and rx_ds4.kinds[0] == "hm", "slot published")
 rx_ds4._release_slot(0)
 check(not S.plugged[0] and rx_ds4.outs[0] is None, "release: flag down and the Out gone")
 sys.exit(1 if fails else 0)

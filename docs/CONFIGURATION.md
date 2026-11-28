@@ -57,7 +57,7 @@ defaults (the file is created and fixed, a corrupted one is kept as `console.jso
 | `tv_scale` | 200 | TV scaling in %: 100, 125, 150, 175, 200, 225, 250, 300... (0 = unchanged) |
 
 Touchpad mouse, master pad, lightbar, game haptics, Wake-on-LAN, event log settings and virtual pads are in `receiver/settings.json`
-(window → Settings, takes effect immediately). Virtual pads (`vpad`): `backend` = `auto` | `hidmaestro` | `vigem`,
+(window → Settings, takes effect immediately). Virtual pads (`vpad`, always HIDMaestro; a `backend` key from an older version is ignored),
 `fixed_slots` = fixed player order, `slot_mode` = how it is kept: `placeholder` (default; pad 2 waits ~1 s for pad 1, then a neutral pad holds the empty lower slot) | `hold` (waits up to 6 s, never a placeholder), `slot_grace_ms` = the placeholder wait in ms (0-5000, default 1000), `mirror` = the virtual pad follows the physical one (DualShock 4 → DS4, Xbox / other → Xbox 360; `false` = always a DualSense), `hm_auto` = download the
 HIDMaestro version pinned in `receiver/hm_pin.json` from GitHub (to `receiver/hidmaestro/vX.Y.Z/`; a new version takes effect after a restart when
 an older one is already in use; the previous version stays on disk, and a version that fails to load is written to `receiver/hidmaestro/state.json` as bad - after a restart the previous one loads, delete the file to try again; Settings → Pads has a restart button for it), `hm_dll` = a custom `HIDMaestro.Core.dll` or its folder (then no download). Window preferences (`ui`): `lang` = `pl` | `en`, `pads_mode` = `dynamic` (the left column shows

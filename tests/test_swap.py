@@ -67,8 +67,10 @@ check(any(m & BIT[CROSS] for m in reports[1]), "virtual pad 1 got the state of p
 # ---------- game feedback: the virtual pad's rumble goes to the physical pad that drives it ----------
 F.game(0, large=200, small=10)                       # the game rumbles player 0 = (after the swap) physical pad 1
 check((F.fb[1]["large"], F.fb[1]["small"]) == (200, 10) and F.fb[0]["large"] == 0, f"rumble gracza 0 -> pad 1: {F.fb[0]['large']}/{F.fb[1]['large']}")
-F.cbs[1](None, None, 77, 5, 0, None)                  # the same through the ViGEm callback
-check(F.fb[0]["large"] == 77, "callback ViGEm gracza 1 -> pad 0")
+from proto import PK_DS4  # noqa: E402
+ds4, _kind = rx_ds4._hm_pad(rxenv.FakeHM(), 1, PK_DS4)    # the same through a HIDMaestro pad's output callback
+ds4.on_fb((77, 5), None)
+check(F.fb[0]["large"] == 77, "the output report of virtual pad 1 -> pad 0")
 
 # ---------- turning off: feedback returns together with the routing ----------
 F.fb[0]["large"], F.fb[1]["large"] = 10, 20

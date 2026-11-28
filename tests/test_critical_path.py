@@ -37,29 +37,23 @@ rx_master.reset(0)
 state(0)
 
 # ---- game rumble / colour do not carry over to the next pad in the slot ----
-cbs = []
-class Pad:
-    def register_notification(self, cb): cbs.append(cb)
-    def unregister_notification(self): pass
-    def update_extended_report(self, rep): pass
-rx_ds4.vg.VDS4Gamepad = Pad
+hm = fake_hm()
 rx_ds4.init()
 S.want[0].set()
 t = threading.Thread(target=rx_ds4.slot_thread, args=(0,), daemon=True); t.start()
 end = time.monotonic() + 2
 while rx_ds4.outs[0] is None and time.monotonic() < end:
     time.sleep(0.01)
-class LB: Red, Green, Blue = 255, 0, 0
-cbs[-1](None, None, 200, 100, LB(), None)            # game: rumble 200/100, red lightbar
+hm.pads[-1].on_fb((200, 100), (255, 0, 0))          # game (HIDMaestro output report): rumble 200/100, red lightbar
 check(F.fb[0]["set"] and F.fb[0]["large"] == 200, "game feedback stored")
 S.ignore_until[0] = 0.0
-feed(T_BYE, 0)                                       # pad disconnected -> virtual DS4 detached
+feed(T_BYE, 0)                                       # pad disconnected -> virtual pad removed
 t.join(2)
-check(not t.is_alive() or rx_ds4.outs[0] is None, "virtual DS4 detached")
+check(not t.is_alive() or rx_ds4.outs[0] is None, "virtual pad removed")
 check(not F.fb[0]["set"] and F.fb[0]["large"] == F.fb[0]["small"] == 0,
-      f"after the DS4 is detached the slot keeps no game rumble: {F.fb[0]}")
+      f"after the virtual pad is removed the slot keeps no game rumble: {F.fb[0]}")
 S.ignore_until[0] = 0.0
-state(0)                                             # the next pad in the slot, before its DS4 is created
+state(0)                                             # the next pad in the slot, before its virtual pad is created
 val, ours, _blink = F._target(0, time.monotonic())
 check(val[:2] == (0, 0), f"a new pad in the slot does not get the old game rumble: {val}")
 S.want[0].clear(); S.wake[0].set()

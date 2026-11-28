@@ -6,13 +6,19 @@ class _F:
     def __getattr__(s, n): return _F()
     def __call__(s, *a, **k): return 1
 ctypes.windll = types.SimpleNamespace(kernel32=_F(), user32=_F(), winmm=_F(), shcore=_F())
-class Pad:
-    def register_notification(self, cb): pass
-    def unregister_notification(self): pass
-    def update_extended_report(self, rep): REPORTS.append(bytes(rep)[:12])
 REPORTS = []
-vg = types.ModuleType("vgamepad"); vg.DS4_REPORT_EX = ctypes.c_char * 63; vg.VDS4Gamepad = Pad
-sys.modules["vgamepad"] = vg
+class Pad:                                     # a HIDMaestro DualSense as rx_ds4 drives it (rx_hm.RawPad's interface)
+    def __init__(self, build):
+        from rx_state import NEUTRAL_OUT
+        self.build, self.buf = build, build(NEUTRAL_OUT, 0, False)
+    def submit(self): REPORTS.append(bytes(self.buf[:12]))
+    def close(self): pass
+class HM:                                      # rx_hm.Backend: HIDMaestro loaded
+    def create(self, slot, on_fb, composite=False):
+        from rx_report import build_ds5_report
+        return Pad(build_ds5_report)
+import rx_hm
+rx_hm.get = lambda cfg_path="": HM()
 errors = []
 threading.excepthook = lambda a: errors.append(f"{a.thread.name}: {a.exc_type.__name__}: {a.exc_value}")
 tmp = tempfile.mkdtemp()
@@ -37,7 +43,7 @@ for k in range(20):
 time.sleep(0.6)   # the game window: 2 polls every 0.5 s
 for k in range(3):
     s.sendto(c.pack(T_STATE, 0, 200 - (k % 2), 128, 0, 128, 128, 0, 0, 0, 1, 77, 0, 0, 0, 8192, 0, 0, 0), ("127.0.0.1", 25005)); time.sleep(0.03)
-print("alive:", S.alive[0], "pad_id:", S.pad_id[0], "game:", S.game, "DS4 reports:", len(REPORTS),
+print("alive:", S.alive[0], "pad_id:", S.pad_id[0], "game:", S.game, "pad reports:", len(REPORTS),
       "lx:", REPORTS[-1][0] if REPORTS else None)
 assert S.alive[0] and S.pad_id[0] == "aa:bb:cc:dd:ee:ff" and S.game == "game.exe" and REPORTS and REPORTS[-1][0] == 200
 names = {th.name for th in threading.enumerate()}

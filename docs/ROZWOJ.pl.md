@@ -50,8 +50,7 @@ Testy obejmują:
   wyjściowego, profil wygrywa per spust, zwolnienie po zamknięciu programu (`test_gametrig.py`, `test_gametrig_tx.py`);
 - regresje z przeglądu bugów (testy nazwane tematem, np. `test_master_follow.py`, `test_hidraw_write_retry_tx.py`, i te poniżej) - m.in. start / stop skanu
   Bluetooth naraz, palec leżący na touchpadzie przy połączeniu, klik touchpada puszczony w widoku Test, skróty z PS
-  w trybie TV, rejestracja wibracji z gry w ViGEm (sygnatura callbacku z vgamepad, kolor lightbara jako struktura),
-  receiver bez ViGEmBus, obiekty COM audio zwalniane przed CoUninitialize; skróty, akcje mastera i przycisk trybu
+  w trybie TV, obiekty COM audio zwalniane przed CoUninitialize (`test_audio_com.py`); skróty, akcje mastera i przycisk trybu
   konsoli na granicy widoku Test liczone od trzymanych wejść, Bluetooth nadajnika bez busctl / uprawnień, autobias
   po kalibracji z okna (`test_input_state_boundaries.py`, `test_bt_window_errors_tx.py`); nowy klient DSU od razu dostaje stan, zapis plików
   ustawień atomowy z fsync - `fileio.write_file` / `write_json` (`test_atomic_writes.py`, `test_atomic_writes_tx.py`); HIDMaestro
@@ -94,9 +93,14 @@ Testy obejmują:
   na `/dev/input` i powtórki bye / poleceń / spustów jako ten sam pakiet rozłożony w czasie (`test_devwatch_tx.py`,
   `test_receiver_core.py`, `test_e2e.py`), odczyt tylko potrzebnych bajtów raportu wyjściowego HIDMaestro (`test_vpad.py`),
   limit czasu odbioru w jądrze (SO_RCVTIMEO) zamiast select() przed każdym pakietem (`test_receiver_core.py`);
-- wirtualne pady: backend HIDMaestro / ViGEmBus i ich zmiana w trakcie, pad zastępczy dla stałej kolejności graczy,
-  raport DualSense, feedback z raportu wyjściowego DualSense (`test_vpad.py`, zakładka Pady w `test_settings_gui.py`),
-  pobieranie HIDMaestro przez HTTP Range, wersje, błędy zipa / sieci i uruchamianie jako administrator (`test_hm_update.py`);
+- wirtualne pady (HIDMaestro, udawany przez `rxenv.fake_hm`): pad zastępczy dla stałej kolejności graczy, raport
+  DualSense, feedback z raportu wyjściowego DualSense, brak pada i jasny powód, gdy HIDMaestro zawodzi, ponowna próba
+  przy następnym połączeniu (`test_vpad.py`, `test_ds4_push.py`, zakładka Pady w `test_settings_gui.py`,
+  `test_hm_options_gui.py`); pady DS4 i Xbox 360, pakiety wibracji XInput i wirtualny pad taki jak fizyczny
+  (`test_hm_pads.py`, `test_padkind.py`); pobieranie HIDMaestro przez HTTP Range, wersje, błędy zipa / sieci
+  i uruchamianie jako administrator (`test_hm_update.py`); pomocnicze metody IL na prawdziwym CoreCLR, a z
+  `HM_DLL=ścieżka/do/HIDMaestro.Core.dll` także profile, delegaty i wartości enumów przypiętej DLL (`test_hm_il.py`,
+  pomija się bez pythonnet / .NET 10);
 - bezpieczeństwo: protokół v3 z kluczem - znacznik świeżości, dokładne powtórki, podpisane v2 zawsze odrzucane,
   zegar PC nadajnika po restarcie receivera, powtórzony ping nie
   cofa zegara nadajnika, koniec do końca przez UDP z ponownie wysłanym nagraniem (`test_security_tx.py`,
@@ -105,7 +109,7 @@ Testy obejmują:
   adapter nie zostaje otwarty na parowanie, zaufanie tylko dla padów (`test_bt.py`); klucz w
   `/etc/dualsense-sender.env` zamiast `ExecStart`, ograniczenia systemd (`test_service_tx.py`).
 
-Działanie z prawdziwym padem, ViGEm, HIDMaestro (pythonnet, sterownik), `DisplaySwitch.exe`, przełączaniem dźwięku (pycaw) i powiadomieniami Windows trzeba
+Działanie z prawdziwym padem, urządzeniami HIDMaestro (sterownik, XInput, gry), `DisplaySwitch.exe`, przełączaniem dźwięku (pycaw) i powiadomieniami Windows trzeba
 sprawdzić ręcznie.
 
 ## Przesuwanie przypięcia HIDMaestro

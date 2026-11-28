@@ -48,9 +48,10 @@ F.game(0, rgb=(7, 8, 9))
 check(not F.fb[0]["note"], "further game colours without new entries")
 F.reset(0)
 check(not F.fb[0]["note"] and not F.fb[0]["rgb"], "nowy wirtualny pad - od nowa")
-cb = F.make_cb(0)
-cb(None, None, 0, 0, type("Led", (), {"Red": 9, "Green": 9, "Blue": 9})(), None)
-check(F.fb[0]["note"], "ViGEm: the game colour is marked too")
+import rx_hm  # noqa: E402
+_motors, rgb = rx_hm.parse_ds4_output(rx_hm.DS4_OUT_REPORT, [rx_hm.DS4_F_LIGHTBAR, 0, 0, 0, 0, 9, 9, 9])
+F.game(0, rgb=rgb)
+check(F.fb[0]["note"] and (F.fb[0]["r"], F.fb[0]["g"], F.fb[0]["b"]) == (9, 9, 9), "a DS4 output report (HIDMaestro): the game colour is marked too")
 F.reset(0)
 
 # ---------- option write / read ----------

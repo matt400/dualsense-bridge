@@ -98,6 +98,19 @@ assert int(st.Buttons) == int(HMButton.A) | int(HMButton.Y) | int(HMButton.Guide
 assert int(st.Hat) == int(HMHat.NorthEast), int(st.Hat)
 assert st.Axes is not None and int(axes.Count) == 6
 print("OK  SubmitState fill: axes, buttons, hat")
+
+# the constants rx_xbox / rx_hm hardcode (so the hot path needs no .NET lookups) are the DLL's own enum values
+from HIDMaestro import HMOutputSource  # noqa: E402
+names = {"HM_A": "A", "HM_B": "B", "HM_X": "X", "HM_Y": "Y", "HM_LB": "LeftBumper", "HM_RB": "RightBumper", "HM_BACK": "Back",
+         "HM_START": "Start", "HM_LS": "LeftStick", "HM_RS": "RightStick", "HM_GUIDE": "Guide"}
+bad = {k: (getattr(rx_xbox, k), int(getattr(HMButton, v))) for k, v in names.items() if getattr(rx_xbox, k) != int(getattr(HMButton, v))}
+assert not bad, bad
+octants = {(0, 0): "None", (0, -1): "North", (1, -1): "NorthEast", (1, 0): "East", (1, 1): "SouthEast", (0, 1): "South",
+           (-1, 1): "SouthWest", (-1, 0): "West", (-1, -1): "NorthWest"}
+bad = {d: rx_xbox.HM_HAT[d] for d, v in octants.items() if rx_xbox.HM_HAT[d] != int(getattr(HMHat, v))}
+assert not bad, bad
+assert (rx_hm.HID_OUTPUT, rx_hm.XINPUT_OUTPUT) == (int(HMOutputSource.HidOutput), int(HMOutputSource.XInput))
+print("OK  HMButton / HMHat / HMOutputSource values match rx_xbox and rx_hm")
 try:
     submit(None, IntPtr(ctypes.addressof(bview)), axes)
 except Exception as e:  # noqa: BLE001 - a null controller: the IL ran up to the SubmitState call

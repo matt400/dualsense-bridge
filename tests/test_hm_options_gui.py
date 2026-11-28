@@ -1,5 +1,6 @@
-"""Settings window: without HIDMaestro the game haptics / speaker settings and the HIDMaestro fields are greyed out with the reason.
-    python3 tests/test_vigem_options_gui.py receiver"""
+"""Settings window: while HIDMaestro does not work the game haptics / speaker settings and the driver's touchpad are greyed out
+with the reason; the HIDMaestro fields stay usable (they are how it gets fixed).
+    python3 tests/test_hm_options_gui.py receiver"""
 import io, os, sys
 sys.path.insert(0, os.path.dirname(__file__))
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
@@ -17,37 +18,33 @@ def game_widgets() -> list:
     return [d.hap_on, d.hap_gain, d.spk_on, d.spk_gain, d.eq_preset, *d.eq_rows]
 
 
-def choose(backend: str, note: str | None = None) -> None:
+def state(note: str | None = None) -> None:
     rx_ds4.hm_note = note
-    d.vpad_backend.set_data(backend)
     d._vpad_state()
 
 
-choose("vigem")
-check(not any(w.isEnabled() for w in game_widgets()), "vigem: haptics / speaker settings are grey")
-check(not d.vpad_auto.isEnabled() and not d.vpad_dll.isEnabled(), "vigem: the HIDMaestro fields are grey")
-check(not d.hap_backend_note.isHidden() and "ViGEmBus" in d.hap_backend_note.text(), "vigem: the Haptics tab says why")
-check(not d.vpad_limits.isHidden() and "ViGEmBus" in d.vpad_limits.text(), "vigem: the Pads tab says why")
+state()
+check(all(w.isEnabled() for w in game_widgets()), "HIDMaestro works: settings usable")
+check(d.vpad_auto.isEnabled() and d.vpad_dll.isEnabled() and d.vpad_check.isEnabled(), "the HIDMaestro fields are usable")
+check(d.hap_hm_note.isHidden() and d.vpad_limits.isHidden(), "HIDMaestro works: no notes")
+check(not hasattr(d, "vpad_backend"), "no backend choice any more")
 
-choose("auto")
-check(all(w.isEnabled() for w in game_widgets()), "auto with HIDMaestro: settings usable")
-check(d.vpad_auto.isEnabled() and d.vpad_dll.isEnabled(), "auto: the HIDMaestro fields are usable")
-check(d.hap_backend_note.isHidden() and d.vpad_limits.isHidden(), "auto with HIDMaestro: no notes")
-
-choose("auto", "no DLL")
-check(not any(w.isEnabled() for w in game_widgets()), "fallback to ViGEm: haptics / speaker settings are grey")
-check("no DLL" in d.hap_backend_note.text(), "fallback: the reason is shown")
-check(d.vpad_auto.isEnabled() and d.vpad_dll.isEnabled(), "fallback: the HIDMaestro fields stay usable (they can fix it)")
+state("no DLL")
+check(not any(w.isEnabled() for w in game_widgets()), "HIDMaestro does not work: haptics / speaker settings are grey")
+check("no DLL" in d.hap_hm_note.text() and not d.hap_hm_note.isHidden(), "the Haptics tab says why")
+check(not d.vpad_limits.isHidden() and "żadnego pada" in d.vpad_limits.text(), "the Pads tab says games see no pad")
+check("no DLL" in d.vpad_now.text() and d.vpad_now.property("level") == "warn", f"the Pads tab names the reason: {d.vpad_now.text()!r}")
+check(d.vpad_auto.isEnabled() and d.vpad_dll.isEnabled(), "the HIDMaestro fields stay usable (they can fix it)")
 
 # ---------- who handles the touchpad ----------
 rx_hm.find_dll = lambda _p="": "HIDMaestro.Core.dll"
-choose("vigem")
+state("no DLL")
 check(not d.tp_engine.isEnabled() and not d.tp_note.isHidden() and d.sens.isEnabled(),
-      "vigem: the driver cannot be picked, a warning, the receiver's sliders work")
+      "HIDMaestro does not work: the driver cannot be picked, a warning, the receiver's sliders work")
 d.tp_engine.set_data("driver")
 d._touchpad_state()
-check(d.tp_engine.isEnabled() and d.sens.isEnabled(), "vigem with a stored driver choice: changeable, the receiver still handles it")
-choose("auto")
+check(d.tp_engine.isEnabled() and d.sens.isEnabled(), "a stored driver choice stays changeable, the receiver still handles it")
+state()
 check(d.tp_note.isHidden() and not d.tp_info.isHidden() and not d.sens.isEnabled(), "driver available: Windows handles it, sliders grey")
 check(d.collect_settings().mouse.engine == "driver", "the choice is saved")
 rx_ptp.error = "boom"
@@ -67,6 +64,6 @@ rx_hm_update.check_newer(lambda _url: io.BytesIO(b"<html>"))
 check(rx_hm_update.upstream == "v3.0.0", "a bad answer keeps what was known")
 
 rx_ds4.hm_note = None
-ok("settings greyed without HIDMaestro")
+ok("settings greyed while HIDMaestro does not work")
 d.close()
 sys.exit(1 if fails else 0)

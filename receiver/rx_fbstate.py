@@ -71,4 +71,3 @@ fb_sent: list[tuple[tuple[int, ...], float] | None] = []      # (value, time) of
 # (trigger effects, time) sent last per slot; None = nothing (the pad has default triggers)
 trig_sent: list[tuple[Sequence[Any], float] | None] = []
 leds_sent: list[tuple[tuple[int, int, int], float] | None] = []   # (leds packet values, time) sent last; None = send at once
-cbs: list[Callable[..., None]] = []

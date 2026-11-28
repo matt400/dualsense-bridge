@@ -12,7 +12,7 @@ Nine tabs, in a column on the left (horizontal text, one under another):
   Wake-on-LAN   PS + button held on the pad when the receiver does not answer -> the sender wakes the PC; the MAC
                 and broadcast typed in or automatic (detected by the sender - shown here)
   Pads          which pad cards the window shows (only connected / a fixed number, rx_settings.UiConfig); virtual pads:
-                HIDMaestro (DualSense) / ViGEmBus (DS4), the path to HIDMaestro.Core.dll, the fixed order of players
+                HIDMaestro (download, the path to HIDMaestro.Core.dll, .NET 10, state), the kind of pad, the fixed order of players
                 (rx_settings.VpadConfig, rx_ds4); without administrator rights - a restart as administrator
   Window        the screen the window appears on (receiver_ui.ini, MainWindow.place_on_screen)
   Backups       copies of settings.json / console.json / remap.json from updates (rx_backup): restore (two clicks,
@@ -230,8 +230,7 @@ class ConsoleSettings(SafetyTabs, VpadTab, HapticsTab, LightWolTabs, QDialog):
         The driver cannot be picked without HIDMaestro; a stored "driver" choice stays changeable. The sliders are grey only
         while the driver really would serve the touchpad.
         """
-        backend = self.vpad_backend.currentData()
-        why = rx_ds4.no_hm_reason(backend)
+        why = rx_ds4.no_hm_reason()
         if not why and rx_hm.find_dll(self.vpad_dll.text().strip()) is None:
             why = _("brak HIDMaestro.Core.dll")
         driver = self.tp_engine.currentData() == "driver"

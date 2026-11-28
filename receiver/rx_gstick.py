@@ -4,7 +4,7 @@ Pure logic, no Qt and no rx_state (tested on Linux, the 250 Hz thread is in rx_g
   Config     the settings of one pad (stored per MAC: rx_gstick_io, gyrostick.json next to remap.json)
   tilt_basis, angles   gravity vector -> (pitch, roll) in degrees relative to the neutral center
   Engine     state machine: clutch, auto-sleep, deadzone with "snap-back", EMA filter, curve, sprint, delta threshold
-  Sink       virtual pad abstraction layer (StateSink in rx_gstick_io; ViGEm / vJoy / uinput = further sinks)
+  Sink       virtual pad abstraction layer (StateSink in rx_gstick_io; vJoy / uinput = further sinks)
 
 Pad axes as in the DS4 / DualSense reports: X to the right, Y up (out of the plane of a pad lying flat), Z towards the player;
 a pad lying flat reads ay = +1 g. Tilting the FRONT down = positive pitch = stick up / forward (Y +); tilting right
@@ -214,7 +214,7 @@ def sprint_mask(name: str) -> int:
 
 # ---------------- sink ----------------
 class Sink:
-    """Virtual pad abstraction: the engine knows only this interface, not ViGEm / HIDMaestro / uinput.
+    """Virtual pad abstraction: the engine knows only this interface, not HIDMaestro / vJoy / uinput.
 
     drive(): the gyro takes over the `target` input ("left" | "right" | "dpad") with x, y in -1..1 (y > 0 = up) and
     holds the `button` (bit mask, 0 = none); release(): the gyro gives the input back (the physical one works again).

@@ -5,7 +5,7 @@
 > **Work in progress.** This is not a stable program yet: expect bugs and breaking changes.
 
 DualSense bridge is a UDP bridge for the PS5 pad (DualSense): it carries the pad to a Windows PC over the local network.
-On the PC the pad shows up as a regular DualSense (with HIDMaestro) or a PS4 pad (with ViGEmBus): buttons, sticks, gyro,
+On the PC the pad shows up as a regular DualSense (through HIDMaestro): buttons, sticks, gyro,
 touchpad, and in the other direction rumble, the lightbar, adaptive triggers, haptics and the speaker.
 
 The pad connects over Bluetooth to the **sender**, a small Linux device nearby, e.g. a Raspberry Pi or an old phone
@@ -62,7 +62,7 @@ What works from the PS5 pad (DualSense) and what is still missing.
 | Headphone jack | ❌ | |
 | Player LEDs (under the lightbar) | ✅ | follow what the game sets; needs sender v15+ |
 | DualSense Edge (back buttons, Fn) | ❌ | |
-| DualShock 4, Xbox 360 / One / Series, Switch Pro | ✅ | buttons, sticks, triggers, rumble (DualShock 4: also gyro and touchpad); the virtual pad is a DS4 / Xbox 360 pad; needs sender v18+; not yet tried on real DualShock 4 / Xbox / Switch Pro hardware |
+| DualShock 4, Xbox 360 / One / Series, Switch Pro | ✅ | buttons, sticks, triggers, rumble (DualShock 4: also gyro and touchpad); the virtual pad is a DS4 / Xbox 360 pad (HIDMaestro); needs sender v18+ |
 
 ## Installation
 
@@ -79,13 +79,14 @@ python receiver_controller.py
 ```
 
 - **Virtual pads:** the receiver downloads and updates [HIDMaestro](https://github.com/hifihedgehog/HIDMaestro)
-  (native DualSense, actively developed) by itself (~56 MB, shortly after the first start). The receiver runs
-  **as administrator** (HIDMaestro can only create pads that way). The UAC prompt appears only on the first start:
-  after that the receiver starts through a Task Scheduler task with highest privileges (`DualSenseBridgeAdmin`, same
-  for autostart). `--no-elevate` turns off just the elevation.
-- Fallback: the `vgamepad` installer will offer the **ViGEmBus** driver (PS4 pad). Install it. Without HIDMaestro or
-  without administrator rights the receiver uses ViGEmBus. Choice: Settings → Pads. ViGEmBus is retired by its author (no
-  updates) and does less than HIDMaestro - see the table in [docs/FEATURES.md](docs/FEATURES.md).
+  (native DualSense, DualShock 4 and Xbox 360 pads, actively developed) by itself (~56 MB, shortly after the first
+  start). HIDMaestro needs **.NET 10** (Settings → Pads offers to install it) and **administrator rights**, so the
+  receiver runs as administrator. The UAC prompt appears only on the first start: after that the receiver starts
+  through a Task Scheduler task with highest privileges (`DualSenseBridgeAdmin`, same for autostart). `--no-elevate`
+  turns off just the elevation (then no virtual pad is created).
+- HIDMaestro is the only virtual pad driver. If it cannot work, games see no pad: the window says why (the pad card,
+  Settings → Pads, the event log) and the pad tries again on its next connection. ViGEmBus is no longer used; if an
+  older version installed it, you can uninstall it.
 - On the first start Windows Firewall asks for network access. Allow it on **private networks** (UDP 5005).
 - `--autostart on` starts the receiver right after you log in to Windows (`--autostart off` turns it off).
 - The receiver lives in the system tray. Click its icon to open the window.
@@ -116,7 +117,7 @@ Removing the service: `sudo ./install-service.sh --remove`.
 3. Click **Pair** next to the pad in the list.
 
 After that just turn the pad on with the PS button and it connects by itself. It appears in the window and in games
-as a DualSense (HIDMaestro) or a PS4 pad (ViGEmBus). Player order is fixed: pad 2 won't become player 1, even if you
+as a DualSense. Player order is fixed: pad 2 won't become player 1, even if you
 turn it on first.
 
 ## First steps
@@ -135,8 +136,8 @@ both sides. Settings and profiles are kept, and the receiver makes a backup of t
 ## Problems
 
 Most common:
-- **The pad doesn't show up in games:** Settings → Pads shows what is missing (HIDMaestro, administrator rights
-  or ViGEmBus).
+- **The pad doesn't show up in games:** the pad card and Settings → Pads show what is missing (HIDMaestro still
+  downloading, .NET 10 or administrator rights).
 - **"Sender offline" in the window:** wrong `host` in `sender.toml`, Windows Firewall (UDP 5005), or the sender is on
   a different network.
 - **Latency spikes:** the sender is on Wi-Fi. Connect it with a cable.
