@@ -7,6 +7,8 @@ from rxenv import *                                              # noqa
 import rx_hm, rx_hm_update as U
 
 REAL_PIN = (U.PINNED_TAG, dict(U.PINNED_SHA256))
+REAL_MIN = rx_hm.MIN_VERSION
+rx_hm.MIN_VERSION = (1, 0, 0)                  # the download / rollback cases below use small v1.x tags; the real floor is checked at the end
 
 from chk import check, fails, ok, raises                      # noqa: E402  (shared helper, tests/chk.py)
 
@@ -413,6 +415,10 @@ finally:
     rx_winapi.is_admin = real_admin
 U.failed_tag = ""
 
+# a version below rx_hm.MIN_VERSION (left by an older pin) is never used, never a rollback target, and cleanup removes it
+too_old = fake_version("v0.9.0")
+check("v0.9.0" not in [t for t, _p in U.usable()], "a version below MIN_VERSION is not usable")
+check(U.mark_bad(old_dll, "x") is None, "a too-old version is no rollback target: the oldest supported one is not marked")
 fake_version("v1.3.0")
 U.cleanup(keep="v1.3.0")
 check(sorted(os.listdir(R2)) == [U.STATE_FILE, "v1.2.0", "v1.3.0"], f"cleanup keeps the new version and the one before it (bad ones go): {sorted(os.listdir(R2))}")
@@ -429,6 +435,18 @@ check(rx_hm.profile_issues(_t.SimpleNamespace(ProfileLoadIssues=[issue])) == ["p
 check(rx_hm.profile_issues(_t.SimpleNamespace(ProfileLoadIssues=[])) == []
       and rx_hm.profile_issues(_t.SimpleNamespace(ProfileLoadIssues=[issue] * 5))[-1] == "... +2 more",
       "no issues: empty; more than 3: a summary")
+
+rx_hm.MIN_VERSION = REAL_MIN
+# the upgrade case: the pin (MIN_VERSION) is still downloading, only older versions are on disk -> nothing loads, nothing is marked
+R3 = tempfile.mkdtemp()
+U.root = lambda: R3
+for tag in ("v2.3.0", "v2.4.0"):
+    os.makedirs(os.path.join(R3, tag))
+    open(os.path.join(R3, tag, U.DLL), "wb").write(b"MZ")
+check(U.usable() == [] and U.newest_dll() is None and rx_hm.find_dll("") != os.path.join(R3, "v2.4.0", U.DLL),
+      "only versions below MIN_VERSION on disk: none is loaded (the pinned download is awaited instead)")
+check(U.mark_bad(os.path.join(R3, "v2.4.0", U.DLL), "too old") is None and U.bad_versions() == {}, "a too-old version is never marked bad")
+U.root = lambda: ROOT
 
 ver = _t.SimpleNamespace(Assembly=_t.SimpleNamespace(GetName=lambda: _t.SimpleNamespace(Version=_t.SimpleNamespace(Major=2, Minor=4, Build=1))))
 check(rx_hm.assembly_version(ver) == (2, 4, 1), "the assembly version as (major, minor, build)")

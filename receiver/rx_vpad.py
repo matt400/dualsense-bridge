@@ -87,6 +87,7 @@ kinds: list[str | None] = []   # the virtual pad of a slot (rx_hm pad kind): "ds
 last_family: list[int] = []   # the family (PK_*) of the physical pad a slot last had: placeholders and a pad before its padkind
 holding: set[int] = set()   # placeholder mode: slots that stopped waiting for lower pads - the lower slots now hold the place
 failing: list[bool] = []   # the slot could not create a pad - higher slots do not wait for it; it tries again on the next connection
+_failed_at: list[tuple[float | None, int, int] | None] = []   # (connection, gen, retry_gen) of that failed attempt (_gave_up)
 errors: list[str] = []    # per slot: why its pad has no virtual pad ("" = none), for the pad card
 interval = 0.0            # 1 / pad_hz
 gen = 0                   # another DLL in the settings: plugged pads unplug and are created again with it
@@ -107,6 +108,7 @@ def init() -> None:
     kinds[:] = [None] * n
     last_family[:] = [PK_DUALSENSE] * n
     failing[:] = [False] * n
+    _failed_at[:] = [None] * n
     errors[:] = [""] * n
     interval = 1.0 / C.PAD_HZ if C.PAD_HZ else 0.0
     S.push = push
@@ -191,6 +193,16 @@ def needed(idx: int) -> bool:
     return placeholders() and any(j in holding or S.plugged[j] for j in range(idx + 1, len(S.want)))
 
 
+def _gave_up(j: int) -> bool:
+    """Slot j failed to create its pad and waits for a change: the same connection, DLL and retry_failed() as at that attempt.
+
+    Only then may higher slots skip it in wait_turn. A slot that is about to try again (the pad reconnected, the download finished:
+    retry_failed) is waited for as usual - otherwise the slots that all failed together would race each other and the player
+    order would follow whose PnP happened to be faster.
+    """
+    return failing[j] and j < len(_failed_at) and _failed_at[j] == (_connection(j), gen, retry_gen)
+
+
 def wait_turn(idx: int, timeout: float = rx_hm.ORDER_WAIT) -> bool:
     """Virtual pads are plugged in slot order.
 
@@ -200,7 +212,7 @@ def wait_turn(idx: int, timeout: float = rx_hm.ORDER_WAIT) -> bool:
     """
     end = time.monotonic() + timeout
     while not S.stop.is_set() and time.monotonic() < end:
-        if not any(needed(j) and not S.plugged[j] and not failing[j] for j in range(idx)):
+        if not any(needed(j) and not S.plugged[j] and not _gave_up(j) for j in range(idx)):
             return True
         time.sleep(0.02)
     return False
@@ -454,8 +466,11 @@ def _close_quietly(idx: int, pad: Any) -> None:
         print(f"Controller {idx}: unplug error: {e!r}")
 
 
-def _try_create(idx: int) -> tuple[Any, str, int] | None:
-    """Create the slot's virtual pad: -> (pad, kind, family), or None after a failure (already reported by _create_failed)."""
+def _try_create(idx: int, attempt: tuple[float | None, int, int]) -> tuple[Any, str, int] | None:
+    """Create the slot's virtual pad: -> (pad, kind, family), or None after a failure (already reported by _create_failed).
+
+    attempt = (connection, gen, retry_gen) this try belongs to: kept with a failure for _gave_up.
+    """
     if rx_hm.loaded() is None:
         rx_hm.reset()                        # a new connection: a reason remembered from the last try is tried again
     errors[idx] = ""
@@ -467,6 +482,7 @@ def _try_create(idx: int) -> tuple[Any, str, int] | None:
     except Exception as e:  # noqa: BLE001 - any HIDMaestro / .NET / driver error: report, wait for the next connection
         holding.discard(idx)                 # lower slots need no placeholder for a pad that is not there
         rx_haptics.detach(idx)
+        _failed_at[idx] = attempt
         _create_failed(idx, e)
         return None
     return pad, kind, family
@@ -485,6 +501,7 @@ def slot_thread(idx: int) -> None:
         kinds.append(None)
         last_family.append(PK_DUALSENSE)
         failing.append(False)
+        _failed_at.append(None)
         errors.append("")
     boost_thread()
     while not S.stop.is_set():
@@ -498,7 +515,7 @@ def slot_thread(idx: int) -> None:
             continue
         if idx and not wait_turn(idx, rx_hm.ORDER_WAIT):
             print(f"Controller {idx}: earlier slot not ready - plugging in anyway (player order may differ)")
-        made = _try_create(idx)
+        made = _try_create(idx, (conn, my_gen, my_retry))
         if made is None:
             _wait_next_connection(idx, my_gen, my_retry, conn)
             continue
