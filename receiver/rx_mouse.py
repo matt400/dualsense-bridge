@@ -16,15 +16,14 @@ import time
 from collections import deque
 from typing import Final
 
+import rx_hidmouse as hidmouse
 import rx_ptp
 import rx_settings
 import rx_state as S
-import rx_winapi as W
 from proto import MOUSE_SCROLL, MOUSE_TAP, MOUSE_TAP_ID_SHIFT, MOUSE_TAP_RIGHT
 from rx_config import C
+from rx_hidmouse import HWHEEL, LDOWN, LUP, MOVE, RDOWN, RUP, WHEEL   # SendInput MOUSEEVENTF_* flags
 
-# SendInput MOUSEEVENTF_* flags
-MOVE, LDOWN, LUP, RDOWN, RUP, WHEEL, HWHEEL = 0x0001, 0x0002, 0x0004, 0x0008, 0x0010, 0x0800, 0x1000
 TAP_REPEAT_S: Final = 0.5        # a packet with the same tap number inside this window is a redundant copy
 BUTTON_LEFT, BUTTON_RIGHT = 1, 2
 MS_PER_S: Final = 1000
@@ -64,7 +63,7 @@ rx_settings.on_change(_settings_changed)
 def release_own(i: int) -> None:
     """Let go of a button the receiver's own mouse holds (the driver's touchpad takes the slot over)."""
     if mdown[i]:
-        W.send_mouse(BTN[mdown[i]][1])
+        hidmouse.send(BTN[mdown[i]][1])
         mdown[i] = 0
     drag[i] = None
 
@@ -106,9 +105,9 @@ def _tap(i: int, flags: int) -> bool:
         return False                     # a repeat of the same tap (redundancy in case a packet is lost)
     last_tap[i] = (tid, now)
     if flags & MOUSE_TAP:                # tap = left click
-        W.send_click(LDOWN, LUP)
+        hidmouse.click(LDOWN, LUP)
     if flags & MOUSE_TAP_RIGHT:          # two-finger tap = right click
-        W.send_click(RDOWN, RUP)
+        hidmouse.click(RDOWN, RUP)
     return True
 
 
@@ -120,9 +119,9 @@ def _scroll(i: int, dx: int, dy: int) -> None:
     sx, sy = int(fx), int(fy)
     srem[i][0], srem[i][1] = fx - sx, fy - sy
     if sy:
-        W.send_mouse(WHEEL, data=sy)
+        hidmouse.send(WHEEL, data=sy)
     if sx:
-        W.send_mouse(HWHEEL, data=sx)
+        hidmouse.send(HWHEEL, data=sx)
 
 
 def _move(i: int, dx: int, dy: int) -> None:
@@ -147,7 +146,7 @@ def _move(i: int, dx: int, dy: int) -> None:
     sx, sy = int(fx), int(fy)
     mrem[i][0], mrem[i][1] = fx - sx, fy - sy
     if sx or sy:
-        W.send_mouse(MOVE, sx, sy)
+        hidmouse.send(MOVE, sx, sy)
         h = hist[i]
         h.append((now, sx, sy))
         limit = now - rx_settings.cur.mouse.click_rewind_ms / MS_PER_S
@@ -178,7 +177,7 @@ def _rewind(i: int, now: float) -> None:
     while h:
         t, sx, sy = h.pop()
         if t >= limit:
-            W.send_mouse(MOVE, -sx, -sy)
+            hidmouse.send(MOVE, -sx, -sy)
     mrem[i] = [0.0, 0.0]
 
 
@@ -199,9 +198,9 @@ def mouse_button(i: int, btn: int) -> None:
         _rewind(i, now)                     # the cursor goes back to where it was before the finger pressed down
         drag[i] = 0
     if cur:
-        W.send_mouse(BTN[cur][1])
+        hidmouse.send(BTN[cur][1])
     if btn in BTN:
-        W.send_mouse(BTN[btn][0])
+        hidmouse.send(BTN[btn][0])
     else:
         drag[i] = None
     mdown[i] = btn if btn in BTN else 0

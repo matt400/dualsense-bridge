@@ -163,7 +163,7 @@ EN: Final[dict[str, str]] = {
     "profil: {name}": "profile: {name}",
     "domyślny": "default",
     "Touchpad jako mysz": "Touchpad as mouse",
-    "Receiver (mysz bez sterownika)": "Receiver (mouse without a driver)",
+    "Receiver (gesty receivera)": "Receiver (receiver gestures)",
     "Sterownik HIDMaestro (touchpad Windows)": "HIDMaestro driver (Windows touchpad)",
     "OBSŁUGA TOUCHPADA": "TOUCHPAD HANDLING",
     "Touchpad w trybie myszy obsługuje": "In mouse mode the touchpad is handled by",
@@ -176,6 +176,8 @@ EN: Final[dict[str, str]] = {
         "The HIDMaestro driver is unavailable - the receiver handles the touchpad. Reason: {why}",
     "Touchpad ze sterownika niedostępny - działa obsługa receivera: {why}":
         "Driver touchpad unavailable - the receiver handles it: {why}",
+    "Mysz ze sterownika niedostępna - kursor przez SendInput (nie działa m.in. na oknie UAC): {why}":
+        "Driver mouse unavailable - the cursor uses SendInput (it does not reach the UAC prompt, among others): {why}",
     "Nowa wersja HIDMaestro: {v} (receiver używa przypiętej {p}) - przyjdzie z aktualizacją receivera":
         "New HIDMaestro version: {v} (the receiver uses the pinned {p}) - it arrives with a receiver update",
     "Haptyka i głośnik z gry wymagają HIDMaestro (pad USB composite) - {why}. Testy działają.":

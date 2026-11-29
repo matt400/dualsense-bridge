@@ -1,4 +1,4 @@
-"""Receiver: Windows functions (timer, priority, a single instance, SendInput, UDP sockets)."""
+"""Receiver: Windows functions (timer, priority, a single instance, SendInput - keys, rx_hidmouse's fallback - UDP sockets)."""
 from __future__ import annotations
 
 import contextlib

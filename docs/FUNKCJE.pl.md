@@ -39,6 +39,8 @@
   Przełączanie: PS + klik touchpada. Fizyczny klik nie przesuwa kursora: ruch z ostatnich ~80 ms przed kliknięciem
   jest cofany, przez ~150 ms po wciśnięciu i puszczeniu kursor stoi, a przeciąganie z wciśniętym klikiem zaczyna się
   dopiero po wyraźnym ruchu palca. Czułość i te czasy: Ustawienia → Mysz (działa od razu).
+  Kursor (touchpad i żyroskop) idzie przez wirtualną mysz HID z HIDMaestro, więc działa też na oknie UAC i w oknach,
+  które ignorują symulowane wejście (np. aplikacja EA); dopóki HIDMaestro nie działa, kursor idzie przez SendInput.
 - **Jedno okno do wszystkiego** (PySide6, ikona w zasobniku):
   - po lewej karty padów: bateria, **prawdziwe opóźnienie pad → gra** (średnia, „zwykle ≤” = 95 na 100 pomiarów i max z 5 s, z paskiem odcinków:
     Bluetooth / nadajnik / sieć / PC), pod nim **przycisk → gra** (to samo tylko dla naciśnięć - ostatnie 100, z resetem),
