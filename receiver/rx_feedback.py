@@ -383,6 +383,8 @@ def _tick_pad(i: int, now: float, send: SendFeedback, send_trig: SendTriggers | 
     if why := rumble_expired(f, now):
         f["large"] = f["small"] = 0
         print(f"Controller {i}: {why} - rumble stopped")
+    if (p := pulses[i]) is not None and now >= p[0]:
+        pulses[i] = None                # before the hold check: an ended pulse left in place makes _wait_time return 0 (a busy loop)
     if now < hold_until[i]:             # the pad self-test is sending its own packets to this pad
         return False
     val, ours, blink = _target(i, now)
