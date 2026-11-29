@@ -638,11 +638,12 @@ class ConsoleSettings(SafetyTabs, VpadTab, HapticsTab, LightWolTabs, QDialog):
         set_prop(self.status, "level", level)
 
     def hideEvent(self, e: QHideEvent) -> None:
-        """On hiding: stop a pending pad button capture and the HIDMaestro status timer."""
+        """On hiding: stop a pending pad button capture, the HIDMaestro status timer and the Sender tab's refresh (reload starts it)."""
         super().hideEvent(e)
         if self._cap_timer.isActive():
             self._stop_capture()
         self._hm_timer.stop()
+        self.sender_cfg.stop()
 
 def _res_items(resolutions: Iterable[tuple[int, int]]) -> list[tuple[str, str]]:
     """Combo items ("WxH" value, "W × H" text) for the TV resolutions; (0, 0) means unchanged."""

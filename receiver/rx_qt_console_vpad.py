@@ -164,7 +164,6 @@ class VpadTab(TabBase):
         self.vpad_net.setEnabled(not self._net_busy)
         if not busy and not self._net_busy:
             self._hm_timer.stop()
-        self.sender_cfg.stop()
         self.vpad_check.setEnabled(not busy)
         self._vpad_limits()
         self._haptics_hm_state()
