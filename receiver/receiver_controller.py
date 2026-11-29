@@ -7,7 +7,8 @@ Files: proto.py (shared), rx_config.py, rx_state.py, rx_buttons.py (remap + rema
        rx_shape.py (deadzones, curves, gyro), rx_hotkeys.py (PS shortcuts), rx_games.py (profile per game),
        rx_gyro.py (gyro as a mouse), rx_gstick.py + rx_gstick_io.py (pad tilt as a stick),
        rx_feedback.py (rumble, lightbar, confirmations),
-       rx_winapi.py, rx_mouse.py, rx_report.py, rx_net.py, rx_dsu.py, rx_vpad.py, rx_haptics.py (game HD haptics),
+       rx_winapi.py, rx_mouse.py, rx_hidmouse.py (HID mouse), rx_report.py, rx_net.py, rx_dsu.py, rx_vpad.py,
+       rx_haptics.py (game HD haptics),
        rx_speaker.py (pad speaker),
        rx_console.py + rx_audio.py (console mode: monitor / TV, console.json),
        rx_settings.py (settings.json: mouse, master pad), rx_master.py (master pad: permissions, PS + button),
@@ -243,6 +244,7 @@ def _start_workers() -> tuple[list[threading.Thread], threading.Thread]:
     import rx_games
     import rx_gstick_io
     import rx_gyro
+    import rx_hidmouse
     import rx_mouse
     import rx_net
     import rx_ptp
@@ -259,6 +261,8 @@ def _start_workers() -> tuple[list[threading.Thread], threading.Thread]:
         S.start_thread("hidmaestro update", rx_hm_update.thread, S.stop, rx_vpad.hm_auto_enabled)
         # joined with the slot threads at shutdown: it removes its virtual touchpads when it ends
         slot_threads.append(S.start_thread("touchpad driver", rx_ptp.thread, S.stop, rx_mouse.release_own))
+        # the cursor as a HID mouse (reaches the UAC prompt and windows that drop injected input); joined: it removes the device
+        slot_threads.append(S.start_thread("hid mouse", rx_hidmouse.thread, S.stop))
     S.start_thread("gyro mouse", rx_gyro.mouse_thread)
     S.start_thread("gyro stick", rx_gstick_io.thread)     # pad tilt -> stick; the engine steps only here
     # always (also without game profiles): a change of the foreground program stops game rumble

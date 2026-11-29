@@ -6,9 +6,9 @@ instead of jumping in 4 ms batches of movement.
 """
 import time
 
+import rx_hidmouse as hidmouse
 import rx_state as S
-import rx_winapi as W
-from rx_mouse import MOVE
+from rx_hidmouse import MOVE
 from rx_winapi import boost_thread
 
 STEP_S = 0.002
@@ -43,4 +43,4 @@ def mouse_thread() -> None:
             sx, sy = int(fx), int(fy)
             rem[i] = [fx - sx, fy - sy]
             if sx or sy:
-                W.send_mouse(MOVE, sx, sy)
+                hidmouse.send(MOVE, sx, sy)

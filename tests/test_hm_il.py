@@ -118,4 +118,22 @@ except Exception as e:  # noqa: BLE001 - a null controller: the IL ran up to the
 else:
     raise AssertionError("SubmitState on a null controller did not throw")
 print("OK  SubmitState delegate runs up to the call")
+
+# the HID mouse (rx_hidmouse): its profile builds, its buttons are the DLL's bits, a report fills HMMouseState
+import rx_hidmouse  # noqa: E402
+from HIDMaestro import HMMouseState  # noqa: E402
+mp = rx_hm.mouse_profile(rx_hidmouse.VID, rx_hidmouse.PID)
+assert (int(mp.VendorId), int(mp.ProductId)) == (rx_hidmouse.VID, rx_hidmouse.PID), (mp.VendorId, mp.ProductId)
+assert (rx_hidmouse.LEFT, rx_hidmouse.RIGHT) == (int(HMMouseButtons.Left), int(HMMouseButtons.Right))
+ms = HMMouseState()
+ms.X, ms.Y, ms.Wheel, ms.Pan, ms.Buttons = -300, 7, 1, -2, HMMouseButtons(rx_hidmouse.LEFT)
+assert (int(ms.X), int(ms.Y), int(ms.Wheel), int(ms.Pan), int(ms.Buttons)) == (-300, 7, 1, -2, 1)
+submit_mouse = rx_hm.mouse_delegate(clr, HMController, HMMouseState)
+try:
+    submit_mouse(None, ms)
+except Exception as e:  # noqa: BLE001 - a null controller: the IL ran up to the SubmitMouse call
+    assert "NullReference" in type(e).__name__ + str(e), repr(e)
+else:
+    raise AssertionError("SubmitMouse on a null controller did not throw")
+print("OK  HID mouse: profile", int(mp.InputReportSize), "B, buttons, HMMouseState")
 print("HM IL OK (with", os.path.basename(os.path.dirname(dll)), ")")

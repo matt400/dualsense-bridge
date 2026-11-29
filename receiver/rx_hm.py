@@ -2,8 +2,8 @@
 
 Needs HIDMaestro 2.4.1 or newer (MIN_VERSION, the assembly version is checked on load; rx_hm_update downloads the pinned release).
 Calls used: LoadDefaultProfiles, InstallDriver, LastDriverInstall, ProfileLoadIssues, GetProfile, CreateControllerAt (index, profile,
-identity key), TransportIndex, SubmitRawReport, SubmitState, SubmitTouch, HMGamepadStateHelpers.StandardAxes, OutputReceived,
-Dispose; composite pads also UsbAudio.Output (FramesReceived, Channels, SampleRateHz, BitsPerSample, ChannelRoles) and
+identity key), TransportIndex, SubmitRawReport, SubmitState, SubmitTouch, SubmitMouse, HMGamepadStateHelpers.StandardAxes,
+OutputReceived, Dispose; composite pads also UsbAudio.Output (FramesReceived, Channels, SampleRateHz, BitsPerSample, ChannelRoles) and
 UsbAudio.ControlChanged. HIDMaestro picks the driver itself (HMBackend.Auto: the plain pads on UMDF2, the composite on USB/IP).
 
 HIDMaestro is a .NET library (HIDMaestro.Core.dll, .NET 10) - called from Python through pythonnet (CoreCLR). The driver
@@ -578,6 +578,63 @@ def create_touchpad(backend: "Backend", index: int, vid: int, pid: int, contacts
         submit(c, array, len(fingers), click if clicked else none)
 
     return ctrl, send
+
+
+def create_mouse(backend: "Backend", index: int, vid: int, pid: int,
+                 key: str) -> tuple[Any, Callable[[Any, int, int, int, int, int], None]]:
+    """A virtual relative HID mouse (HidDescriptorBuilder.Mouse: 3 buttons, wheel, horizontal pan).
+
+    -> (controller, send(controller, dx, dy, wheel, pan, buttons)); wheel / pan in notches, buttons as an HMMouseButtons mask.
+    SubmitMouse takes a plain struct, so pythonnet calls it directly (no IL helper). It blocks until the driver acknowledged the
+    previous report (at least 1 ms apart, up to 200 ms when Windows stops reading): call it off the network thread.
+    """
+    from HIDMaestro import HMController, HMMouseButtons, HMMouseState
+    submit = mouse_delegate(backend.clr, HMController, HMMouseState)
+    ctrl = backend.ctx.CreateControllerAt(index, mouse_profile(vid, pid), key)
+
+    def send(c: Any, dx: int, dy: int, wheel: int, pan: int, buttons: int) -> None:
+        state = HMMouseState()                      # a struct: filled field by field, then handed to the delegate
+        state.X, state.Y, state.Wheel, state.Pan = dx, dy, wheel, pan
+        state.Buttons = HMMouseButtons(buttons)
+        submit(c, state)
+
+    return ctrl, send
+
+
+def mouse_delegate(clr: Any, ctrl_type: Any, state_type: Any) -> Callable[[Any, Any], None]:
+    """A delegate (controller, HMMouseState) built as an IL method: SubmitMouse(in HMMouseState).
+
+    The parameter is an `in` (by-reference) struct, which pythonnet does not match to a plain value; the IL method takes the
+    struct by value and passes its address.
+
+    Raises:
+        HMError: This HIDMaestro has no SubmitMouse(in HMMouseState).
+    """
+    from System import Action, Array, Byte, Type, Void
+    from System.Reflection.Emit import DynamicMethod, OpCodes
+    t_ctrl, t_state = clr.GetClrType(ctrl_type), clr.GetClrType(state_type)
+    meth = t_ctrl.GetMethod("SubmitMouse", Array[Type]([t_state.MakeByRefType()]))
+    if meth is None:
+        raise HMError("SubmitMouse not found in this HIDMaestro version")
+    dm = DynamicMethod("dsbridge_submit_mouse", clr.GetClrType(Void), Array[Type]([t_ctrl, t_state]), t_ctrl.Module, True)
+    il = dm.GetILGenerator()
+    il.Emit(OpCodes.Ldarg_0)
+    il.Emit(OpCodes.Ldarga_S, Byte(1))
+    il.Emit(OpCodes.Callvirt, meth)
+    il.Emit(OpCodes.Ret)
+    fn = dm.CreateDelegate(clr.GetClrType(Action[ctrl_type, state_type]))
+    return getattr(fn, "Invoke", fn)
+
+
+def mouse_profile(vid: int, pid: int) -> Any:
+    """The HMProfile of create_mouse: a relative mouse, 3 buttons, wheel and pan, report ID 1 (builds without a device)."""
+    from HIDMaestro import HidDescriptorBuilder, HMProfileBuilder
+    from System import Byte, UInt16
+    descriptor = HidDescriptorBuilder().Mouse(3, False, True, True, Byte(1))
+    name = "DualSense bridge mouse"
+    builder = HMProfileBuilder().Id("dsbridge-mouse").Name(name).Vendor("dualsense-bridge")
+    builder = builder.Vid(UInt16(vid)).Pid(UInt16(pid)).ProductString(name).ManufacturerString("dualsense-bridge")
+    return builder.Type("mouse").Connection("usb").FromDescriptorBuilder(descriptor).Build()
 
 
 class Backend:

@@ -92,7 +92,7 @@ class MouseConfig:
     V: ClassVar[Validators]          # validators - assigned below (a class attribute, not an instance field)
 
 
-TOUCHPAD_ENGINES: Final = {"receiver": "Receiver (mysz bez sterownika)", "driver": "Sterownik HIDMaestro (touchpad Windows)"}
+TOUCHPAD_ENGINES: Final = {"receiver": "Receiver (gesty receivera)", "driver": "Sterownik HIDMaestro (touchpad Windows)"}
 
 # ranges shared by settings.json validation and the sliders in the settings window (a slider narrower than the validation would clip the
 # saved value)

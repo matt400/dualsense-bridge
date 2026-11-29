@@ -86,9 +86,9 @@ F.GAME_RUMBLE_STALE_S = 0.3
 th = threading.Thread(target=F.feedback_thread, args=(lambda i, v: sent_fb.append((time.monotonic(), v)),), daemon=True); th.start()
 t0 = time.monotonic()
 time.sleep(0.15); F.game(0, 180, 90)        # the game still sends - no expiry
-time.sleep(0.3)
+time.sleep(0.15)                            # half of STALE after the last report: a margin for a slow runner (STALE was the whole wait)
 check(F.fb[0]["large"] == 180, "reports flow - rumble continues")
-time.sleep(0.6)
+time.sleep(0.75)
 check(F.fb[0]["large"] == 0 and sent_fb and sent_fb[-1][1][:2] == (0, 0), f"no reports > STALE - stopped: {sent_fb[-1:]}")
 S.stop.set(); F.fb_event.set(); th.join(2); S.stop.clear()
 check(sent_fb[-1][0] - t0 < 0.3 + 0.15 + 0.15, f"expiry right after STALE, not after another 0.5 s: {sent_fb[-1][0] - t0:.2f}")

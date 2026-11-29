@@ -40,6 +40,8 @@
   Toggle: PS + touchpad click. A physical click doesn't move the cursor: movement from the last ~80 ms before the
   click is undone, the cursor stays still for ~150 ms after pressing and releasing, and dragging with the click held
   starts only after a clear finger movement. Sensitivity and these timings: Settings → Mouse (takes effect immediately).
+  The cursor (touchpad and gyro) goes through a virtual HID mouse from HIDMaestro, so it also works on the UAC prompt and
+  in windows that ignore simulated input (e.g. the EA app); while HIDMaestro does not work it falls back to SendInput.
 - **One window for everything** (PySide6, tray icon):
   - on the left, pad cards: battery, **real pad → game latency** (average, "usually ≤" = 95 out of 100 samples, and
     max over 5 s, with a segment bar: Bluetooth / sender / network / PC), below it **button → game** (the same for

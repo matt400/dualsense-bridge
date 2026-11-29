@@ -204,7 +204,8 @@ S.connected_at[0] = 1.0
 S.want[0].set(); S.wake[0].set()
 check(wait(lambda: rx_vpad.failing[0] and rx_vpad.errors[0]) and not S.plugged[0], "create error: no virtual pad, no fallback")
 check("PnP timeout" in rx_vpad.errors[0], f"the reason for the pad card: {rx_vpad.errors[0]!r}")
-check(any(e.level == "error" and "PnP timeout" in e.text and "Następne połączenie" in e.text for e in ev.since(seq)),
+# waited for: the slot thread sets errors[] first and logs right after
+check(wait(lambda: any(e.level == "error" and "PnP timeout" in e.text and "Następne połączenie" in e.text for e in ev.since(seq))),
       "an error in the log with the reason and what happens next")
 time.sleep(0.6)
 check(len(tries) == 1, f"no retry loop while the pad stays connected ({len(tries)} tries)")
@@ -221,7 +222,7 @@ S.connected_at[0] = 3.0
 S.want[0].set(); S.wake[0].set()
 check(wait(lambda: rx_vpad.errors[0]) and "administrator" in rx_vpad.errors[0] and "administrator" in rx_vpad.no_hm_reason(),
       f"no HIDMaestro: the reason on the card and in the window ({rx_vpad.errors[0]!r})")
-check(any(e.level == "error" and "administrator" in e.text for e in ev.since(seq)), "no HIDMaestro: an error in the log")
+check(wait(lambda: any(e.level == "error" and "administrator" in e.text for e in ev.since(seq))), "no HIDMaestro: an error in the log")
 hm = fake_hm()
 rx_vpad.retry_failed()
 check(wait(lambda: S.plugged[0]) and rx_vpad.hm_note is None and rx_vpad.no_hm_reason() == "",
