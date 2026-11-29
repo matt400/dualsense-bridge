@@ -2,6 +2,7 @@ import asyncio, sys
 sys.path.insert(0, sys.argv[1])
 sys.path.insert(1, sys.argv[1] + "/../common")
 from evdev import ecodes as ec
+from chk import await_for
 from fakedev import DROP, SYN, Dev, Ev
 import sender_config; sender_config.init(["127.0.0.1"])
 from sender_config import C
@@ -45,11 +46,11 @@ out.clear(); C.RESCAN_S = 0.01
 async def forever():
     await asyncio.sleep(3600)
 async def t3():
-    pad = Dev([(0.3, OSError(19, "No such device"))])       # pad znika po 0.3 s
+    pad = Dev([(0.6, OSError(19, "No such device"))])       # the pad vanishes after 0.6 s
     c = Ctrl(0, "aa", pad, None, None); state.active["aa"] = c
     st.stream_battery = lambda c: forever()
     st.stream_motion = lambda c: forever()
-    touch = Dev([(0.05, OSError(19, "gone"))])
+    touch = Dev([(0.2, OSError(19, "gone"))])               # the touchpad vanishes first, after 0.2 s
     calls = {"n": 0}
     def disc():
         calls["n"] += 1
@@ -57,9 +58,9 @@ async def t3():
     sup.discover = disc
     run = asyncio.create_task(sup.run_ctrl(c))
     supv = asyncio.create_task(sup.supervisor())
-    await asyncio.sleep(0.02)
-    assert c.touch_dev is touch, "touchpad not attached"
-    await asyncio.sleep(0.1)
+    # polled, not fixed sleeps: a loaded runner attaches later (the windows above leave room for that)
+    assert await await_for(lambda: c.touch_dev is touch, 0.15), "touchpad not attached"
+    assert await await_for(lambda: c.touch_dev is None, 0.3)
     assert c.touch_dev is None and touch.closed and state.active.get("aa") is c, "losing the touchpad must not disconnect the pad"
     await run
     assert "aa" not in state.active and pad.closed and any(t == 8 for t, _ in out)

@@ -18,7 +18,7 @@ from proto import (BODY, BT_CONNECT, BT_DISCONNECT, BT_LIST, BT_PAIR, BT_POWER, 
                    BTR_RUNNING, BTS_NO_TOOL, BTS_OFF, BTS_OK, T_BTCMD, T_BTCTRL, T_BTDEV, T_BTSTATE, mac_bytes)
 from rx_buttons import BIT, BUTTON_CODES
 from rx_qt_bt import DeviceRow, status_icon
-from chk import ok
+from chk import ok, settle_drawers
 pump = lambda ms=40: QTest.qWait(ms)
 SHOTS = os.environ.get("SHOTS") or os.path.dirname(__file__)
 PAD, PAD2, PHONE = "aa:bb:cc:dd:ee:01", "aa:bb:cc:dd:ee:02", "11:22:33:44:55:66"
@@ -93,7 +93,7 @@ ok("header: Bluetooth icon with a dot (grey / green / blue while scanning / yell
 # ---------- panel: otwieranie, keepalive, lista ----------
 bt_list(DEVS)
 rxenv.sent.clear()
-win.bt_btn.click(); pump(260)
+win.bt_btn.click(); settle_drawers(win)
 assert drawer.is_open() and drawer.isVisible() and drawer.scrim.isVisible()
 assert drawer.geometry().right() == win.centralWidget().width() - 1 and drawer.height() == win.centralWidget().height()
 assert (BT_LIST, 0, bytes(6)) in cmds(), "open panel: the sender should send the list"
@@ -147,10 +147,10 @@ bt_list(DEVS); drawer.refresh()
 ok("scan: start / stop with a countdown; Bluetooth off: Turn on button, no list")
 
 drawer.grab().save(os.path.join(SHOTS, "bt_drawer.png"))
-QTest.keyClick(drawer.scan_btn, Qt.Key.Key_Escape); pump(260)
+QTest.keyClick(drawer.scan_btn, Qt.Key.Key_Escape); settle_drawers(win)
 assert not drawer.is_open() and not drawer.isVisible() and not drawer.scrim.isVisible()
-win.bt_btn.click(); pump(260)
-QTest.mouseClick(drawer.scrim, Qt.MouseButton.LeftButton, Qt.KeyboardModifier.NoModifier, QPoint(20, 200)); pump(260)
+win.bt_btn.click(); settle_drawers(win)
+QTest.mouseClick(drawer.scrim, Qt.MouseButton.LeftButton, Qt.KeyboardModifier.NoModifier, QPoint(20, 200)); settle_drawers(win)
 assert not drawer.is_open(), "klik obok panelu zamyka"
 rxenv.sent.clear(); pump(int(RB.KEEPALIVE_S * 1000) + 300)
 assert not cmds(), "a closed panel does not keep the list alive"
@@ -170,8 +170,9 @@ def press(name):
         state(0, mask=BIT[BUTTON_CODES[name]])
     win.nav.tick(t); state(0); win.nav.tick(t + 0.05); pump(10)
 
+bt_list(DEVS)                    # a fresh list: on a slow runner the last one can be older than RB.STALE_S by now
 win.bt_btn.setFocus(Qt.FocusReason.TabFocusReason)
-press("cross"); pump(260)
+press("cross"); settle_drawers(win)
 assert drawer.is_open() and drawer.isAncestorOf(QApplication.focusWidget()), "✕ na ikonie otwiera panel z fokusem w nim"
 seen = []
 for _k in range(12):
@@ -190,7 +191,7 @@ rxenv.sent.clear()
 press("cross")
 assert without_list(cmds()) == [(BT_PAIR, 0, mac_bytes(PAD))] * 3, "✕ clicks the action in the row"
 bt_list(DEVS, op=BT_PAIR, res=BTR_OK, mac=PAD); drawer.refresh()
-press("circle"); pump(260)
+press("circle"); settle_drawers(win)
 assert not drawer.is_open() and win.fullscreen() and QApplication.focusWidget() is win.bt_btn, \
     "○ closes the panel (not full screen), focus goes back to the icon"
 press("circle"); pump(100)
@@ -208,7 +209,7 @@ def bt_ctrls(rows):
         RB.on_packet(T_BTCTRL, N.codec.pack(T_BTCTRL, 255, cgen[0], k, len(rows), f, n, name.encode()))
 
 
-win.bt_btn.click(); pump(260)
+win.bt_btn.click(); settle_drawers(win)
 bt_list(DEVS); drawer.refresh()
 assert not drawer.adapter_box.isVisible(), "sender without controller choice - switch hidden"
 both = BTF_HAS_BUILTIN | BTF_HAS_USB
@@ -239,16 +240,16 @@ bt_list(DEVS, flags=BTF_HAS_BUILTIN | BTA_AUTO << BTF_MODE_SHIFT)
 bt_ctrls([(BTC_ACTIVE, 0, QC)]); drawer.refresh(); pump()
 assert [r.name.full for r in drawer.ctrl_rows.values()] == [QC], "an unplugged dongle disappears from the list"
 assert "Dongle Bluetooth USB zwykle zmniejsza" in drawer.adapter_info.text(), "no dongle: a hint"
-drawer.close_drawer(); pump(260)
+drawer.close_drawer(); settle_drawers(win)
 ok("controllers: list of all with name, kind, hciN and state; Use (BT_ADAPTER_USE), Auto / Picked / Manual")
 
 # ---------- old / silent sender ----------
 RB.reset()
-win.bt_btn.click(); pump(260)
+win.bt_btn.click(); settle_drawers(win)
 assert not drawer.scan_btn.isEnabled() and not rows() and "brak danych" in drawer.status.text()
 rxenv.sent.clear(); drawer.scan_btn.click()
 assert not cmds(), "sender without Bluetooth support - nothing goes out"
-drawer.close_drawer(); pump(260)
+drawer.close_drawer(); settle_drawers(win)
 ok("sender without Bluetooth from the window (older / offline): the panel explains, buttons disabled")
 
 win.quit()

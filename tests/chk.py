@@ -1,6 +1,7 @@
 """Shared assertion helper for the plain-script tests: ``check(cond, msg)`` prints OK / FAIL and collects failures;
 ``raises(exc, fn, msg)`` checks that a call fails with that exception; ``wait_for(pred)`` polls a condition another thread
-makes true; ``await_for(pred)`` does the same inside an asyncio test without blocking its loop.
+makes true; ``await_for(pred)`` does the same inside an asyncio test without blocking its loop; ``qwait_for(pred)`` inside a
+Qt test, with the event loop running; ``settle_drawers(win)`` waits until the window's side panels stop sliding.
 
 A test ends with ``sys.exit(1 if fails else 0)``; ``fails`` is the one list this module owns, so import it instead of redefining it.
 """
@@ -50,6 +51,27 @@ async def await_for(pred: Callable[[], object], timeout: float = 2.5) -> bool:
             return True
         await asyncio.sleep(0.01)
     return bool(pred())
+
+
+def qwait_for(pred: Callable[[], object], timeout: float = 2.5) -> bool:
+    """``wait_for`` for a Qt test: the event loop runs between the polls (timers, animations), so a slow runner just takes longer."""
+    from PySide6.QtTest import QTest
+    end = time.monotonic() + timeout
+    while time.monotonic() < end:
+        if pred():
+            return True
+        QTest.qWait(10)
+    return bool(pred())
+
+
+def settle_drawers(win: object) -> bool:
+    """Let the side panels (rx_qt_drawer.SideDrawer) of `win` finish their slide; use it instead of a fixed wait after open / close."""
+    from PySide6.QtCore import QAbstractAnimation
+    from PySide6.QtTest import QTest
+    from rx_qt_drawer import SideDrawer
+    QTest.qWait(20)                          # queued events first (a click / key may start the slide on the next pass)
+    drawers = win.findChildren(SideDrawer)  # type: ignore[attr-defined]
+    return qwait_for(lambda: all(d.anim.state() != QAbstractAnimation.State.Running for d in drawers))
 
 
 def ok(msg: str) -> None:
