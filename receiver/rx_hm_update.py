@@ -184,10 +184,20 @@ def bad_versions() -> dict[str, str]:
     return {str(k): str(v) for k, v in bad.items()} if isinstance(bad, dict) else {}
 
 
+def supported(tag: str) -> bool:
+    """Tell whether a downloaded version is one rx_hm can load at all (rx_hm.MIN_VERSION or newer)."""
+    import rx_hm                              # rx_hm imports this module - import here
+    return version_tuple(tag) >= rx_hm.MIN_VERSION
+
+
 def usable() -> list[tuple[str, str]]:
-    """Return the downloaded versions that are not marked bad as (tag, folder), the newest first."""
+    """Return the downloaded versions that are not marked bad and not too old for rx_hm as (tag, folder), the newest first.
+
+    A version below rx_hm.MIN_VERSION (left on disk by an older pin) never counts: loading it would fail, and the rollback
+    would mark it bad and point at an even older one while the pinned version is still downloading.
+    """
     bad = bad_versions()
-    return [(t, p) for t, p in installed() if t not in bad]
+    return [(t, p) for t, p in installed() if t not in bad and supported(t)]
 
 
 def newest_dll() -> str | None:
