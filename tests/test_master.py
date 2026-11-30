@@ -38,7 +38,8 @@ json.dump({"mouse": {"sens": 9, "click_freeze_ms": 200}, "master": {"pad": " AA:
            "shutdown": "cross"}, "claim_hold": "tak"}}, open(path, "w"))
 s = rx_settings.load(path)
 check(s.mouse.sens == 0.5 and s.mouse.click_freeze_ms == 200, f"bad sensitivity -> default, the rest loaded: {s.mouse}")
-check(s.master.pad == A and s.master.when_absent == "all" and s.master.only_master == ("console", "ps_game"), f"master: {s.master}")
+check(s.master.pad == A and s.master.when_absent == "all" and s.master.only_master == ("console", "minimize", "ps_game"),
+      f"master (a file without a version gets the later-added minimize as master-only): {s.master}")
 check(s.master.actions == {"pause": "", "close_game": "", "sleep": "cross", "shutdown": "", "swap": "square"} and s.master.claim_hold is True,
       f"actions: Share (PS shortcut) not allowed, a button not twice, a new action gets the default button: {s.master.actions}")
 rx_settings.save(s, path)

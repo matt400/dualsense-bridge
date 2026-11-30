@@ -54,6 +54,7 @@ from rx_settings import _bool, _choice, _num
 Detector: TypeAlias = Callable[[int, int, int, int, int], bool]   # (mask, hx, hy, lt, rt) -> is the input pressed
 
 STARTUP_MODES: Final = ("extend", "internal")
+MINIMIZE_TARGETS: Final = ("receiver", "desktop", "steam")   # rx_minimize: what replaces the minimised game on screen
 # programs where switching the console mode is allowed (the desktop, Steam / Big Picture, launchers, this receiver)
 DEFAULT_APPS: Final = ("explorer.exe", "steam.exe", "steamwebhelper.exe", "python.exe", "pythonw.exe",
                 "shellexperiencehost.exe", "startmenuexperiencehost.exe", "searchhost.exe", "searchapp.exe",
@@ -113,6 +114,8 @@ class ConsoleConfig:
     tv_scale: int = 200             # the TV scaling in % (0 = unchanged)
     auto_on_master: bool = True     # the master pad connecting = console mode ON
     allowed_apps: tuple[str, ...] = DEFAULT_APPS   # switching only when one of these programs is in the foreground
+    minimize: bool = True           # with the mode on: a double touchpad click (pads without one: Share / View) minimises the game
+    minimize_target: str = "receiver"   # what comes to the front instead of the game: receiver | desktop | steam (rx_minimize)
     version: int = CONFIG_VERSION   # the file version (migrations)
 
     @classmethod
@@ -152,6 +155,8 @@ _VALIDATORS: Final = {
     "tv_scale": lambda v: int(_choice((0, *rx_display.DPI_VALUES))(v)),
     "auto_on_master": _bool,
     "allowed_apps": _apps,
+    "minimize": _bool,
+    "minimize_target": _choice(MINIMIZE_TARGETS),
     "version": _num(1, CONFIG_VERSION),
 }
 

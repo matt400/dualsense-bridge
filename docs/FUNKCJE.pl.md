@@ -216,6 +216,13 @@
   włączonym trybie konsoli wraca do extend, tak samo wyłączenie Windows (Windows zapamiętuje układ ekranów - bez tego
   po starcie obraz, także ekran logowania, byłby tylko na TV). Błąd polecenia ekranu, dźwięku albo powiadomienia trafia do logu i nie
   przerywa działania.
+- **Minimalizacja gry z pada** (tylko w trybie konsoli): podwójne kliknięcie touchpada (pady bez touchpada - Xbox
+  i inne: podwójne Share / View) minimalizuje grę na pierwszym planie i pokazuje zamiast niej wybrany ekran
+  (`minimize_target`: domyślnie okno receivera, pulpit albo Steam Big Picture); to samo podwójne kliknięcie ponownie
+  wraca do gry. Działa jak Alt+Tab, ale do znanego okna: cel przejmuje pierwszy plan, gra w pełnym ekranie (exclusive)
+  minimalizuje się sama po utracie fokusu, każda inna jest minimalizowana wprost. W trybie myszy touchpada podwójne
+  kliknięcie zostaje podwójnym kliknięciem myszy. Domyślnie tylko pad master (Ustawienia → Master → "Minimalizacja
+  gry"); jeśli gra wysypuje się po utracie fokusu, uruchom ją w oknie bez ramki.
 - **Pad master** (np. gdy grają dzieci): wybrane funkcje działają tylko na jednym padzie - tryb konsoli, akcje
   systemowe, długie PS, PS w grze / Steam, zrzut ekranu, zmiana profilu, mysz, czułość. Inny pad dostaje czerwone
   mignięcie lightbara. Master jest przypisany do pada (MAC), nie do slotu. Szybka zmiana: korona na karcie pada albo

@@ -15,6 +15,7 @@ from rx_qt_gstick import CAL_TEXT, STATE_TEXT as GS_STATE
 from rx_qt_access import CHOICES as ACCESS_CHOICES
 from rx_shortcuts import HOLD_ACTION, SHARE_ACTION
 from rx_qt_selftest import REFUSAL_TEXT, STEP_TEXT
+from rx_qt_console import MINIMIZE_LABELS
 
 keys = set()
 for f in glob.glob(os.path.join(RX, "*.py")):
@@ -27,7 +28,7 @@ keys |= set(LABELS.values()) | set(STICK_NAME.values()) | set(GYRO_MODES.values(
 keys |= {t for t, _ in MASTER_FEATURES.values()} | {t for t, _ in MASTER_ACTIONS.values()} | set(ABSENT.values())
 keys |= {*rx_gstick.TARGETS.values(), *rx_gstick.CURVES.values(), *rx_gstick.FEEDBACKS.values(), *GS_STATE.values(), *CAL_TEXT.values()}
 keys |= set(HOLD_ACTION.values()) | set(SHARE_ACTION.values())
-keys |= set(STEP_TEXT.values()) | set(REFUSAL_TEXT.values())
+keys |= set(STEP_TEXT.values()) | set(REFUSAL_TEXT.values()) | set(MINIMIZE_LABELS.values())
 keys |= {t for _k, t in ACCESS_CHOICES}
 keys |= set(LIGHT_MODES.values()) | set(LOG_LEVELS.values()) | set(SENDER_TEXT.values()) | set(EXTRA_TIPS.values())
 keys |= {*STATE_TEXT.values(), *OP_TEXT.values(), *DONE_TEXT.values(), *RESULT_TEXT.values(), "Operacja", "gotowe",

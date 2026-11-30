@@ -19,6 +19,7 @@ import rx_feedback as F
 import rx_hotkeys as hotkeys
 import rx_latency
 import rx_master as master
+import rx_minimize
 import rx_mouse as mouse
 import rx_selftest
 import rx_sender_cfg
@@ -450,6 +451,7 @@ def clear_slot(i: int, forget_id: bool = False) -> None:
     if forget_id:                      # the pad physically left - the next one in this slot will send its own ident
         rx_latency.reset_buttons(i)    # the last presses (no time limit) belonged to that pad
         S.sender_info[i] = None
+        rx_minimize.reset(i)
         S.pad_kind[i] = None           # the next pad in this slot may be another kind: its padkind packet comes with its ident
         S.gyro_cal[i] = None           # the gyro calibration belonged to that pad
         with S.profile_lock:
@@ -545,6 +547,7 @@ def _on_state(t: int, i: int, data: bytes, arr: int, now: float) -> None:
             hotkeys.on_state(i, mask, hx, hy)          # PS shortcuts first (a new PS press), then the master,
             master.on_state(i, mask, hx, hy, lt, rt)   # which may mark that PS as used in a combination
             rx_console.on_state(i, mask, hx, hy, lt, rt)
+            rx_minimize.on_state(i, mask, hx, hy, lt, rt)
     with S.lock:
         s = S.states[i]
         s["raw"] = (mask, hx, hy, lt, rt)
@@ -612,6 +615,7 @@ def _on_click(i: int, data: bytes) -> None:
     shortcuts = testmode.shortcuts_on()           # the Test view: a click stays a click, no shortcuts
     if down and shortcuts:
         rx_console.on_touch_click(i)
+        rx_minimize.on_touch_click(i)   # a double click with the console mode on = minimise / restore the game
     if down and shortcuts and S.states[i]["raw"][0] & PS_BIT:   # PS + touchpad click = a mode change (raw PS)
         S.swallow[i] = True
         hotkeys.mark_used(i)

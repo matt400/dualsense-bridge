@@ -31,6 +31,7 @@ import rx_feedback as F
 import rx_games
 import rx_latency
 import rx_master
+import rx_minimize
 import rx_profiles as P
 import rx_state as S
 import rx_settings
@@ -418,6 +419,7 @@ class MainWindow(UpdateFlow, ScreenPlacement):
     update_done = Signal(object)          # rx_update.Result from the update thread
     update_progress = Signal(int)         # the update stage (percent) from the update thread
     test_escaped = Signal()               # Options + Create on the pad ended the Test view (the network thread, rx_testmode)
+    show_requested = Signal()             # the game was minimised from the pad (rx_minimize worker thread) - window to the front
     _bar_state: tuple[Any, ...] | None    # what the profile bar shows (update_profile_bar skips an unchanged state)
 
     def __init__(self, settings: QSettings) -> None:
@@ -470,8 +472,7 @@ class MainWindow(UpdateFlow, ScreenPlacement):
         self.tray = self._make_tray()
         self.update_done.connect(self._update_finished)
         self.update_progress.connect(self._set_progress)
-        self.test_escaped.connect(self._test_escaped)
-        rx_testmode.on_escape = self.test_escaped.emit
+        self._wire_pad_signals()
         QShortcut(QKeySequence.StandardKey.Save, self).activated.connect(self.save)
         QShortcut(QKeySequence(Qt.Key.Key_F11), self).activated.connect(self.toggle_fullscreen)
         self.select_pad(self.ed.slot)
@@ -1105,6 +1106,13 @@ class MainWindow(UpdateFlow, ScreenPlacement):
             on = True                          # the accessibility wizard: circling the sticks must not move the game
         for i in range(C.NUM_PADS):
             P.block(i, on and i == self.ed.slot)
+
+    def _wire_pad_signals(self) -> None:
+        """Connect the signals that pad threads emit: the Test view escape (rx_testmode) and the minimised game (rx_minimize)."""
+        self.test_escaped.connect(self._test_escaped)
+        rx_testmode.on_escape = self.test_escaped.emit
+        self.show_requested.connect(self.bring_to_front)
+        rx_minimize.on_show_receiver = self.show_requested.emit
 
     def _test_escaped(self) -> None:
         """Options + Create from the pad (rx_testmode).

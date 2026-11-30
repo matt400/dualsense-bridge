@@ -106,6 +106,7 @@ MouseConfig.V = {**{k: _num(lo, hi, float if k == "sens" else int) for k, (lo, h
 # what can be reserved for the master only: key -> (label in the window, icon from rx_qt_icons); order = order in the window
 MASTER_FEATURES: Final = {
     "console": ("Tryb konsoli (ekran i dźwięk)", "tv"),   # labels are Polish i18n keys - shown in the window through rx_i18n._()
+    "minimize": ("Minimalizacja gry (tryb konsoli)", "tv"),
     "actions": ("Akcje systemowe (PS + przycisk)", "ps"),
     "ps_hold": ("Przytrzymanie PS: Game Bar / Big Picture", "ps"),
     "ps_game": ("PS w grze i w Steam (menu, nakładka)", "ps"),
@@ -161,7 +162,7 @@ class MasterConfig:
 
     pad: str = ""                   # pad id (a MAC as in remap.json or "slotN"); "" = no master
     when_absent: str = "all"        # the master is not connected: all | nobody
-    only_master: tuple[str, ...] = ("console", "actions", "ps_hold")
+    only_master: tuple[str, ...] = ("console", "minimize", "actions", "ps_hold")
     actions: dict[str, str] = field(default_factory=lambda: dict(DEFAULT_ACTIONS))
     claim_hold: bool = True         # PS + R3 held for CLAIM_S seconds on a pad = that pad becomes the master
 
@@ -574,13 +575,35 @@ def load(path: str, base: Settings | None = None) -> Settings:
         section = raw.get(k)
         return section if isinstance(section, dict) else {}
 
+    _migrate(raw)
     return Settings(*(_section(type(getattr(base, f.name)), sec(f.name), getattr(base, f.name), f.name)
                       for f in fields(Settings)))
 
 
+def _migrate(raw: dict[str, Any]) -> None:
+    """Bring an older settings.json up to FILE_VERSION in place (before validation).
+
+    A master feature added after a file was written is restricted to the master by default, so it joins only_master
+    (otherwise the saved list, which never named it, would leave the new feature open to every pad).
+    """
+    ver = raw.get("version")
+    ver = ver if isinstance(ver, int) else 1
+    master = raw.get("master")
+    if not isinstance(master, dict) or not isinstance(master.get("only_master"), list):
+        return
+    for since, feature in FEATURES_ADDED:
+        if ver < since and feature not in master["only_master"]:
+            master["only_master"].append(feature)
+
+
+FILE_VERSION: Final = 2
+# master features added later: (the settings.json version that knows them, feature) - restricted by default in older files
+FEATURES_ADDED: Final = ((2, "minimize"),)
+
+
 def save(s: Settings, path: str) -> None:
     """Write the settings atomically (a temporary file + replace)."""
-    data = {"version": 1, "mouse": asdict(s.mouse), "master": {**asdict(s.master), "only_master": list(s.master.only_master)},
+    data = {"version": FILE_VERSION, "mouse": asdict(s.mouse), "master": {**asdict(s.master), "only_master": list(s.master.only_master)},
             "ui": asdict(s.ui), "lightbar": asdict(s.lightbar), "wol": asdict(s.wol), "log": asdict(s.log),
             "vpad": asdict(s.vpad), "haptics": asdict(s.haptics), "speaker": asdict(s.speaker),
             "sender": asdict(s.sender)}

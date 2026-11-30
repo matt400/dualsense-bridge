@@ -420,6 +420,30 @@ def force_foreground(hwnd: int) -> bool:
     return done
 
 
+SW_MINIMIZE: Final = 6
+SW_RESTORE: Final = 9
+
+
+def is_window(hwnd: int) -> bool:
+    """Tell whether the handle still names a window (a closed game's handle does not)."""
+    return bool(hwnd) and bool(user32.IsWindow(hwnd))
+
+
+def is_minimized(hwnd: int) -> bool:
+    """Tell whether the window is minimised (iconic)."""
+    return bool(user32.IsIconic(hwnd))
+
+
+def show_window(hwnd: int, cmd: int) -> bool:
+    """ShowWindowAsync: post the show command to the window's own thread, so a busy or hung game cannot block the caller."""
+    return bool(user32.ShowWindowAsync(hwnd, cmd))
+
+
+def shell_window() -> int:
+    """Return the desktop's shell window (explorer's Progman), 0 without a shell."""
+    return int(user32.GetShellWindow() or 0)
+
+
 def _declare_foreground_api() -> None:
     """Declare argument and return types of the window APIs used above (without them ctypes truncates handles on x64)."""
     try:
@@ -438,6 +462,11 @@ def _declare_foreground_api() -> None:
         user32.BringWindowToTop.argtypes = [wt.HWND]
         user32.BringWindowToTop.restype = wt.BOOL
         k32.GetCurrentThreadId.restype = wt.DWORD
+        user32.IsWindow.argtypes = user32.IsIconic.argtypes = [wt.HWND]
+        user32.IsWindow.restype = user32.IsIconic.restype = wt.BOOL
+        user32.ShowWindowAsync.argtypes = [wt.HWND, ctypes.c_int]
+        user32.ShowWindowAsync.restype = wt.BOOL
+        user32.GetShellWindow.restype = wt.HWND
     except AttributeError:
         pass
 

@@ -45,7 +45,7 @@ import rx_settings
 import rx_state as S
 from rx_buttons import LABELS
 from rx_config import C
-from rx_console import DEFAULT_APPS, STARTUP_MODES, ConsoleConfig
+from rx_console import DEFAULT_APPS, MINIMIZE_TARGETS, STARTUP_MODES, ConsoleConfig
 from rx_display import DPI_VALUES
 from rx_i18n import LANGS
 from rx_qt_icons import icon
@@ -69,6 +69,7 @@ NO_AUDIO = "— nie zmieniaj dźwięku —"
 TV_RESOLUTIONS = ((0, 0), (1920, 1080), (2560, 1440), (3840, 2160))
 WINDOW_RESOLUTIONS = ((1280, 720), (1366, 768), (1600, 900), (1920, 1080), (2560, 1440))   # presets for the window size
 STARTUP_LABELS = {"extend": "Rozszerz: oba ekrany aktywne", "internal": "Tylko monitor"}
+MINIMIZE_LABELS = {"receiver": "Okno receivera", "desktop": "Pulpit", "steam": "Steam Big Picture"}
 PREF_SIZE = QSize(1060, 780)  # the settings window size on a big screen (a smaller screen -> a smaller one, with scrolling)
 FRAME_GUESS = QSize(16, 40)   # the Windows frame and title bar, before the window is shown
 
@@ -182,6 +183,17 @@ class ConsoleSettings(SafetyTabs, VpadTab, HapticsTab, LightWolTabs, QDialog):
                    left(refresh),
                    field(_("Ekran przy starcie receivera"), self.startup))
 
+        self.minimize = QCheckBox(_("Minimalizacja gry z pada"))
+        self.minimize.setIcon(icon("tv"))
+        self.min_target = Combo([(t, _(MINIMIZE_LABELS[t])) for t in MINIMIZE_TARGETS])
+        self.minimize.toggled.connect(self.min_target.setEnabled)
+        minimize = group(_("MINIMALIZACJA GRY"),
+                         label(_("Przy włączonym trybie konsoli podwójne kliknięcie touchpada (pady bez touchpada: "
+                                 "Share / View) minimalizuje grę i pokazuje wybrany ekran; to samo ponownie wraca do gry. "
+                                 "Kto może: Ustawienia → Master."), "dim", wrap=True),
+                         self.minimize,
+                         field(_("Zamiast gry pokaż"), self.min_target))
+
         self.apps = QPlainTextEdit()
         self.apps.setFixedHeight(120)
         apps_reset = button(_("Przywróć domyślną listę"), small=True)
@@ -195,7 +207,7 @@ class ConsoleSettings(SafetyTabs, VpadTab, HapticsTab, LightWolTabs, QDialog):
                       left(apps_reset))
         note = label(_("Zmiana trybu konsoli lub języka uruchamia receiver od nowa (pady na chwilę znikną). Niezapisane "
                        "zmiany profilu (Zapisz w oknie głównym) zostaną utracone."), "dim", wrap=True)
-        return [switching, tv, games, note]
+        return [switching, tv, minimize, games, note]
 
     def _mouse_tab(self) -> list[QWidget | QLayout]:
         """The Mouse tab: cursor sensitivity and the click stabilisation sliders (ranges shared with settings.json)."""
@@ -404,6 +416,9 @@ class ConsoleSettings(SafetyTabs, VpadTab, HapticsTab, LightWolTabs, QDialog):
         self.timeout.setValue(cfg.timeout_s)
         self.startup.set_data(cfg.startup_mode)
         self.auto_on.setChecked(cfg.auto_on_master)
+        self.minimize.setChecked(cfg.minimize)
+        self.min_target.set_data(cfg.minimize_target)
+        self.min_target.setEnabled(cfg.minimize)
         res = (cfg.tv_width, cfg.tv_height) if cfg.tv_width and cfg.tv_height else (0, 0)
         extra = () if res in TV_RESOLUTIONS else (res,)     # typed by hand in console.json - stays on the list
         self.tv_res.set_items(_res_items((*TV_RESOLUTIONS, *extra)))
@@ -532,6 +547,7 @@ class ConsoleSettings(SafetyTabs, VpadTab, HapticsTab, LightWolTabs, QDialog):
                              timeout_s=self.timeout.value(), startup_mode=self.startup.currentData(),
                              **dict(zip(("tv_width", "tv_height"), map(int, self.tv_res.currentData().split("x")), strict=True)),
                              tv_scale=self.tv_scale.currentData(), auto_on_master=self.auto_on.isChecked(),
+                             minimize=self.minimize.isChecked(), minimize_target=self.min_target.currentData(),
                              allowed_apps=tuple(dict.fromkeys(x.strip().lower() for x in self.apps.toPlainText().splitlines()
                                                               if x.strip())))
 

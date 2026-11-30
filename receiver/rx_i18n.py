@@ -411,6 +411,19 @@ EN: Final[dict[str, str]] = {
         "Test: TV and TV sound for {s} s, then back to extended mode.",
     # ---------- master pad / mouse (rx_settings) ----------
     "Tryb konsoli (ekran i dźwięk)": "Console mode (screen and sound)",
+    "Minimalizacja gry (tryb konsoli)": "Minimise the game (console mode)",
+    "Minimalizacja gry z pada": "Minimise the game from the pad",
+    "MINIMALIZACJA GRY": "MINIMISE THE GAME",
+    "Przy włączonym trybie konsoli podwójne kliknięcie touchpada (pady bez touchpada: Share / View) "
+    "minimalizuje grę i pokazuje wybrany ekran; to samo ponownie wraca do gry. Kto może: Ustawienia → Master.":
+        "With the console mode on, a double touchpad click (pads without a touchpad: Share / View) minimises the game "
+        "and shows the chosen screen; the same again returns to the game. Who may: Settings → Master.",
+    "Zamiast gry pokaż": "Show instead of the game",
+    "Okno receivera": "Receiver window",
+    "Pulpit": "Desktop",
+    "Minimalizacja gry - błąd: {err}": "Minimise the game - error: {err}",
+    "{pad}: gra {exe} zminimalizowana": "{pad}: game {exe} minimised",
+    "{pad}: powrót do gry {exe}": "{pad}: back to the game {exe}",
     "Akcje systemowe (PS + przycisk)": "System actions (PS + button)",
     "Przytrzymanie PS: Game Bar / Big Picture": "Holding PS: Game Bar / Big Picture",
     "PS w grze i w Steam (menu, nakładka)": "PS in games and Steam (menu, overlay)",
