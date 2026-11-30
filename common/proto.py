@@ -209,7 +209,7 @@ FRESH_EXEMPT = frozenset({T_PING})
 # ---------------------------------------------------------------------------------------------------------------------
 # Capabilities and limits announced in the version packet, trigger effects.
 # ---------------------------------------------------------------------------------------------------------------------
-SENDER_VERSION: Final = 21                              # 21: touch in the DualSense scale (1920x1080, was the DS4 1920x943)
+SENDER_VERSION: Final = 22                              # 22: the motor power byte in trig3 (vibration / trigger intensity)
 TOUCH_MAX_X: Final = 1919                               # the touch packet's scale: the DualSense touchpad, 0-based
 TOUCH_MAX_Y: Final = 1079
 # bits of the version packet: what works for this pad. CAP_TRIGGERS: trigger effects (the HID report); CAP_HAPTICS / CAP_SPEAKER:
