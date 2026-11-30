@@ -51,7 +51,8 @@ Longer variants (the same type in the header, recognised by length - the type ha
   calres (type 11) "BB3i3iI" sender -> PC: the answer to CMD_GYRO_CAL - state CAL_*, flags CALF_*, the saved gyro bias (x, y, z
                          in evdev units), the bias used now (from startup calibration / autobias), the save time (unix)
   trig3  (type 15) "12B11s11sB" PC -> sender: trigger effects. The first 12 B come from the profile - L2: mode TFX_*, a, b, c;
-                         R2: mode, a, b, c; game rumble on the triggers: RFX_* flags, strength [%], frequency [Hz], 0. Mode parameters:
+                         R2: mode, a, b, c; game rumble on the triggers: RFX_* flags, strength [%], frequency [Hz]; the pad's "reduce motor
+                         power" byte (POWER_* below: rumble / haptics and trigger intensity, 0 = full power). Mode parameters:
                            TFX_RES   a = start 0-9 (a zone = 10 % of the travel), b = strength 1-8
                            TFX_CLICK a = click point 2-7 (20-70 % of the travel), b = strength 1-8
                            TFX_VIB   a = start 0-9, b = amplitude 1-8, c = frequency 1-255 Hz
@@ -208,7 +209,7 @@ FRESH_EXEMPT = frozenset({T_PING})
 # ---------------------------------------------------------------------------------------------------------------------
 # Capabilities and limits announced in the version packet, trigger effects.
 # ---------------------------------------------------------------------------------------------------------------------
-SENDER_VERSION: Final = 21                              # 21: touch in the DualSense scale (1920x1080, was the DS4 1920x943)
+SENDER_VERSION: Final = 22                              # 22: the motor power byte in trig3 (vibration / trigger intensity)
 TOUCH_MAX_X: Final = 1919                               # the touch packet's scale: the DualSense touchpad, 0-based
 TOUCH_MAX_Y: Final = 1079
 # bits of the version packet: what works for this pad. CAP_TRIGGERS: trigger effects (the HID report); CAP_HAPTICS / CAP_SPEAKER:
@@ -266,6 +267,8 @@ TRIG_AMP_MAX, TRIG_FREQ_MAX = 8, 255                    # trigger vibration: amp
 RFX_ON: Final = 1                                       # trig3 flag: game rumble on the triggers
 RFX_GAIN_MAX: Final = 200                               # the strength of game rumble on the triggers [%]
 RFX_HOLD_S: Final = 0.3                                 # this much motor silence before a trigger returns to its own effect
+INTENSITY_MAX: Final = 8                                # intensity levels: 8 = full power ... 1 = 12.5 %, 0 = off (the receiver)
+POWER_TRIG_SHIFT, POWER_RUMBLE_SHIFT = 0, 4             # trig3 byte 11 = (8 - rumble level) << 4 | (8 - trigger level)
 TRIG2_OFF: Final = (TFX_OFF, 0, 0, 0) * 2 + (0, 0, 0, 0)    # the profile part of trig3 (12 B): everything off
 TRG3_L2, TRG3_R2 = 1, 2                                 # trig3 flags: the game effect for L2 / R2 is valid
 TRIG_RAW_LEN: Final = 11                                # a trigger effect in the DualSense output report [B]

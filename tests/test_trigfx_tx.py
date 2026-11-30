@@ -122,6 +122,27 @@ async def main():
     ev.set(255, 255)
     ok("USB, effects Off + game rumble; without the HID report - nothing")
 
+    # motor power ("intensity"): trig3 byte 11 -> valid_flag1 0x40 + common byte 36, in every later report
+    path3 = os.path.join(TMP, "hidraw3")
+    open(path3, "wb").close()
+    r = R.Rumble(3, Dev(), "hidraw", hidraw=(path3, True))
+    r.set(100, 100)
+    c = open(path3, "rb").read()[-78:][3:]
+    assert not c[1] & RP.FLAG1_MOTOR_POWER and r.power is None, "nothing from the PC yet - the pad's power is left alone"
+    r.set_triggers((*TRIG2_OFF[:11], 0x52))
+    c = open(path3, "rb").read()[-78:][3:]
+    assert c[1] & RP.FLAG1_MOTOR_POWER and c[RP.MOTOR_POWER_AT] == 0x52 and r.power == 0x52
+    r.set(10, 200)
+    c = open(path3, "rb").read()[-78:][3:]
+    assert c[1] & RP.FLAG1_MOTOR_POWER and c[RP.MOTOR_POWER_AT] == 0x52 and c[RP.MOTOR_LEFT_AT] == 200, "rumble keeps the power"
+    r.set_triggers(TRIG2_OFF)
+    c = open(path3, "rb").read()[-78:][3:]
+    assert c[1] & RP.FLAG1_MOTOR_POWER and c[RP.MOTOR_POWER_AT] == 0, "back to full power, sent explicitly"
+    assert RP.haptics_setup_report(0, 0x31)[3 + RP.MOTOR_POWER_AT] == 0x31 and RP.haptics_setup_report(0)[3 + RP.MOTOR_POWER_AT] == 0
+    assert RP.output_report(False, 0, 0, 0, power=0xFF)[1 + RP.MOTOR_POWER_AT] == RP.MOTOR_POWER_MASK, "3-bit levels only"
+    r.close()
+    ok("motor power byte: from trig3, in rumble / trigger reports and the haptics setup, back to 0 = full power")
+
     # Ctrl: effects remembered until the pad connects
     c = sender_ctrl.Ctrl.__new__(sender_ctrl.Ctrl)
     c.rumble = None

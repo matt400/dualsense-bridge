@@ -20,6 +20,7 @@ from collections.abc import Callable, Sequence
 from types import ModuleType
 
 import rx_events as ev
+import rx_fbcfg
 import rx_lightbar as L
 import rx_settings
 import rx_state as S
@@ -337,7 +338,8 @@ def _target(i: int, now: float) -> tuple[tuple[int, ...], bool, bool]:
     f = fb[i]
     cfg = rx_settings.cur.lightbar
     light = cfg.get(S.profile_key(i))
-    motors = tuple(clamp(f[k], 0, BYTE_MAX) for k in ("small", "large")) if f["set"] else (0, 0)
+    # vibration intensity "off" (rx_fbcfg): the game's motors are not passed on; our own pulses (confirmations) still are
+    motors = tuple(clamp(f[k], 0, BYTE_MAX) for k in ("small", "large")) if f["set"] and rx_fbcfg.vib(i) else (0, 0)
     if f["set"] and f["rgb"] and light.game and in_game():   # the game takes precedence (the colour only when we know it), unless
                                                              # the pad has "always my colour" or this is not a game (Steam)
         rgb = tuple(clamp(f[k], 0, BYTE_MAX) for k in ("r", "g", "b"))

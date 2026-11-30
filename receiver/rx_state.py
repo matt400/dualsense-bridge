@@ -263,15 +263,17 @@ def active_key(i: int) -> str:
 def effective_profile(i: int, key: str, drift: bool = True) -> Profile:
     """Return the profile to use on a pad.
 
-    A game profile inherits from the pad profile the trigger effects it does not set itself (the other parts of a game
-    profile replace the pad profile as a whole, as before); this pad's stick drift correction (rx_padcal) works in every
-    profile as a minimum deadzone and so does its accessibility mode, which reshapes the physical sticks before the profile
-    (drift=False - without both: the number of profile changes).
+    A game profile inherits from the pad profile the trigger effects and the feedback overrides it does not set itself (the
+    other parts of a game profile replace the pad profile as a whole, as before); this pad's stick drift correction (rx_padcal)
+    works in every profile as a minimum deadzone and so does its accessibility mode, which reshapes the physical sticks before
+    the profile (drift=False - without both: the number of profile changes).
     """
     prof = store.get(key)
     base = profile_key(i)
     if key != base:
-        prof["triggers"] = merge_triggers(store.get(base)["triggers"], prof["triggers"])
+        pad = store.get(base)
+        prof["triggers"] = merge_triggers(pad["triggers"], prof["triggers"])
+        prof["feedback"] = {**pad.get("feedback", {}), **prof.get("feedback", {})}
     return rx_padcal.apply_corrections(prof, base) if drift else prof
 
 

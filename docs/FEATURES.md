@@ -84,7 +84,7 @@
     reserved for the master only;
   - **game rumble on the triggers** (the **Rumble** tab, a stand-in): L2 vibrates like the large motor, R2 like the small one, with
     adjustable strength and frequency; while rumbling it replaces the trigger effect, after a moment of quiet the effect
-    returns. The sender computes it from the same rumble packets - no extra network traffic. Click, vibration and game
+    returns. Its main setting is in Settings → Haptics and speaker; a pad or game profile can switch it on / off its own way. The sender computes it from the same rumble packets - no extra network traffic. Click, vibration and game
     rumble require sender v8 (older ones get resistance only);
   - **trigger effects from games**: a game with DualSense support sets them on the virtual DualSense (HIDMaestro), and
     the receiver passes them to the pad unchanged (every mode the game sends). On a trigger with an effect in the
@@ -277,6 +277,11 @@
   - shortcut confirmations (master's gold flash, profile, mouse) are always on top;
   - the **low battery threshold** is shared with the warning on the pad card and the notification (`low_batt` from
     toml is only the initial value).
+- **Intensity** (Settings → Haptics and speaker, per pad or as the default): the pad's own motor power, like the PS5 settings -
+  **vibration intensity** (rumble and game haptics) and **trigger effect intensity** (profile and game effects), 100 % down to
+  12.5 % in 8 steps, or off. These and the haptics strength, the speaker volume and game rumble on the triggers are the main
+  values: the **Rumble** tab of a pad or game profile can give any of them its own value ("own value"), which applies while
+  that profile is in use (a game profile inherits from the pad profile first). Leaving the game restores the main values.
 - **Game haptics (HD haptics)** (Settings → Haptics), opt-in, separately for each pad (MAC) or as the default; needs
   a virtual DualSense and sender v13+:
   - a game that drives the DualSense voice coils renders the waveform as audio on channels 3-4 of a USB audio device. With

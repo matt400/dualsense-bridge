@@ -1,7 +1,7 @@
 """Receiver: the profile editing model for the window (no Qt): choosing a profile, changes of buttons / sticks / gyro, saving.
 
 Changes take effect live (the window calls apply(save=False) after a short debounce), saving to remap.json is separate.
-A profile is {"buttons", "sticks", "tuning", "gyro", "triggers"} - as in rx_buttons.normalize_profile.
+A profile is {"buttons", "sticks", "tuning", "gyro", "triggers", "feedback"} - as in rx_buttons.normalize_profile.
 """
 import copy
 from collections.abc import Callable, Mapping
@@ -11,8 +11,9 @@ from typing import Any
 import rx_buttons as B
 import rx_profiles as P
 import rx_state as S
+import rx_i18n
 from rx_i18n import _
-from rx_shape import GYRO_DEF, RUMBLE_DEF, STICK_DEF, TRIG_DEF, TRIG_FX_DEF, TRIG_PARAMS, Profile
+from rx_shape import FEEDBACK_LIMITS, GYRO_DEF, RUMBLE_DEF, STICK_DEF, TRIG_DEF, TRIG_FX_DEF, TRIG_PARAMS, Profile
 
 SHORT = {"cross": "✕", "circle": "○", "triangle": "△", "square": "□", "l1": "L1", "r1": "R1", "share": "SHARE",
          "options": "OPT", "ps": "PS", "l3": "L3", "r3": "R3", "dpad_up": "↑", "dpad_down": "↓", "dpad_left": "←",
@@ -26,7 +27,7 @@ NEW_GAME_HINT = "Wpisz nazwę pliku .exe gry, np. eldenring.exe"
 
 def empty() -> Profile:
     """An empty profile."""
-    return {"buttons": {}, "sticks": {}, "tuning": {}, "gyro": {}, "triggers": {}}
+    return {"buttons": {}, "sticks": {}, "tuning": {}, "gyro": {}, "triggers": {}, "feedback": {}}
 
 
 def profile_name(key: str) -> str:
@@ -50,6 +51,26 @@ def describe_trigger(name: str, e: Mapping[str, Any]) -> str:
             return _("Wibracja {b}: od {start}%, siła {amp}/8, {freq} Hz").format(
                 b=b, start=e["start"] * 10, amp=e["amp"], freq=e["freq"])
     return _("Efekt {b}: wyłączony").format(b=b)
+
+
+def level_text(level: int) -> str:
+    """An intensity level 0-8 as the window shows it: "wył." for 0, else the pad's power in percent (12.5 % per level)."""
+    if level <= 0:
+        return _("wył.")
+    pct = f"{level * 12.5:g}"
+    return f"{pct.replace('.', ',') if rx_i18n.lang == 'pl' else pct} %"
+
+
+def describe_feedback(name: str, value: int) -> str:
+    """A feedback override of a profile -> its description in the change list."""
+    match name:
+        case "vib":
+            return _("Intensywność wibracji: {v}").format(v=level_text(value))
+        case "trig":
+            return _("Intensywność efektów spustów: {v}").format(v=level_text(value))
+        case "haptics":
+            return _("Siła haptyki gry: {v}%").format(v=value)
+    return _("Głośność głośnika pada: {v}%").format(v=value)
 
 
 def _tuning_defaults(name: str) -> Mapping[str, Any]:
@@ -177,19 +198,37 @@ class Editor:
         self.prof["triggers"].pop(name, None)
 
     def rumble_fx(self) -> dict[str, Any]:
-        """Game rumble on the triggers: {"on": True / False / None (game profile: as in the pad profile), "gain", "freq"}."""
+        """Game rumble on the triggers: {"on": True / False / None, "gain", "freq"}.
+
+        None = no entry: a game profile takes it from the pad profile, the pad profile from the main settings (Settings ->
+        Haptics and speaker, rx_fbcfg). An explicit off is stored, so it wins over a main setting that is on.
+        """
         e = self.prof["triggers"].get("rumble")
-        on = e["on"] if e else None if self.is_game() else False
+        on = e["on"] if e else None
         return {**self._fx_mem.get("rumble", RUMBLE_DEF), **(e or {}), "on": on}
 
     def set_rumble_fx(self, **patch: Any) -> None:
-        """Change game rumble on the triggers; the same removal rules as for trigger effects."""
+        """Change game rumble on the triggers; None removes the entry (inherited again)."""
         e = {**self.rumble_fx(), **patch}
         self._fx_mem["rumble"] = {k: v for k, v in e.items() if k != "on"}
-        if e["on"] is None or (not e["on"] and not self.is_game()):
+        if e["on"] is None:
             self.prof["triggers"].pop("rumble", None)
         else:
             self.prof["triggers"]["rumble"] = {"on": bool(e["on"]), "gain": e["gain"], "freq": e["freq"]}
+
+    def feedback(self, name: str) -> int | None:
+        """A feedback override of the profile ("vib", "trig", "haptics", "speaker"), or None = inherited."""
+        value: int | None = self.prof.setdefault("feedback", {}).get(name)
+        return value
+
+    def set_feedback(self, name: str, value: int | None) -> None:
+        """Set a feedback override; None removes it (the pad profile / the main settings decide again)."""
+        fb = self.prof.setdefault("feedback", {})
+        if value is None:
+            fb.pop(name, None)
+        else:
+            lo, hi = FEEDBACK_LIMITS[name]
+            fb[name] = min(max(round(value), lo), hi)
 
     def gyro(self) -> dict[str, Any]:
         """The gyro settings with defaults filled in."""
@@ -252,6 +291,8 @@ class Editor:
         out += [(self._describe_tuning(name), partial(self.clear_tuning, name)) for name in self.prof["tuning"]]
         out += [(describe_trigger(name, e), partial(self.clear_trigger_fx, name))
                 for name, e in self.prof["triggers"].items()]
+        out += [(describe_feedback(name, v), partial(self.set_feedback, name, None))
+                for name, v in self.prof.get("feedback", {}).items()]
         g = self.gyro()
         if g["mode"] != "off":
             hold = _("zawsze") if g["hold"] == "always" else _("przytrzymaj {b}").format(b=labels[g["hold"]])

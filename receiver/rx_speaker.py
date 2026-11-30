@@ -36,9 +36,11 @@ import time
 from array import array
 from collections import deque
 from collections.abc import Callable, Sequence
+from dataclasses import replace
 from typing import Final, TypeAlias
 
 import rx_eq
+import rx_fbcfg
 import rx_haptics as H
 import rx_settings
 import rx_state as S
@@ -293,7 +295,8 @@ class SpeakerLink(H.PacedStream):
         if not rx_master.allowed(t, "speaker"):
             self._note("master", _("{pad}: gra daje dźwięk - pominięty (głośnik pada tylko dla pada master)"))
             return None
-        return cfg
+        gain = rx_fbcfg.speaker_gain(t, cfg.gain)          # the profile in use may override the main volume
+        return cfg if gain == cfg.gain else replace(cfg, gain=gain)
 
     def _read(self) -> bytes | None:
         """Take the unread audio out of the link's ring (whole frames); None when there is none."""

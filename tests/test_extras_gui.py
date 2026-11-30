@@ -122,11 +122,15 @@ dlg._haptics_enable()
 assert dlg.hap_test.isEnabled() and "raport HID" in dlg.hap_note.text(), "no CAP_HAPTICS: a note"
 S.sender_info[0] = (proto.SENDER_VERSION, 3 | CAP_HAPTICS, 0)
 dlg._haptics_enable()
-assert not dlg.hap_note.text()
+assert not dlg.hap_note.text() and not dlg.hap_note.isVisibleTo(dlg), "an empty note takes no space"
+assert dlg.spk_note.isVisibleTo(dlg) == bool(dlg.spk_note.text()), "the speaker note only with a text"
+assert not dlg.rv_gain.isVisibleTo(dlg), "game rumble on the triggers off: its sliders hidden"
+dlg.vib_level.slider.setValue(5); dlg.trig_level.slider.setValue(0); dlg.rv_on.setChecked(True); pump()
+assert dlg.rv_gain.isVisibleTo(dlg) and dlg.vib_level.val.text() == "62,5 %" and dlg.trig_level.val.text() == "wył."
 dlg.grab().save(os.path.join(SHOTS, "gui_haptics.png"))
 dlg.save_btn.click(); pump()
 h = R.cur.haptics
-assert h.get("*") == R.PadHaptics(True, 60) and h.get(A) == R.PadHaptics(False, 120), h
+assert h.get("*") == R.PadHaptics(True, 60) and h.get(A) == R.PadHaptics(False, 120, vib=5, trig=0, rv_on=True), h
 dlg._test_haptics(); pump()
 assert rx_haptics.link(0)._inject, "the test button queued a tone"
 rx_haptics.link(0).detach()

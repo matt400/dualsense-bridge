@@ -108,7 +108,9 @@ assert "r2" not in ed.prof["triggers"], "pad profile: off = no entry"
 ed.set_trigger_fx("r2", mode="vib")
 assert ed.prof["triggers"]["r2"]["amp"] == 7, "a mode change does not lose the slider values"
 ed.set_rumble_fx(on=False)
-assert "rumble" not in ed.prof["triggers"]
+assert ed.prof["triggers"]["rumble"]["on"] is False, "pad profile: an explicit off wins over the main settings"
+ed.set_rumble_fx(on=None)
+assert "rumble" not in ed.prof["triggers"] and ed.rumble_fx()["on"] is None, "pad profile: no entry = as in Settings"
 ed.set_rumble_fx(on=True, gain=150)
 assert ed.prof["triggers"]["rumble"] == {"on": True, "gain": 150, "freq": 40}
 ed.select(f"{A}@race.exe")

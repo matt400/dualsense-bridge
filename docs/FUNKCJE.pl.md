@@ -80,7 +80,8 @@
     częstotliwość). Gra przez wirtualnego DS4 tego nie wyśle, więc ustawia to nadajnik raportem HID. Profil gry
     może je nadpisać albo zostawić „jak w profilu pada”; w Ustawienia → Master można je zastrzec tylko dla mastera;
   - **wibracja z gry na spustach** (zakładka **Rumble**, namiastka): L2 drga jak duży silnik, R2 jak mały, z ustawianą siłą
-    i częstotliwością; na czas wibracji zastępuje efekt spustu, po chwili ciszy efekt wraca. Liczy to nadajnik
+    i częstotliwością; na czas wibracji zastępuje efekt spustu, po chwili ciszy efekt wraca. Główne ustawienie jest w Ustawienia →
+    Haptyka i głośnik; profil pada lub gry może ją włączyć albo wyłączyć po swojemu. Liczy to nadajnik
     z tych samych pakietów wibracji - bez dodatkowego ruchu w sieci. Klik, drgania i wibracja z gry wymagają
     nadajnika v8 (starszy dostaje sam opór);
   - **efekty spustów z gry**: gra z obsługą DualSense ustawia je na wirtualnym DualSense (HIDMaestro), a receiver
@@ -268,6 +269,11 @@
   - potwierdzenia skrótów (złoty błysk mastera, profil, mysz) zawsze na wierzchu;
   - **próg niskiej baterii** jest wspólny z ostrzeżeniem na karcie pada i powiadomieniem (`low_batt` z toml to tylko
     wartość startowa).
+- **Intensywność** (Ustawienia → Haptyka i głośnik, per pad albo domyślnie): moc silników samego pada, jak w ustawieniach PS5 -
+  **intensywność wibracji** (rumble i haptyka gry) i **intensywność efektów spustów** (efekty z profilu i z gry), od 100 % do
+  12,5 % w 8 krokach albo wyłączone. Te wartości oraz siła haptyki, głośność głośnika i wibracja z gry na spustach to ustawienia
+  główne: zakładka **Rumble** profilu pada lub gry może dać każdej z nich „własną wartość”, która działa, gdy ten profil jest
+  w użyciu (profil gry najpierw dziedziczy z profilu pada). Po wyjściu z gry wracają wartości główne.
 - **Haptyka gry (HD haptics)** (Ustawienia → Haptyka), opcja do włączenia, osobno dla każdego pada (MAC) albo domyślnie;
   wymaga wirtualnego DualSense i nadajnika v13+:
   - gra sterująca cewkami DualSense oddaje przebieg jako dźwięk na kanałach 3-4 urządzenia audio USB. Po włączeniu wirtualny

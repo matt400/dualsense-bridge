@@ -178,6 +178,9 @@ def triggers_status(i: int) -> tuple[str, str]:
     import rx_master        # lazily: rx_master pulls in threads and WinAPI, and the status is also read without them
     if not rx_master.allowed(i, "triggers"):
         return _("Efekty spustów są tylko dla pada master (Ustawienia -> Master)."), "warn"
+    import rx_fbcfg
+    if rx_fbcfg.trig(i) == 0:
+        return _("Efekty spustów są wyłączone (intensywność efektów spustów: wył.)."), "warn"
     return "", ""
 
 

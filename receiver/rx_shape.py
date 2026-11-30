@@ -10,7 +10,9 @@ The settings are part of the remap profile (a missing key = the default, no chan
      click = click:      pos 2-7 (a point at 20-70 % of the travel), force 1-8
      vib   = vibration:  start 0-9, amp 1-8, freq 1-255 Hz
      rumble: on, gain 10-200 % (vibration strength relative to the motors), freq 1-255 Hz; L2 follows the large motor, R2 the small one
-  A missing key in a game profile = as in the pad profile (S.effective_triggers), "off" = disabled despite the pad profile.
+  feedback = {"vib", "trig": 0-8, "haptics", "speaker": 0-200 %}   # overrides of the main settings (Settings -> Haptics, rx_fbcfg)
+  A missing key in a game profile = as in the pad profile (S.effective_profile), "off" = disabled despite the pad profile; a missing
+  "rumble" / feedback key in the pad profile = as in Settings.
   The old resistance format {"start", "force"} (without "mode") is loaded as "res" (force 0 = no entry).
 Shaping works on the OUTPUT (what the game receives, after the sticks are swapped); gyro is added to the right stick.
 """
@@ -38,6 +40,8 @@ TRIG_PARAMS = {"off": {},
 TRIG_FX_DEF = {"mode": "off", **{k: d for p in TRIG_PARAMS.values() for k, (_lo, _hi, d) in p.items()}}
 RUMBLE_LIMITS = {"gain": (10, 200, 100), "freq": (1, 255, 40)}
 RUMBLE_DEF = {"on": False, **{k: d for k, (_lo, _hi, d) in RUMBLE_LIMITS.items()}}
+# profile overrides of the main feedback settings: intensity levels 0 (off) - 8 (full power), HD haptics / speaker strength [%]
+FEEDBACK_LIMITS: Final = {"vib": (0, 8), "trig": (0, 8), "haptics": (0, 200), "speaker": (0, 200)}
 
 GYRO_DPS_FULL = 150.0    # stick mode: full deflection at this many deg/s (divided by sens)
 GYRO_PX_PER_DEG = 10.0   # mouse mode: pixels per degree of rotation (multiplied by sens)
@@ -109,6 +113,13 @@ def normalize_triggers(t: Any) -> Triggers:
         out["rumble"] = {"on": r.get("on") is True,
                          **{k: round(clamp_num(r.get(k), lo, hi, d)) for k, (lo, hi, d) in RUMBLE_LIMITS.items()}}
     return out
+
+
+def normalize_feedback(f: Any) -> dict[str, int]:
+    """Overrides of the main feedback settings ("vib", "trig", "haptics", "speaker"); a missing / unknown key is dropped."""
+    f = f if isinstance(f, dict) else {}
+    return {k: round(clamp_num(f[k], lo, hi, hi)) for k, (lo, hi) in FEEDBACK_LIMITS.items()
+            if k in f and isinstance(f[k], (int, float)) and not isinstance(f[k], bool)}
 
 
 def merge_triggers(pad: Triggers, game: Triggers) -> Triggers:

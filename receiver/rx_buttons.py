@@ -23,7 +23,8 @@ from typing import Any, Final
 from proto import PAD_KEYS
 from fileio import read_json_object, write_json
 from rx_i18n import _
-from rx_shape import AXIS_CENTRE, BYTE_MAX, Profile, to_byte, unit, normalize_gyro, normalize_triggers, normalize_tuning
+from rx_shape import (AXIS_CENTRE, BYTE_MAX, Profile, normalize_feedback, normalize_gyro, normalize_triggers, normalize_tuning, to_byte,
+                      unit)
 
 BTN_PS: Final = 316                  # evdev code of the PS button
 BIT: Final = {c: 1 << k for k, c in enumerate(PAD_KEYS)}
@@ -180,24 +181,25 @@ def normalize_sticks(sm: Any) -> dict[str, dict[str, Any]]:
     return out
 
 
-PROFILE_PARTS = ("buttons", "sticks", "tuning", "gyro", "triggers")
+PROFILE_PARTS = ("buttons", "sticks", "tuning", "gyro", "triggers", "feedback")
 HOLD_INPUTS = ("always", *INPUTS)      # what can activate the gyro
 
 
 def normalize_profile(p: Any) -> Profile:
-    """Return {"buttons", "sticks", "tuning", "gyro", "triggers"}; also accepts the old flat format (buttons only)."""
+    """Return {"buttons", "sticks", "tuning", "gyro", "triggers", "feedback"}; also accepts the old flat format (buttons only)."""
     if not isinstance(p, dict):
         p = {}
     elif not any(k in p for k in PROFILE_PARTS):
         p = {"buttons": p}
     return {"buttons": normalize(p.get("buttons")), "sticks": normalize_sticks(p.get("sticks")),
             "tuning": normalize_tuning(p.get("tuning")), "gyro": normalize_gyro(p.get("gyro"), HOLD_INPUTS),
-            "triggers": normalize_triggers(p.get("triggers"))}
+            "triggers": normalize_triggers(p.get("triggers")), "feedback": normalize_feedback(p.get("feedback"))}
 
 
 def profile_size(p: Profile) -> int:
     """The number of changes in a profile (0 = everything default)."""
-    return len(p["buttons"]) + len(p["sticks"]) + len(p["tuning"]) + (1 if p["gyro"] else 0) + len(p["triggers"])
+    return (len(p["buttons"]) + len(p["sticks"]) + len(p["tuning"]) + (1 if p["gyro"] else 0) + len(p["triggers"])
+            + len(p.get("feedback", ())))
 
 
 def is_game_key(key: str) -> bool:

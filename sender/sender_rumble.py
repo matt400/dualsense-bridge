@@ -46,8 +46,8 @@ sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."
 
 import sender_opus
 import sender_selftest as probe
-from sender_report import (BT_SEQ_MASK, EFFECT_FIELDS, L2_EFFECT_AT, MOTOR_MAX, R2_EFFECT_AT, RUMBLE_FX_AT, TRIG_OFF, effect,
-                           game_effect, output_report, rumble_amp, split_triggers, vibration_effect)
+from sender_report import (BT_SEQ_MASK, EFFECT_FIELDS, L2_EFFECT_AT, MOTOR_MAX, POWER_FX_AT, R2_EFFECT_AT, RUMBLE_FX_AT, TRIG_OFF,
+                           effect, game_effect, output_report, rumble_amp, split_triggers, vibration_effect)
 from sender_hidraw import VIBRATION_V2_FROM, ensure_node, find_hidraw, firmware_version, has_ff, kernel_has_hidraw
 from sender_audiomode import MOTORS_HAPTICS, AudioMode
 from sender_hidwrite import FATAL_ERRNO, KIND_AUDIO, KIND_HID, MAX_PENDING, HidWriter
@@ -183,6 +183,11 @@ class Rumble(AudioMode):
         return WAY_HIDRAW in self.methods
 
     @property
+    def power(self) -> int | None:
+        """The pad's "reduce motor power" byte set on the PC (trig3), or None before the PC sent trigger settings."""
+        return None if self.fx is None else self.fx[POWER_FX_AT]
+
+    @property
     def owns_lightbar(self) -> bool:
         """Whether the HID report also carries the lightbar colour.
 
@@ -298,6 +303,7 @@ class Rumble(AudioMode):
         profile, game = split_triggers(vals)
         if (profile, game) != (self.fx, self.game_fx):
             print(f"Controller {self.idx}: triggers L2 {profile[0:4]} R2 {profile[4:8]} game rumble {profile[8:11]}"
+                  f" power {profile[POWER_FX_AT]:#04x}"
                   + "".join(f" game {n} {g.hex()}" for n, g in zip(("L2", "R2"), game, strict=True) if g is not None))
         self.fx, self.game_fx = profile, game
         if not profile[RUMBLE_FX_AT] & RFX_ON:
@@ -308,7 +314,7 @@ class Rumble(AudioMode):
         trig = self._want_triggers(*self.cur)
         try:
             self.seq = (self.seq + 1) & BT_SEQ_MASK
-            self._write(output_report(self.bt, self.seq, *self.cur, self.v2, self.rgb, trig, self.audio, self.leds), KIND_HID)
+            self._write(output_report(self.bt, self.seq, *self.cur, self.v2, self.rgb, trig, self.audio, self.leds, self.power), KIND_HID)
         except (BlockingIOError, InterruptedError):
             return False                    # a full queue - the next refresh from the PC will deliver the effect
         except OSError as e:
@@ -339,7 +345,7 @@ class Rumble(AudioMode):
             return False
         try:
             self.seq = (self.seq + 1) & BT_SEQ_MASK
-            self._write(output_report(self.bt, self.seq, *self.cur, self.v2, self.rgb, None, self.audio, self.leds), KIND_HID)
+            self._write(output_report(self.bt, self.seq, *self.cur, self.v2, self.rgb, None, self.audio, self.leds, self.power), KIND_HID)
         except (BlockingIOError, InterruptedError):
             return False                    # a full queue - the receiver repeats the packet and refreshes it every few seconds
         except OSError as e:
@@ -623,7 +629,8 @@ class Rumble(AudioMode):
         if trig == self.trig:
             trig = None
         self.seq = (self.seq + 1) & BT_SEQ_MASK
-        self._write(output_report(self.bt, self.seq, small, large, self.v2, self.rgb, trig, audio, self.leds), KIND_HID, tag=self._rec)
+        report = output_report(self.bt, self.seq, small, large, self.v2, self.rgb, trig, audio, self.leds, self.power)
+        self._write(report, KIND_HID, tag=self._rec)
         if trig is not None:
             self.trig = trig
 

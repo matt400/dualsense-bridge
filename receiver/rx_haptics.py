@@ -36,6 +36,7 @@ from operator import mul
 from typing import Any, Final, TypeAlias
 
 import rx_audio
+import rx_fbcfg
 import rx_events as ev
 import rx_hm
 import rx_settings
@@ -478,7 +479,7 @@ class Link(PacedStream):
         """The strength (1.0 = 100 %) when this link may play, None when it must stay quiet."""
         t = rx_swap.route(self.idx)
         cfg = rx_settings.cur.haptics.get(S.profile_key(t))
-        if not cfg.enabled and not self._inject:
+        if (not cfg.enabled or rx_fbcfg.vib(t) == 0) and not self._inject:    # vibration intensity "off" silences the haptics too
             return None
         if not sender_haptics(t):
             self._note("sender", _("{pad}: gra daje haptykę - ten pad jej nie odtworzy (potrzebny DualSense przez "
@@ -488,7 +489,7 @@ class Link(PacedStream):
         if not rx_master.allowed(t, "haptics"):
             self._note("master", _("{pad}: gra daje haptykę - pominięta (haptyka gry tylko dla pada master)"))
             return None
-        return cfg.gain / 100
+        return rx_fbcfg.haptics_gain(t) / 100            # the main strength or the profile's override
 
     def _read(self) -> bytes | None:
         """Take the unread audio out of the ring (whole frames); None when there is none. A writer that lapped us: skip ahead."""

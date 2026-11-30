@@ -1440,4 +1440,33 @@ EN: Final[dict[str, str]] = {
     "{pad}: błąd wirtualnego pada: {err}": "{pad}: virtual pad error: {err}",
     "{why}\nPad spróbuje ponownie przy następnym połączeniu.": "{why}\nThe pad tries again on its next connection.",
     "✓ .NET 10 zainstalowany - wirtualne pady powstają teraz": "✓ .NET 10 installed - creating the virtual pads now",
+    # feedback intensity: main settings (Haptics and speaker) and profile overrides (editor -> Vibration)
+    "INTENSYWNOŚĆ": "INTENSITY",
+    "Intensywność wibracji (rumble i haptyka)": "Vibration intensity (rumble and haptics)",
+    "Intensywność efektów spustów": "Trigger effect intensity",
+    "Intensywność wibracji: {v}": "Vibration intensity: {v}",
+    "Intensywność efektów spustów: {v}": "Trigger effect intensity: {v}",
+    "Moc silników pada, jak w ustawieniach PS5: 100% to pełna moc, każdy krok to 12,5% mniej. Działa na rumble, haptykę gry "
+    "i efekty spustów (także te ustawione przez grę). Profile gier mogą to zmienić na czas gry (edytor profilu -> Wibracje).":
+        "The pad's motor power, like the PS5 settings: 100% is full power, each step is 12.5% less. It applies to rumble, game "
+        "haptics and trigger effects (the game's own too). Game profiles can change it while the game runs (profile editor -> "
+        "Vibration).",
+    "Wibracja z gry na spustach": "Game rumble on the triggers",
+    "Wibracja z gry na spustach: L2 drga jak duży silnik pada, R2 jak mały. Profil pada lub gry może ją włączyć albo wyłączyć "
+    "po swojemu.":
+        "Game rumble on the triggers: L2 vibrates like the pad's large motor, R2 like the small one. A pad or game profile can "
+        "switch it on or off its own way.",
+    "Efekty spustów są wyłączone (intensywność efektów spustów: wył.).": "Trigger effects are off (trigger effect intensity: off).",
+    "SIŁA W TYM PROFILU": "STRENGTH IN THIS PROFILE",
+    "własna wartość": "own value",
+    "Jak w ustawieniach": "As in Settings",
+    "Siła haptyki gry (HD haptics)": "Game haptics strength (HD haptics)",
+    "Siła haptyki gry: {v}%": "Game haptics strength: {v}%",
+    "Głośność głośnika pada: {v}%": "Pad speaker volume: {v}%",
+    "Bez „własnej” wartości profil gry bierze ją z profilu pada, a profil pada z Ustawień (Haptyka i głośnik).":
+        "Without an \"own value\" a game profile takes it from the pad profile, and the pad profile from Settings (Haptics "
+        "and speaker).",
+    "Bez „własnej” wartości działa ustawienie z Ustawień (Haptyka i głośnik). Profile gier mogą je zmienić na czas gry.":
+        "Without an \"own value\" the setting from Settings (Haptics and speaker) applies. Game profiles can change it while "
+        "the game runs.",
 }
