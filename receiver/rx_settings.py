@@ -8,7 +8,8 @@
   wol       Wake-on-LAN from the pad (PS + button while the receiver is silent) - sent to the sender (the scfg packet)
   log       the event log in the window: level, line limit, events from the sender
   vpad      virtual pads (HIDMaestro): the DLL / download, fixed player order, mirror (rx_vpad, rx_hm)
-  haptics   game HD haptics per pad (by MAC): on / off and the strength - rx_haptics
+  haptics   game HD haptics per pad (by MAC): on / off and the strength - rx_haptics; also the main feedback values a profile
+            can override (rx_fbcfg): rumble / haptics and trigger intensity, game rumble on the triggers
   speaker   the game's sound on the pad's speaker per pad (by MAC): on / off, the volume and the equalizer - rx_speaker, rx_eq
   sender    the sender's own settings chosen in the Sender tab (only what differs from its sender.toml) - rx_sender_cfg
 
@@ -27,9 +28,10 @@ from typing import Any, ClassVar, Final, TypeAlias
 
 import cfgspec
 import rx_eq
-from proto import mac_bytes, mac_text
+from proto import INTENSITY_MAX, mac_bytes, mac_text
 from fileio import read_json_object, write_json
 from rx_buttons import BUTTON_CODES
+from rx_shape import RUMBLE_DEF, RUMBLE_LIMITS
 from rx_i18n import _
 
 Validator: TypeAlias = Callable[[Any], Any]     # a JSON value -> the checked value, or ValueError
@@ -353,12 +355,22 @@ VpadConfig.V = {"fixed_slots": _bool, "slot_mode": _choice(SLOT_MODES),
 HAPTICS_GAIN: Final = (0, 200)      # strength [%]: the game's haptics waveform times this (a soft clip catches the peaks)
 
 
+INTENSITY: Final = (0, INTENSITY_MAX)   # the pad's own power levels: 8 = full, each step -12.5 %, 0 = off (rx_fbcfg)
+RV_GAIN: Final = RUMBLE_LIMITS["gain"][:2]   # game rumble on the triggers: strength [%] and frequency [Hz], as in a profile
+RV_FREQ: Final = RUMBLE_LIMITS["freq"][:2]
+
+
 @dataclass(frozen=True, slots=True)
 class PadHaptics:
-    """Game HD haptics of one pad (rx_haptics)."""
+    """Game HD haptics of one pad (rx_haptics) and the main feedback values a profile can override (rx_fbcfg)."""
 
     enabled: bool = False         # opt-in: the virtual pad becomes a USB composite (a kernel driver comes with it) on its next connect
     gain: int = 100               # strength [%]
+    vib: int = INTENSITY_MAX      # rumble / haptics intensity (the pad's motor power), 0 = off
+    trig: int = INTENSITY_MAX     # trigger effect intensity, 0 = no trigger effects
+    rv_on: bool = False           # game rumble on the triggers
+    rv_gain: int = RUMBLE_DEF["gain"]
+    rv_freq: int = RUMBLE_DEF["freq"]
 
 
 def _pad_table(make: Callable[[bool, int], Any], gain: tuple[int, int], what: str) -> Callable[[Any], dict[str, Any]]:
@@ -378,7 +390,27 @@ def _pad_table(make: Callable[[bool, int], Any], gain: tuple[int, int], what: st
     return parse
 
 
-_haptic_pads = _pad_table(lambda enabled, gain: PadHaptics(enabled=enabled, gain=gain), HAPTICS_GAIN, "haptics")
+_haptic_base = _pad_table(lambda enabled, gain: PadHaptics(enabled=enabled, gain=gain), HAPTICS_GAIN, "haptics")
+_HAPTIC_EXTRA: Final[dict[str, Callable[[Any], Any]]] = {
+    "vib": _num(*INTENSITY), "trig": _num(*INTENSITY), "rv_on": _bool, "rv_gain": _num(*RV_GAIN), "rv_freq": _num(*RV_FREQ)}
+
+
+def _haptic_pads(v: Any) -> dict[str, PadHaptics]:
+    """A validator for {"*" | MAC: {"enabled", "gain", "vib", "trig", "rv_*"}}: a bad extra field alone falls back to its default."""
+    if not isinstance(v, dict):
+        raise ValueError("expected {pad: {enabled, gain, ...}}")
+    out: dict[str, PadHaptics] = {}
+    for k, raw in v.items():
+        for key, pad in _haptic_base({k: raw}).items():
+            extra: dict[str, Any] = {}
+            for name, check in _HAPTIC_EXTRA.items():
+                if name in raw:
+                    try:
+                        extra[name] = check(raw[name])
+                    except (ValueError, TypeError) as e:
+                        print(f"Settings: haptics {name} for {k!r} ignored ({e})")
+            out[key] = replace(pad, **extra)
+    return out
 
 
 @dataclass(frozen=True, slots=True)

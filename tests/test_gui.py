@@ -119,7 +119,17 @@ S.sender_info[0] = (proto.SENDER_VERSION, 1, 0); win.slow_tick(); assert rp.warn
 S.sender_info[0] = None
 pp.fx_mode.changed.emit("off"); rp.mode.changed.emit("off"); pump(300)
 assert not rp.gain.isVisibleTo(rp) and not rp.warn.isVisibleTo(rp)
-assert "triggers" not in store.get(base) or store.get(base)["triggers"] == {}
+assert store.get(base)["triggers"] == {"rumble": {"on": False, "gain": 60, "freq": 40}}, "an explicit off is kept"
+rp.mode.changed.emit("inherit"); pump(300)
+assert store.get(base)["triggers"] == {}, "as in Settings = no entry"
+row = rp.fb_rows["vib"]
+assert not row.own.isChecked() and not row.row.isEnabled() and row.row.value() == 8, "no own value: the main setting, greyed"
+row.own.setChecked(True); row.row.slider.setValue(3); pump(300)
+assert store.get(base)["feedback"] == {"vib": 3} and row.row.val.text() in ("37,5 %", "37.5 %")
+if os.environ.get("SHOTS"):
+    win.tabs.setCurrentWidget(rp); pump(); win.grab().save(os.path.join(os.environ["SHOTS"], "gui_rumble_page.png"))
+row.own.setChecked(False); pump(300)
+assert store.get(base)["feedback"] == {} and row.row.value() == 8 and not row.row.isEnabled(), "back to inherited"
 assert not pp.trig_adv.is_open(), "trigger response folded until something in it changes"
 ok("trigger effect: modes and their sliders, game rumble, profile, badges, sender warnings")
 click_part("cross"); assert not win.part_page.trig.isVisible()

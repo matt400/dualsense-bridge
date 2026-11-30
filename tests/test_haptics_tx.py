@@ -178,7 +178,9 @@ async def scenarios():
     assert all((b - a) & 0x0F == 1 for a, b in zip(seqs, seqs[1:])), f"one sequence counter for 0x31 and 0x32: {seqs}"
     r.haptics_end()
     c = common(reports(path)[-1])
-    assert c[0] & 0x03 == 0x03 and c[2:4] == bytes([80, 150]) and c[1] == 0x04 and c[44:47] == bytes([9, 8, 7]) and not r.haptics
+    # the PC set the triggers above (power 0 = full): every report now carries the motor power flag too
+    assert c[0] & 0x03 == 0x03 and c[2:4] == bytes([80, 150]) and c[1] == 0x04 | RP.FLAG1_MOTOR_POWER and c[44:47] == bytes([9, 8, 7])
+    assert not r.haptics
     assert not r.write_haptics(rep) and reports(path)[-1][0] == 0x31, "no stream, nothing written"
     r.close()
     ok("stream: setup (twice), no rumble bits in lightbar / trigger / motor reports, motors logged once, normal report at the end")

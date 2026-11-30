@@ -14,10 +14,11 @@ from PySide6.QtWidgets import (QCheckBox, QCompleter, QFrame, QHBoxLayout, QLine
                                QToolButton, QVBoxLayout, QWidget)
 
 import rx_buttons as B
+import rx_fbcfg
 import rx_status as ST
-from proto import RFX_GAIN_MAX, TRIG_AMP_MAX, TRIG_CLICK_MAX, TRIG_CLICK_MIN, TRIG_FORCE_MAX, TRIG_FREQ_MAX, TRIG_START_MAX
-from rx_shape import RUMBLE_LIMITS
-from rx_editor import GYRO_MODES, L3_OF, SHORT, STICK_NAME, STICK_OF, Editor
+from proto import INTENSITY_MAX, RFX_GAIN_MAX, TRIG_AMP_MAX, TRIG_CLICK_MAX, TRIG_CLICK_MIN, TRIG_FORCE_MAX, TRIG_FREQ_MAX, TRIG_START_MAX
+from rx_shape import FEEDBACK_LIMITS, RUMBLE_LIMITS
+from rx_editor import GYRO_MODES, L3_OF, SHORT, STICK_NAME, STICK_OF, Editor, level_text
 from rx_i18n import _
 from rx_qt_style import set_prop
 from rx_qt_icons import pixmap
@@ -37,6 +38,7 @@ FX_MODES = {
 }
 FX_SLIDERS = {"res": ("start", "force"), "click": ("pos", "force"), "vib": ("start", "amp", "freq")}
 RUMBLE_ON = {"inherit": "Jak w profilu pada", "on": "Włączona", "off": "Wyłączona"}
+INHERIT_MAIN = "Jak w ustawieniach"         # the pad profile inherits from Settings -> Haptics and speaker (rx_fbcfg)
 RUMBLE_KEY = {None: "inherit", True: "on", False: "off"}
 
 
@@ -403,8 +405,52 @@ class PartPage(QWidget):
         set_prop(self.fx_warn, "level", level)
 
 
+def _pct(v: float) -> str:
+    """A strength slider's value text."""
+    return f"{round(v)}%"
+
+
+FEEDBACK_ROWS: tuple[tuple[str, str, int, int, Callable[[float], str]], ...] = (
+    ("vib", "Intensywność wibracji (rumble i haptyka)", 0, INTENSITY_MAX, lambda v: level_text(round(v))),
+    ("trig", "Intensywność efektów spustów", 0, INTENSITY_MAX, lambda v: level_text(round(v))),
+    ("haptics", "Siła haptyki gry (HD haptics)", *FEEDBACK_LIMITS["haptics"], _pct),
+    ("speaker", "Głośność głośnika pada", *FEEDBACK_LIMITS["speaker"], _pct),
+)
+
+
+class OverrideRow(QWidget):
+    """A profile's own value of one setting: a check box ("own value") and a slider; unchecked = inherited (shown greyed)."""
+
+    changed = Signal(object)        # int = the profile's own value, None = inherited
+
+    def __init__(self, caption: str, lo: int, hi: int, fmt: Callable[[float], str]) -> None:
+        """Build the check box over the slider (steps of 1 for intensity levels, 5 for percentages)."""
+        super().__init__()
+        self.own = QCheckBox(caption)
+        self.row = SliderRow(_("własna wartość"), lo, hi, 1 if hi <= INTENSITY_MAX else 5, fmt=fmt)
+        lay = _vbox(self)
+        lay.setSpacing(2)
+        lay.addWidget(self.own)
+        lay.addWidget(self.row)
+        self.own.toggled.connect(self._toggled)
+        self.row.changed.connect(lambda v: self.changed.emit(round(v)))
+
+    def show_value(self, own: int | None, inherited: int) -> None:
+        """Show the profile's own value, or the inherited one with the slider disabled (no signals: loading is not an edit)."""
+        self.own.blockSignals(True)
+        self.own.setChecked(own is not None)
+        self.own.blockSignals(False)
+        self.row.set(inherited if own is None else own)
+        self.row.setEnabled(own is not None)
+
+    def _toggled(self, on: bool) -> None:
+        """Own value on: it starts at what was inherited; off: the entry is removed."""
+        self.row.setEnabled(on)
+        self.changed.emit(round(self.row.value()) if on else None)
+
+
 class RumblePage(QWidget):
-    """Game rumble on the triggers (a stand-in for trigger rumble): on / off, strength and frequency, shared by L2 and R2."""
+    """The "Vibration" tab: game rumble on the triggers (on / off, strength, frequency) and the profile's feedback overrides."""
 
     edited = Signal()
 
@@ -430,7 +476,27 @@ class RumblePage(QWidget):
                               "zastępuje efekt spustu, po chwili ciszy efekt wraca. Wspólne dla L2 i R2."), "dim", wrap=True))
         self.warn = label("", wrap=True)
         lay.addWidget(self.warn)
+        lay.addWidget(label(_("SIŁA W TYM PROFILU"), "h2"))
+        self.fb_hint = label("", "dim", wrap=True)
+        lay.addWidget(self.fb_hint)
+        self.fb_rows = {name: OverrideRow(_(caption), lo, hi, fmt) for name, caption, lo, hi, fmt in FEEDBACK_ROWS}
+        for name, row in self.fb_rows.items():
+            row.changed.connect(lambda v, n=name: self._set_feedback(n, v))
+            lay.addWidget(row)
         lay.addStretch(1)
+
+    def _set_feedback(self, name: str, value: int | None) -> None:
+        """A feedback override was switched on / off or moved; switching it off shows the inherited value again."""
+        self.ed.set_feedback(name, value)
+        if value is None:
+            self._show_feedback()
+        self.edited.emit()
+
+    def _show_feedback(self) -> None:
+        """Load the profile's feedback overrides; a value it does not set shows what it inherits (greyed)."""
+        game = self.ed.is_game()
+        for name, row in self.fb_rows.items():
+            row.show_value(self.ed.feedback(name), rx_fbcfg.inherited(self.ed.slot, name, game))
 
     def _set(self, **patch: Any) -> None:
         """Patch the game rumble settings; switching it on / off shows / hides the sliders."""
@@ -451,9 +517,14 @@ class RumblePage(QWidget):
         """Load the game rumble of the edited profile into the widgets."""
         rv = self.ed.rumble_fx()
         game = self.ed.is_game()
-        self.mode.set_items([(k, _(v)) for k, v in RUMBLE_ON.items() if game or k != "inherit"])
+        self.mode.set_items([(k, _(v if game or k != "inherit" else INHERIT_MAIN)) for k, v in RUMBLE_ON.items()])
         self.mode.set_data(RUMBLE_KEY[rv["on"]])
         self._show(rv)
+        self.fb_hint.setText(_("Bez „własnej” wartości profil gry bierze ją z profilu pada, a profil pada z Ustawień "
+                               "(Haptyka i głośnik).") if game else
+                             _("Bez „własnej” wartości działa ustawienie z Ustawień (Haptyka i głośnik). Profile gier mogą "
+                               "je zmienić na czas gry."))
+        self._show_feedback()
 
     def update_caps(self) -> None:
         """A warning when this pad's sender will not apply the rumble (every 400 ms from the window - a cheap read)."""

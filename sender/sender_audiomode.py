@@ -59,6 +59,10 @@ class AudioMode:
         _writer: HidWriter | None
 
         @property
+        def power(self) -> int | None:
+            """The pad's "reduce motor power" byte from the PC, or None."""
+
+        @property
         def hid(self) -> bool:
             """Whether the HID report way works."""
         def _write(self, data: bytes | bytearray | memoryview, kind: str, reused: bool = ..., limit: int = ...,
@@ -214,7 +218,7 @@ class AudioMode:
             return
         self.seq = (self.seq + 1) & BT_SEQ_MASK
         try:
-            self._write(haptics_setup_report(self.seq), KIND_AUDIO)
+            self._write(haptics_setup_report(self.seq, self.power or 0), KIND_AUDIO)
         except (BlockingIOError, InterruptedError):
             pass
         except OSError as e:

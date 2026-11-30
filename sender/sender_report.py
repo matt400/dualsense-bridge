@@ -45,8 +45,13 @@ FLAG2_COMPAT_VIBRATION2: Final = 0x04       # newer pad firmware (like use_vibra
 
 
 # valid_flag1 of the setup report (measured on the real pad, P0: without it nothing vibrates, with valid_flag0 left at 0)
-FLAG1_HAPTICS_SETUP: Final = 0x02 | 0x20 | 0x40
-MOTOR_POWER_AT: Final = 36                  # "reduce motor power" in the common part; the setup report sends 0 = no reduction
+FLAG1_MOTOR_POWER: Final = 0x40            # valid_flag1: the "reduce motor power" byte from this report
+FLAG1_HAPTICS_SETUP: Final = 0x02 | 0x20 | FLAG1_MOTOR_POWER
+# "reduce motor power" in the common part: two 3-bit levels, 0 = full power, each step -12.5 % (7 = 12.5 %). The low nibble
+# is the trigger effects, the high nibble the rumble / haptic actuators (the PS5 "intensity" settings). The receiver sends this
+# byte ready-made (trig3, POWER_FX_AT), so swapping the nibbles here would be the only change if a pad proved them the other way.
+MOTOR_POWER_AT: Final = 36
+MOTOR_POWER_MASK: Final = 0x77
 
 # ---- trigger effects (11 B each) ----
 TRIG_FEEDBACK, TRIG_OFF = 0x21, 0x05        # effects: "Feedback" (resistance from a zone) and off
@@ -62,6 +67,7 @@ OFF_EFFECT: Final = bytes([TRIG_OFF]) + bytes(TRIGGER_LEN - 1)    # the Off effe
 # ---- positions in the trig2 / trig3 packet values (see proto) ----
 L2_EFFECT_AT, R2_EFFECT_AT, EFFECT_FIELDS = 0, 4, 4     # (mode, a, b, c) for L2, then for R2
 RUMBLE_FX_AT = 8                                        # (flags, gain %, frequency Hz) of the game rumble on the triggers
+POWER_FX_AT = 11                                        # the pad's "reduce motor power" byte (MOTOR_POWER_AT), 0 = full power
 TRIG2_LEN: Final = 12
 TRIG3_L2_RAW_AT, TRIG3_R2_RAW_AT, TRIG3_FLAGS_AT = 12, 13, 14
 
@@ -223,27 +229,29 @@ def _bt_report(common: bytearray, seq: int) -> bytes:
     return bytes(report) + crc.to_bytes(CRC_LEN, "little")
 
 
-def haptics_setup_report(seq: int) -> bytes:
+def haptics_setup_report(seq: int, power: int = 0) -> bytes:
     """Build the Bluetooth report that puts the actuators into audio-haptics mode (sent when a haptics stream starts).
 
     Measured on the real pad: valid_flag0 stays 0 (a rumble bit would take the actuators out of audio mode again), valid_flag1
-    carries FLAG1_HAPTICS_SETUP and the motor power byte is 0. Sending it again brought the haptics back every time they were cut.
+    carries FLAG1_HAPTICS_SETUP and the motor power byte (0 = full power). Sending it again brought the haptics back every time
+    they were cut.
 
     Args:
         seq: The report sequence number (only the low 4 bits are used).
+        power: The "reduce motor power" byte (the intensity set on the PC), 0 = no reduction.
 
     Returns:
         The report bytes (78 B).
     """
     common = bytearray(COMMON_LEN)
     common[VALID_FLAG1_AT] = FLAG1_HAPTICS_SETUP
-    common[MOTOR_POWER_AT] = 0
+    common[MOTOR_POWER_AT] = power & MOTOR_POWER_MASK
     return _bt_report(common, seq)
 
 
 def output_report(bt: bool, seq: int, small: int, large: int, v2: bool | None = None,
                   rgb: Sequence[int] | None = None, triggers: tuple[bytes, bytes] | None = None,
-                  haptics: bool = False, leds: tuple[int | None, int | None] = (None, None)) -> bytes:
+                  haptics: bool = False, leds: tuple[int | None, int | None] = (None, None), power: int | None = None) -> bytes:
     """Build the DualSense output report: rumble and (optionally) the lightbar colour, trigger effects and the LEDs.
 
     Layout: a 47-byte "common" part (valid flags, motors, trigger effects, lightbar) is wrapped differently per bus. USB:
@@ -264,6 +272,8 @@ def output_report(bt: bool, seq: int, small: int, large: int, v2: bool | None = 
             reports do not take the actuators out of audio mode, any rumble bit does.
         leds: ``(mute button LED, player LEDs)`` set by the game; None = that LED is left to the kernel driver (its valid flag
             stays clear). Neither flag is a rumble bit, so they are safe in audio mode too.
+        power: The "reduce motor power" byte (rumble / haptics and trigger intensity), or None = left alone. Sent in every
+            report once the PC set it, so the pad cannot drift back to full power after a reconnect.
 
     Returns:
         The report bytes.
@@ -289,6 +299,9 @@ def output_report(bt: bool, seq: int, small: int, large: int, v2: bool | None = 
     if player is not None:
         common[VALID_FLAG1_AT] |= FLAG1_PLAYER_LEDS
         common[PLAYER_LEDS_AT] = player & PLAYER_LEDS_MASK
+    if power is not None:
+        common[VALID_FLAG1_AT] |= FLAG1_MOTOR_POWER
+        common[MOTOR_POWER_AT] = power & MOTOR_POWER_MASK
     if not bt:
         return bytes([USB_REPORT_ID]) + bytes(common) + bytes(USB_PADDING)
     return _bt_report(common, seq)
