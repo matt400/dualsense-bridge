@@ -4,9 +4,9 @@
 
 > **Projekt w trakcie prac (WIP).** To jeszcze nie jest stabilny program: spodziewaj się błędów i zmian łamiących zgodność.
 
-Mostek UDP, który przenosi pady do komputera z Windows przez sieć lokalną: DualSense (PS5), DualShock 4, Xbox,
-Switch Pro i inne. Na PC każdy z nich działa jako wirtualny pad (przez HIDMaestro): DualSense jako DualSense,
-DualShock 4 jako DualShock 4, pozostałe jako pad Xbox 360. Najwięcej daje DualSense: przyciski, gałki, żyroskop,
+Mostek UDP, który przenosi pady do komputera z Windows przez sieć lokalną: DualSense (PS5), DualShock 4, Xbox
+i Switch Pro. Na PC każdy z nich działa jako wirtualny pad (przez HIDMaestro): DualSense jako DualSense,
+DualShock 4 jako DualShock 4, Xbox i Switch Pro jako pad Xbox 360. Najwięcej daje DualSense: przyciski, gałki, żyroskop,
 touchpad, a w drugą stronę wibracje, lightbar, adaptacyjne triggery, haptyka i głośnik.
 
 Pad łączy się przez Bluetooth z **nadajnikiem**, czyli małym urządzeniem z Linuksem w pobliżu, np. Raspberry Pi albo
@@ -42,28 +42,28 @@ Więcej zrzutów: [docs/FUNKCJE.pl.md](docs/FUNKCJE.pl.md#zrzuty-ekranu).
 
 ## Obsługa pada
 
-Co działa z DualSense, a czego jeszcze brakuje; inne pady są w ostatnim wierszu.
+✅ działa · ⚠️ z ograniczeniami · ❌ jeszcze nieobsługiwane · — pad tego nie ma
 
-| Element pada | Status | Uwagi |
-|---|---|---|
-| Przyciski (krzyżyk, kółko, kwadrat, trójkąt, L1/R1, L3/R3, D-pad, Create, Options, PS) | ✅ | remapowanie, profile per pad i per gra |
-| Gałki analogowe | ✅ | remap, deadzone, krzywe, test dryfu |
-| Triggery L2/R2 (wartość analogowa) | ✅ | remapowanie i regulacja progu |
-| Żyroskop i akcelerometr | ✅ | DSU dla emulatorów, celowanie, pochylenie jako gałka, kalibracja |
-| Touchpad (kliknięcie, 2 palce) | ✅ | dotyk w grach albo mysz (kursor, scroll, prawy przycisk) |
-| Bateria i ładowanie | ✅ | poziom, ostrzeżenie, kolor lightbara od baterii |
-| Lightbar | ✅ | kolor własny per pad lub z gry |
-| Wibracje (2 silniki) | ✅ | przez sterownik i HID jednocześnie |
-| Adaptacyjne triggery | ✅ | opór, klik, wibracja; z profilu lub z gry (HIDMaestro) |
-| Haptyka HD (prawdziwa, nie 2 silniki) | ✅ | do włączenia, z dźwięku gry (pad composite HIDMaestro), per pad |
-| Parowanie i wyłączanie pada | ✅ | z okna na PC, bez podchodzenia do sendera |
-| Przycisk mute i jego dioda | ✅ | przycisk trafia na PC jako przycisk mute DualSense, dioda wykonuje to, co ustawi gra / program |
-| Mikrofon | ❌ | |
-| Głośnik | ✅ | do włączenia, dźwięk gry gra na głośniku pada przez Bluetooth (Opus); wymaga libopus na nadajniku, tylko pad master |
-| Gniazdo słuchawkowe | ❌ | |
-| Diody gracza (pod lightbarem) | ✅ | wykonują to, co ustawi gra |
-| DualSense Edge (tylne przyciski, Fn) | ❌ | |
-| DualShock 4, Xbox 360 / One / Series, Switch Pro | ✅ | przyciski, gałki, spusty, wibracje (DualShock 4: także żyroskop i touchpad); wirtualny pad to DS4 / Xbox 360 (HIDMaestro) |
+| Element pada | DualSense | DualShock 4 | Xbox 360 / One / Series | Switch Pro | Uwagi |
+|---|:---:|:---:|:---:|:---:|---|
+| Przyciski (główne, L1/R1, D-pad, menu, PS / Guide) | ✅ | ✅ | ✅ | ✅ | remapowanie, profile per pad i per gra |
+| Gałki analogowe | ✅ | ✅ | ✅ | ✅ | remap, deadzone, krzywe, test dryfu |
+| Triggery L2/R2 (wartość analogowa) | ✅ | ✅ | ✅ | ⚠️ | remapowanie i regulacja progu; w Switch Pro spusty działają tylko zero-jedynkowo |
+| Żyroskop i akcelerometr | ✅ | ✅ | — | ❌ | DSU dla emulatorów, celowanie, pochylenie jako gałka, kalibracja |
+| Touchpad (kliknięcie, 2 palce) | ✅ | ✅ | — | — | dotyk w grach albo mysz (kursor, scroll, prawy przycisk) |
+| Bateria i ładowanie | ✅ | ✅ | ✅ | ✅ | poziom i ostrzeżenie, jeśli sterownik w Linuksie podaje stan baterii |
+| Lightbar | ✅ | ⚠️ | — | — | kolor własny per pad, z gry lub od baterii; DualShock 4 wymaga sterownika `hid-playstation` |
+| Wibracje (2 silniki) | ✅ | ✅ | ✅ | ✅ | DualSense: przez sterownik i HID; pozostałe: przez sterownik w Linuksie |
+| Adaptacyjne triggery | ✅ | — | — | — | opór, klik, wibracja; z profilu lub z gry |
+| Haptyka HD | ✅ | — | — | ❌ | do włączenia, z dźwięku gry, per pad |
+| Głośnik | ✅ | ❌ | — | — | do włączenia, dźwięk gry przez Bluetooth (Opus); wymaga libopus na nadajniku, tylko pad master |
+| Mikrofon | ❌ | — | — | — | |
+| Gniazdo słuchawkowe | ❌ | ❌ | ❌ | — | |
+| Przycisk mute i jego dioda | ✅ | — | — | — | dioda wykonuje to, co ustawi gra / program |
+| Diody gracza | ✅ | — | — | ❌ | wykonują to, co ustawi gra |
+| Dodatki DualSense Edge (tylne przyciski, Fn) | ❌ | — | — | — | |
+| Parowanie i wyłączanie pada | ✅ | ✅ | ✅ | ✅ | z okna na PC, bez podchodzenia do nadajnika |
+| Wirtualny pad w grach | DualSense | DualShock 4 | Xbox 360 | Xbox 360 | przez HIDMaestro |
 
 ## Instalacja
 

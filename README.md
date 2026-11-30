@@ -5,8 +5,8 @@
 > **Work in progress.** This is not a stable program yet: expect bugs and breaking changes.
 
 A UDP bridge that carries game controllers to a Windows PC over the local network: DualSense (PS5), DualShock 4,
-Xbox, Switch Pro and other pads. On the PC each one shows up as a virtual pad (through HIDMaestro): a DualSense as a
-DualSense, a DualShock 4 as a DualShock 4, the rest as an Xbox 360 pad. The DualSense gets the most: buttons, sticks,
+Xbox and Switch Pro. On the PC each one shows up as a virtual pad (through HIDMaestro): a DualSense as a
+DualSense, a DualShock 4 as a DualShock 4, Xbox and Switch Pro as an Xbox 360 pad. The DualSense gets the most: buttons, sticks,
 gyro, touchpad, and in the other direction rumble, the lightbar, adaptive triggers, haptics and the speaker.
 
 A pad connects over Bluetooth to the **sender**, a small Linux device nearby, e.g. a Raspberry Pi or an old phone
@@ -42,28 +42,28 @@ More screenshots: [docs/FEATURES.md](docs/FEATURES.md#screenshots).
 
 ## Pad support
 
-What works from the DualSense and what is still missing; other pads are in the last row.
+✅ works · ⚠️ with limits · ❌ not supported yet · — the pad does not have it
 
-| Pad part | Status | Notes |
-|---|---|---|
-| Buttons (face, L1/R1, L3/R3, D-pad, Create, Options, PS) | ✅ | remapping, per-pad and per-game profiles |
-| Analog sticks | ✅ | remap, deadzones, curves, drift test |
-| Triggers L2/R2 (analog value) | ✅ | remapping and threshold tuning |
-| Gyro and accelerometer | ✅ | DSU for emulators, aiming, tilt as a stick, calibration |
-| Touchpad (click, 2 fingers) | ✅ | touch in games or mouse (cursor, scroll, right button) |
-| Battery and charging | ✅ | level, warning, lightbar colour by battery |
-| Lightbar | ✅ | own colour per pad or the game's colour |
-| Rumble (2 motors) | ✅ | through the driver and HID at the same time |
-| Adaptive triggers | ✅ | resistance, click, vibration; from the profile or from the game (HIDMaestro) |
-| HD haptics (real ones, not 2 motors) | ✅ | opt-in, from the game's audio (HIDMaestro composite pad), per pad |
-| Pairing and switching the pad off | ✅ | from the PC window, no need to walk to the sender |
-| Mute button and its LED | ✅ | the button reaches the PC as the DualSense's mute button, the LED follows what the game / program sets |
-| Microphone | ❌ | |
-| Speaker | ✅ | opt-in, the game's sound plays on the pad's speaker over Bluetooth (Opus); needs libopus on the sender, master pad only |
-| Headphone jack | ❌ | |
-| Player LEDs (under the lightbar) | ✅ | follow what the game sets |
-| DualSense Edge (back buttons, Fn) | ❌ | |
-| DualShock 4, Xbox 360 / One / Series, Switch Pro | ✅ | buttons, sticks, triggers, rumble (DualShock 4: also gyro and touchpad); the virtual pad is a DS4 / Xbox 360 pad (HIDMaestro) |
+| Pad part | DualSense | DualShock 4 | Xbox 360 / One / Series | Switch Pro | Notes |
+|---|:---:|:---:|:---:|:---:|---|
+| Buttons (face, shoulders, D-pad, menu, PS / Guide) | ✅ | ✅ | ✅ | ✅ | remapping, per-pad and per-game profiles |
+| Analog sticks | ✅ | ✅ | ✅ | ✅ | remap, deadzones, curves, drift test |
+| Triggers L2/R2 (analog value) | ✅ | ✅ | ✅ | ⚠️ | remapping and threshold tuning; Switch Pro triggers are on/off only |
+| Gyro and accelerometer | ✅ | ✅ | — | ❌ | DSU for emulators, aiming, tilt as a stick, calibration |
+| Touchpad (click, 2 fingers) | ✅ | ✅ | — | — | touch in games or mouse (cursor, scroll, right button) |
+| Battery and charging | ✅ | ✅ | ✅ | ✅ | level and warning, if the Linux driver reports the battery |
+| Lightbar | ✅ | ⚠️ | — | — | own colour per pad, the game's colour or by battery; DualShock 4 needs the `hid-playstation` driver |
+| Rumble (2 motors) | ✅ | ✅ | ✅ | ✅ | DualSense: through the driver and HID; others: through the Linux driver |
+| Adaptive triggers | ✅ | — | — | — | resistance, click, vibration; from the profile or from the game |
+| HD haptics | ✅ | — | — | ❌ | opt-in, from the game's audio, per pad |
+| Speaker | ✅ | ❌ | — | — | opt-in, game sound over Bluetooth (Opus); needs libopus on the sender, master pad only |
+| Microphone | ❌ | — | — | — | |
+| Headphone jack | ❌ | ❌ | ❌ | — | |
+| Mute button and its LED | ✅ | — | — | — | the LED follows what the game / program sets |
+| Player LEDs | ✅ | — | — | ❌ | follow what the game sets |
+| DualSense Edge extras (back buttons, Fn) | ❌ | — | — | — | |
+| Pairing and switching the pad off | ✅ | ✅ | ✅ | ✅ | from the PC window, no need to walk to the sender |
+| Virtual pad in games | DualSense | DualShock 4 | Xbox 360 | Xbox 360 | through HIDMaestro |
 
 ## Installation
 
