@@ -1,11 +1,12 @@
-# DualSense bridge
+# Controller UDP bridge
 
 [English](README.md) | **Polski**
 
 > **Projekt w trakcie prac (WIP).** To jeszcze nie jest stabilny program: spodziewaj się błędów i zmian łamiących zgodność.
 
-DualSense bridge to mostek UDP dla pada PS5 (DualSense): przenosi pada do komputera z Windows przez sieć lokalną.
-Na PC pad działa jak zwykły DualSense (przez HIDMaestro): przyciski, gałki, żyroskop,
+Mostek UDP, który przenosi pady do komputera z Windows przez sieć lokalną: DualSense (PS5), DualShock 4, Xbox,
+Switch Pro i inne. Na PC każdy z nich działa jako wirtualny pad (przez HIDMaestro): DualSense jako DualSense,
+DualShock 4 jako DualShock 4, pozostałe jako pad Xbox 360. Najwięcej daje DualSense: przyciski, gałki, żyroskop,
 touchpad, a w drugą stronę wibracje, lightbar, adaptacyjne triggery, haptyka i głośnik.
 
 Pad łączy się przez Bluetooth z **nadajnikiem**, czyli małym urządzeniem z Linuksem w pobliżu, np. Raspberry Pi albo
@@ -26,7 +27,7 @@ Na PC jest okno do sterowania wszystkim, także samym padem:
 Więcej zrzutów: [docs/FUNKCJE.pl.md](docs/FUNKCJE.pl.md#zrzuty-ekranu).
 
 ```
-DualSense ──Bluetooth──> nadajnik (sender/) ──sieć, UDP 5005──> PC (receiver/) ──> wirtualny DualSense / DS4 ──> gry
+      Pad ──Bluetooth──> nadajnik (sender/) ──sieć, UDP 5005──> PC (receiver/) ──> wirtualny DualSense / DS4 / Xbox 360 ──> gry
                                                                        └──> serwer DSU (gyro dla emulatorów)
 ```
 
@@ -41,7 +42,7 @@ DualSense ──Bluetooth──> nadajnik (sender/) ──sieć, UDP 5005──>
 
 ## Obsługa pada
 
-Co działa z pada PS5 (DualSense), a czego jeszcze brakuje.
+Co działa z DualSense, a czego jeszcze brakuje; inne pady są w ostatnim wierszu.
 
 | Element pada | Status | Uwagi |
 |---|---|---|
@@ -49,20 +50,20 @@ Co działa z pada PS5 (DualSense), a czego jeszcze brakuje.
 | Gałki analogowe | ✅ | remap, deadzone, krzywe, test dryfu |
 | Triggery L2/R2 (wartość analogowa) | ✅ | remapowanie i regulacja progu |
 | Żyroskop i akcelerometr | ✅ | DSU dla emulatorów, celowanie, pochylenie jako gałka, kalibracja |
-| Touchpad (kliknięcie, 2 palce) | ✅ | dotyk DS4 albo mysz (kursor, scroll, prawy przycisk) |
+| Touchpad (kliknięcie, 2 palce) | ✅ | dotyk w grach albo mysz (kursor, scroll, prawy przycisk) |
 | Bateria i ładowanie | ✅ | poziom, ostrzeżenie, kolor lightbara od baterii |
 | Lightbar | ✅ | kolor własny per pad lub z gry |
 | Wibracje (2 silniki) | ✅ | przez sterownik i HID jednocześnie |
 | Adaptacyjne triggery | ✅ | opór, klik, wibracja; z profilu lub z gry (HIDMaestro) |
-| Haptyka HD (prawdziwa, nie 2 silniki) | ✅ | do włączenia, z dźwięku gry (pad composite HIDMaestro), per pad; wymaga nadajnika v13+ |
+| Haptyka HD (prawdziwa, nie 2 silniki) | ✅ | do włączenia, z dźwięku gry (pad composite HIDMaestro), per pad |
 | Parowanie i wyłączanie pada | ✅ | z okna na PC, bez podchodzenia do sendera |
-| Przycisk mute i jego dioda | ✅ | przycisk trafia na PC jako przycisk mute DualSense, dioda wykonuje to, co ustawi gra / program; wymaga nadajnika v15+ |
+| Przycisk mute i jego dioda | ✅ | przycisk trafia na PC jako przycisk mute DualSense, dioda wykonuje to, co ustawi gra / program |
 | Mikrofon | ❌ | |
-| Głośnik | ✅ | do włączenia, dźwięk gry gra na głośniku pada przez Bluetooth (Opus); wymaga nadajnika v14+ z libopus, tylko pad master |
+| Głośnik | ✅ | do włączenia, dźwięk gry gra na głośniku pada przez Bluetooth (Opus); wymaga libopus na nadajniku, tylko pad master |
 | Gniazdo słuchawkowe | ❌ | |
-| Diody gracza (pod lightbarem) | ✅ | wykonują to, co ustawi gra; wymagają nadajnika v15+ |
+| Diody gracza (pod lightbarem) | ✅ | wykonują to, co ustawi gra |
 | DualSense Edge (tylne przyciski, Fn) | ❌ | |
-| DualShock 4, Xbox 360 / One / Series, Switch Pro | ✅ | przyciski, gałki, spusty, wibracje (DualShock 4: także żyroskop i touchpad); wirtualny pad to DS4 / Xbox 360 (HIDMaestro); wymaga nadajnika v18+ |
+| DualShock 4, Xbox 360 / One / Series, Switch Pro | ✅ | przyciski, gałki, spusty, wibracje (DualShock 4: także żyroskop i touchpad); wirtualny pad to DS4 / Xbox 360 (HIDMaestro) |
 
 ## Instalacja
 
@@ -71,15 +72,16 @@ Co działa z pada PS5 (DualSense), a czego jeszcze brakuje.
 W PowerShellu albo wierszu poleceń:
 
 ```
-git clone https://github.com/matt400/dualsense-bridge
-cd dualsense-bridge\receiver
+git clone https://github.com/matt400/controller-udp-bridge
+cd controller-udp-bridge\receiver
 pip install -r requirements.txt
 python receiver_controller.py --autostart on
 python receiver_controller.py
 ```
 
 - **Wirtualne pady:** [HIDMaestro](https://github.com/hifihedgehog/HIDMaestro) (natywne pady DualSense, DualShock 4
-  i Xbox 360, rozwijany) receiver pobiera i aktualizuje sam (~56 MB, chwilę po pierwszym starcie). HIDMaestro wymaga
+  i Xbox 360, rozwijany) receiver pobiera sam (~56 MB, chwilę po pierwszym starcie), w wersji przypiętej w repo;
+  nowsze przychodzą z aktualizacjami. HIDMaestro wymaga
   **.NET 10** (Ustawienia → Pady proponują instalację) i **uprawnień administratora**, więc receiver uruchamia się jako
   administrator. Okno UAC pojawia się tylko przy pierwszym starcie: potem receiver startuje przez zadanie Harmonogramu
   z najwyższymi uprawnieniami (`DualSenseBridgeAdmin`, autostart tak samo). `--no-elevate` wyłącza samo podnoszenie
@@ -97,8 +99,8 @@ Raspberry Pi OS / Debian / Ubuntu:
 
 ```
 sudo apt install python3 python3-evdev bluez git
-git clone https://github.com/matt400/dualsense-bridge
-cd dualsense-bridge/sender
+git clone https://github.com/matt400/controller-udp-bridge
+cd controller-udp-bridge/sender
 cp sender.example.toml sender.toml
 nano sender.toml                        # odkomentuj i ustaw: host = "IP komputera"
 sudo ./install-service.sh
@@ -115,14 +117,14 @@ Usunięcie usługi: `sudo ./install-service.sh --remove`.
 2. Na padzie przytrzymaj **Create + PS**, aż lightbar zacznie szybko migać.
 3. Przy padzie na liście kliknij **Sparuj**.
 
-Potem wystarczy włączyć pada przyciskiem PS, a połączy się sam. Pojawi się w oknie i w grach jako DualSense.
+Potem wystarczy włączyć pada przyciskiem PS, a połączy się sam. Pojawi się w oknie i w grach.
 Kolejność graczy jest stała: pad 2 nie zostanie graczem 1, nawet gdy włączysz go pierwszy.
 
 ## Pierwsze kroki
 
 - **Skróty pada:** ikona pada w menu bocznym pokazuje wszystkie skróty (np. PS + Share = zrzut ekranu).
-- **Tryb konsoli** (obraz i dźwięk na TV): w Ustawieniach → Tryb konsoli wybierz urządzenia audio TV i PC. Potem
-  dwa naciśnięcia R2 na padzie przełączają ekrany.
+- **Tryb konsoli** (obraz i dźwięk na TV): w Ustawieniach → Tryb konsoli wybierz urządzenia audio TV i PC. Tryb
+  włącza się po połączeniu pada master, a dwa naciśnięcia R2 go przełączają (nie w trakcie gry).
 - **Remapowanie:** kliknij przycisk albo gałkę na rysunku pada w oknie. **Zapisz** zapisuje profil.
 - **Pełny ekran** (F11 albo ikona) to tryb TV: większe okno sterowane padem.
 

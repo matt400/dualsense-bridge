@@ -1,14 +1,15 @@
-# DualSense bridge
+# Controller UDP bridge
 
 **English** | [Polski](README.pl.md)
 
 > **Work in progress.** This is not a stable program yet: expect bugs and breaking changes.
 
-DualSense bridge is a UDP bridge for the PS5 pad (DualSense): it carries the pad to a Windows PC over the local network.
-On the PC the pad shows up as a regular DualSense (through HIDMaestro): buttons, sticks, gyro,
-touchpad, and in the other direction rumble, the lightbar, adaptive triggers, haptics and the speaker.
+A UDP bridge that carries game controllers to a Windows PC over the local network: DualSense (PS5), DualShock 4,
+Xbox, Switch Pro and other pads. On the PC each one shows up as a virtual pad (through HIDMaestro): a DualSense as a
+DualSense, a DualShock 4 as a DualShock 4, the rest as an Xbox 360 pad. The DualSense gets the most: buttons, sticks,
+gyro, touchpad, and in the other direction rumble, the lightbar, adaptive triggers, haptics and the speaker.
 
-The pad connects over Bluetooth to the **sender**, a small Linux device nearby, e.g. a Raspberry Pi or an old phone
+A pad connects over Bluetooth to the **sender**, a small Linux device nearby, e.g. a Raspberry Pi or an old phone
 running postmarketOS. The sender forwards every change of the pad's state to the PC immediately.
 
 I use it together with an HDMI 2.1 AOC cable: picture and sound go from the PC to the TV over the cable, the pad goes
@@ -26,7 +27,7 @@ The PC has a window that controls everything, including from the pad itself:
 More screenshots: [docs/FEATURES.md](docs/FEATURES.md#screenshots).
 
 ```
-DualSense ──Bluetooth──> sender (sender/) ──network, UDP 5005──> PC (receiver/) ──> virtual DualSense / DS4 ──> games
+      Pad ──Bluetooth──> sender (sender/) ──network, UDP 5005──> PC (receiver/) ──> virtual DualSense / DS4 / Xbox 360 ──> games
                                                                         └──> DSU server (gyro for emulators)
 ```
 
@@ -41,7 +42,7 @@ DualSense ──Bluetooth──> sender (sender/) ──network, UDP 5005──>
 
 ## Pad support
 
-What works from the PS5 pad (DualSense) and what is still missing.
+What works from the DualSense and what is still missing; other pads are in the last row.
 
 | Pad part | Status | Notes |
 |---|---|---|
@@ -49,20 +50,20 @@ What works from the PS5 pad (DualSense) and what is still missing.
 | Analog sticks | ✅ | remap, deadzones, curves, drift test |
 | Triggers L2/R2 (analog value) | ✅ | remapping and threshold tuning |
 | Gyro and accelerometer | ✅ | DSU for emulators, aiming, tilt as a stick, calibration |
-| Touchpad (click, 2 fingers) | ✅ | DS4 touch or mouse (cursor, scroll, right button) |
+| Touchpad (click, 2 fingers) | ✅ | touch in games or mouse (cursor, scroll, right button) |
 | Battery and charging | ✅ | level, warning, lightbar colour by battery |
 | Lightbar | ✅ | own colour per pad or the game's colour |
 | Rumble (2 motors) | ✅ | through the driver and HID at the same time |
 | Adaptive triggers | ✅ | resistance, click, vibration; from the profile or from the game (HIDMaestro) |
-| HD haptics (real ones, not 2 motors) | ✅ | opt-in, from the game's audio (HIDMaestro composite pad), per pad; needs sender v13+ |
+| HD haptics (real ones, not 2 motors) | ✅ | opt-in, from the game's audio (HIDMaestro composite pad), per pad |
 | Pairing and switching the pad off | ✅ | from the PC window, no need to walk to the sender |
-| Mute button and its LED | ✅ | the button reaches the PC as the DualSense's mute button, the LED follows what the game / program sets; needs sender v15+ |
+| Mute button and its LED | ✅ | the button reaches the PC as the DualSense's mute button, the LED follows what the game / program sets |
 | Microphone | ❌ | |
-| Speaker | ✅ | opt-in, the game's sound plays on the pad's speaker over Bluetooth (Opus); needs sender v14+ with libopus, master pad only |
+| Speaker | ✅ | opt-in, the game's sound plays on the pad's speaker over Bluetooth (Opus); needs libopus on the sender, master pad only |
 | Headphone jack | ❌ | |
-| Player LEDs (under the lightbar) | ✅ | follow what the game sets; needs sender v15+ |
+| Player LEDs (under the lightbar) | ✅ | follow what the game sets |
 | DualSense Edge (back buttons, Fn) | ❌ | |
-| DualShock 4, Xbox 360 / One / Series, Switch Pro | ✅ | buttons, sticks, triggers, rumble (DualShock 4: also gyro and touchpad); the virtual pad is a DS4 / Xbox 360 pad (HIDMaestro); needs sender v18+ |
+| DualShock 4, Xbox 360 / One / Series, Switch Pro | ✅ | buttons, sticks, triggers, rumble (DualShock 4: also gyro and touchpad); the virtual pad is a DS4 / Xbox 360 pad (HIDMaestro) |
 
 ## Installation
 
@@ -71,16 +72,17 @@ What works from the PS5 pad (DualSense) and what is still missing.
 In PowerShell or Command Prompt:
 
 ```
-git clone https://github.com/matt400/dualsense-bridge
-cd dualsense-bridge\receiver
+git clone https://github.com/matt400/controller-udp-bridge
+cd controller-udp-bridge\receiver
 pip install -r requirements.txt
 python receiver_controller.py --autostart on
 python receiver_controller.py
 ```
 
-- **Virtual pads:** the receiver downloads and updates [HIDMaestro](https://github.com/hifihedgehog/HIDMaestro)
+- **Virtual pads:** the receiver downloads [HIDMaestro](https://github.com/hifihedgehog/HIDMaestro)
   (native DualSense, DualShock 4 and Xbox 360 pads, actively developed) by itself (~56 MB, shortly after the first
-  start). HIDMaestro needs **.NET 10** (Settings → Pads offers to install it) and **administrator rights**, so the
+  start), in the version pinned in the repo; newer versions arrive with updates. HIDMaestro needs **.NET 10**
+  (Settings → Pads offers to install it) and **administrator rights**, so the
   receiver runs as administrator. The UAC prompt appears only on the first start: after that the receiver starts
   through a Task Scheduler task with highest privileges (`DualSenseBridgeAdmin`, same for autostart). `--no-elevate`
   turns off just the elevation (then no virtual pad is created).
@@ -97,8 +99,8 @@ Raspberry Pi OS / Debian / Ubuntu:
 
 ```
 sudo apt install python3 python3-evdev bluez git
-git clone https://github.com/matt400/dualsense-bridge
-cd dualsense-bridge/sender
+git clone https://github.com/matt400/controller-udp-bridge
+cd controller-udp-bridge/sender
 cp sender.example.toml sender.toml
 nano sender.toml                        # uncomment and set: host = "PC's IP"
 sudo ./install-service.sh
@@ -115,15 +117,15 @@ Removing the service: `sudo ./install-service.sh --remove`.
 2. On the pad hold **Create + PS** until the lightbar starts blinking fast.
 3. Click **Pair** next to the pad in the list.
 
-After that just turn the pad on with the PS button and it connects by itself. It appears in the window and in games
-as a DualSense. Player order is fixed: pad 2 won't become player 1, even if you
+After that just turn the pad on with the PS button and it connects by itself. It appears in the window and in games.
+Player order is fixed: pad 2 won't become player 1, even if you
 turn it on first.
 
 ## First steps
 
 - **Pad shortcuts:** the pad icon in the side menu shows all shortcuts (e.g. PS + Share = screenshot).
-- **Console mode** (picture and sound on the TV): in Settings → Console mode pick the TV and PC audio devices. Then
-  pressing R2 twice on the pad switches the screens.
+- **Console mode** (picture and sound on the TV): in Settings → Console mode pick the TV and PC audio devices. The mode
+  turns on when the master pad connects, and pressing R2 twice switches it (not during a game).
 - **Remapping:** click a button or stick on the pad drawing in the window. **Save** stores the profile.
 - **Full screen** (F11 or the icon) is TV mode: a larger window you control with the pad.
 
