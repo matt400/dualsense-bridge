@@ -223,6 +223,13 @@
   with console mode on returns to extend, as does shutting down Windows (Windows remembers the screen layout - without
   this, after a start the picture, including the login screen, would be on the TV only). A display, sound or
   notification command error goes to the log and doesn't stop anything.
+- **Minimise the game from the pad** (console mode only): a double touchpad click (pads without a touchpad - Xbox and
+  others: a double Share / View) minimises the game in the foreground and shows the chosen screen instead
+  (`minimize_target`: the receiver window by default, the desktop or Steam Big Picture); the same double click again
+  brings the game back. It works like Alt+Tab, but to a known window: the target takes the foreground, a game in
+  exclusive fullscreen minimises itself on losing focus, any other one is minimised explicitly. In the touchpad mouse
+  mode a double click stays a mouse double click. Master only by default (Settings → Master → "Minimise the game");
+  if a game crashes when it loses focus, run it borderless.
 - **Master pad** (e.g. when kids are playing): selected features work on one pad only - console mode, system
   actions, long PS, PS in a game / Steam, screenshot, profile change, mouse, sensitivity. Another pad gets a red
   lightbar flash. The master is assigned to the pad (MAC), not to the slot. Quick change: the crown on the pad card or

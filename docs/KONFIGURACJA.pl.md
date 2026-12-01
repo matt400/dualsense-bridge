@@ -53,6 +53,8 @@ Tryb konsoli ma własny plik `receiver/console.json` (obok skryptu). Brak pliku 
 | `startup_mode` | `extend` | ekran przy starcie receivera: `extend` albo `internal` |
 | `auto_on_master` | true | połączenie pada master włącza tryb konsoli |
 | `allowed_apps` | pulpit, Steam, launchery | przełączanie trybu tylko przy tych programach na pierwszym planie; pusta lista = bez blokady |
+| `minimize` | true | przy włączonym trybie podwójne kliknięcie touchpada (bez touchpada: Share / View) minimalizuje / przywraca grę |
+| `minimize_target` | `receiver` | co zastępuje zminimalizowaną grę: `receiver` (okno), `desktop` (pulpit) lub `steam` (Big Picture) |
 | `tv_width`, `tv_height` | 2560, 1440 | rozdzielczość TV po włączeniu trybu (najwyższe odświeżanie dla niej; 0 = bez zmiany) |
 | `tv_scale` | 200 | skalowanie TV w %: 100, 125, 150, 175, 200, 225, 250, 300... (0 = bez zmiany) |
 

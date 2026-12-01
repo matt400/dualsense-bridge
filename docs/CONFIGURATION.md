@@ -53,6 +53,8 @@ defaults (the file is created and fixed, a corrupted one is kept as `console.jso
 | `startup_mode` | `extend` | display at receiver start: `extend` or `internal` |
 | `auto_on_master` | true | connecting the master pad turns console mode on |
 | `allowed_apps` | desktop, Steam, launchers | mode switching only with these programs in the foreground; empty list = no restriction |
+| `minimize` | true | with the mode on, a double touchpad click (no touchpad: Share / View) minimises / restores the game |
+| `minimize_target` | `receiver` | what replaces the minimised game: `receiver` (window), `desktop` or `steam` (Big Picture) |
 | `tv_width`, `tv_height` | 2560, 1440 | TV resolution after turning the mode on (highest refresh rate for it; 0 = unchanged) |
 | `tv_scale` | 200 | TV scaling in %: 100, 125, 150, 175, 200, 225, 250, 300... (0 = unchanged) |
 

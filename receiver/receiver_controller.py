@@ -11,6 +11,7 @@ Files: proto.py (shared), rx_config.py, rx_state.py, rx_buttons.py (remap + rema
        rx_haptics.py (game HD haptics),
        rx_speaker.py (pad speaker),
        rx_console.py + rx_audio.py (console mode: monitor / TV, console.json),
+       rx_minimize.py (console mode: a double touchpad click minimises / restores the game),
        rx_settings.py (settings.json: mouse, master pad), rx_master.py (master pad: permissions, PS + button),
        window: rx_qt.py (window, tray), rx_qt_sidebar.py (the side menu), rx_qt_diag.py + rx_diag.py (the Diagnostics tab and its data),
        rx_qt_screens.py (screen, full screen, placement), rx_qt_pad.py (pad drawing),
