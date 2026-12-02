@@ -67,7 +67,7 @@ ok("overrides: main -> pad profile -> game profile, per value; leaving the game 
 main(trig=0, rv_on=True)
 store.save(A, normalize_profile({"triggers": {"r2": {"mode": "res", "start": 2, "force": 5}}}))
 S.reload_profile(0)
-F.fb[0]["trig"] = (bytes([0x21, 0xFF, 0x03] + [0] * 8), None)
+F.fb[0].trig = (bytes([0x21, 0xFF, 0x03] + [0] * 8), None)
 v = F.trigger_target(0)
 assert v == (*TRIG2_OFF[:11], 0x07, Z, Z, 0), ("trigger intensity off: no profile / game effects, lowest power", v)
 F.reset(0)

@@ -174,9 +174,9 @@ hm_pad._on_output(None, OutPkt(list(data[:10])))
 check(got_fb == [], "too short an output report - no feedback and no exception")
 p.on_fb(motors, rgb)
 f = F.fb[0]
-check((f["large"], f["small"], f["r"], f["g"], f["b"], f["rgb"], f["set"]) == (200, 40, 1, 2, 3, True, True), f"F.game: {f}")
+check((f.large, f.small, f.r, f.g, f.b, f.has_rgb, f.seen) == (200, 40, 1, 2, 3, True, True), f"F.game: {f}")
 p.on_fb(None, (9, 9, 9))
-check((f["large"], f["small"], f["r"]) == (200, 40, 9), "the colour alone does not zero the rumble")
+check((f.large, f.small, f.r) == (200, 40, 9), "the colour alone does not zero the rumble")
 
 # another DLL in the window: pads recreated with it (no restart)
 vpad(hm_dll="C:\\HM")

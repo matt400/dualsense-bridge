@@ -24,7 +24,7 @@ RUMBLE_FX_AT, POWER_FX_AT = 8, 11       # in the 12 profile values: the game rum
 
 def leds_target(i: int) -> tuple[int, int, int] | None:
     """Return the leds packet values for what the game set (flags, mute LED, player LEDs), or None when it set neither."""
-    mute, player = fb[i]["leds"]
+    mute, player = fb[i].leds
     if mute is None and player is None:
         return None
     return ((LEDS_MUTE if mute is not None else 0) | (LEDS_PLAYER if player is not None else 0), mute or 0, player or 0)
@@ -68,7 +68,7 @@ def trigger_target(i: int) -> tuple[Any, ...]:
         vals, game = TRIG2_OFF, NO_GAME_TRIG
     else:
         vals = trigger_values({**S.remap_maps[i]["triggers"], "rumble": rx_fbcfg.rumble(i)})
-        game = fb[i]["trig"] if i < len(fb) else NO_GAME_TRIG
+        game = fb[i].trig if i < len(fb) else NO_GAME_TRIG
     if game_drives(game):
         vals = (*vals[:RUMBLE_FX_AT], 0, 0, 0, 0)
     vals = (*vals[:POWER_FX_AT], rx_fbcfg.power(i))

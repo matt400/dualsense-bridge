@@ -629,7 +629,7 @@ class SelfTest:
         i, net = self.slot, _net()
         wait = SENDER_WATCHDOG_S + 0.7
         f = rx_fbstate.fb[i]
-        rgb = (f["r"], f["g"], f["b"])
+        rgb = (f.r, f.g, f.b)
         F.hold(i, wait + 1.0)                       # our packet must not be refreshed by the feedback thread
         before = len(inbox.watchdog)
         try:

@@ -230,7 +230,7 @@ assert F._target(0, 10.1) == ((0, 0, *idle), True, False), "by battery -> defaul
 R.apply(R.Settings(lightbar=R.LightbarConfig(15, {"aa:bb:cc:dd:ee:ff": R.PadLight("battery", "", True)})))
 val, ours, blink = F._target(0, 10.1)
 assert ours and not blink and val[2:] == LB.battery_rgb(50, 15), val
-F.fb[0].update(set=True, rgb=True, small=1, large=2, r=9, g=9, b=9)
+F.fb[0].seen = True; F.fb[0].has_rgb = True; F.fb[0].small = 1; F.fb[0].large = 2; F.fb[0].r = 9; F.fb[0].g = 9; F.fb[0].b = 9
 S.game = "steam.exe"
 assert F._target(0, 10.1)[0][2:] == LB.battery_rgb(50, 15), "PC colour outside a game (Steam) - colour by battery"
 S.game = "game.exe"
@@ -246,7 +246,7 @@ assert F._target(0, 10.1)[0] == (0, 200, 255, 200, 0), "the master's gold flash 
 F.pulses[0] = None
 R.apply(R.Settings(lightbar=R.LightbarConfig(15, {"aa:bb:cc:dd:ee:ff": R.PadLight("battery", "", False)})))
 assert F._target(0, 10.1)[0] == (1, 2, 9, 9, 9), "blinking off for this pad"
-F.fb[0].update(set=False)
+F.fb[0].seen = False
 S.pad_id[0] = "11:11:11:11:11:11"
 R.apply(R.Settings(lightbar=R.LightbarConfig(15, {"*": R.PadLight("solid", "#ff8800", True)})))
 assert F._target(0, 10.6) == ((0, 0, 255, 136, 0), True, True), "a pad without an entry - the default setting"

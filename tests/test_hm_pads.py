@@ -130,7 +130,7 @@ F.reset(0)
 S.alive[0], S.game = True, "game.exe"                             # the game colour applies only in a game
 ctrl2.OutputReceived.handlers[0](ctrl2, Pkt(rx_hm.HID_OUTPUT, 0x05, [0x03, 0, 0, 90, 200, 255, 10, 0] + [0] * 23))
 f = F.fb[0]
-check(kind == "ds4" and (f["large"], f["small"], f["r"], f["g"], f["b"], f["rgb"]) == (200, 90, 255, 10, 0, True),
+check(kind == "ds4" and (f.large, f.small, f.r, f.g, f.b, f.has_rgb) == (200, 90, 255, 10, 0, True),
       f"game rumble and colour of the DS4 arrive in the slot's feedback: {f}")
 val, ours, _b = F._target(0, time.monotonic())
 check(val == (90, 200, 255, 10, 0) and ours, f"to the sender: game rumble and colour {val}")
@@ -204,7 +204,7 @@ pad, _label = rx_vpad.create_pad(0)
 import rx_feedback as F                                               # noqa: E402
 F.reset(0)
 pad.on_fb((180, 20), (5, 6, 7))
-check((F.fb[0]["large"], F.fb[0]["small"]) == (180, 20), "the DS4's rumble reaches the game feedback of its slot")
+check((F.fb[0].large, F.fb[0].small) == (180, 20), "the DS4's rumble reaches the game feedback of its slot")
 vpad(mirror=False)
 S.pad_kind[0] = (PK_XBOX, PF_RUMBLE)
 check(rx_vpad.create_pad(0)[1] == "ds5", "mirror off: an Xbox pad gets a DualSense")

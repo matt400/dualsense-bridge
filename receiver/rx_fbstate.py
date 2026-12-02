@@ -2,15 +2,19 @@
 
 The per-slot lists (what the game set, what was sent last, active confirmation pulses), the timing constants, the pulse
 table and the type aliases. Lists are filled in place by rx_feedback.init(), so every module holding a reference sees the
-same objects. No logic and no imports from the rest of the receiver: rx_feedback and rx_fbtrig both build on it.
+same objects. ``FeedbackState`` also owns the game-rumble timing (how often the game sends motor reports, when a rumble it
+stopped driving expires). No imports from the rest of the receiver: rx_feedback and rx_fbtrig both build on it.
+
+Threads: the virtual pad backend's output thread writes a FeedbackState (rx_feedback.game), the feedback thread reads it.
+Every compound value (the colour, trig, leds) is replaced as a whole, never changed in place, so a reader sees a consistent one.
 """
 from __future__ import annotations
 
 import threading
 from collections.abc import Callable, Sequence
+from dataclasses import dataclass
 from typing import Any, Final, TypeAlias
 
-FeedbackState: TypeAlias = dict[str, Any]           # what the game set for one slot (see init())
 Trig: TypeAlias = tuple[bytes | None, bytes | None]   # the game's trigger effects (L2, R2); None = not set
 Pulse: TypeAlias = tuple[float, int, int, tuple[int, int, int] | None]   # (end, small, large, colour | None)
 SendFeedback: TypeAlias = Callable[[int, tuple[int, int, int, int, int]], None]
@@ -39,6 +43,106 @@ GAME_RUMBLE_GAP_S: Final = 0.25    # the game still sends reports (colour, trigg
 RUMBLE_REFRESH_S: Final = 0.5         # while rumbling: refreshes the timeout on the sender
 IDLE_REFRESH_S: Final = 5.0           # at rest: a lost packet will not leave a wrong lightbar colour
 PCT_MAX: Final = 100                  # a battery level above this means "unknown"
+
+@dataclass(slots=True, eq=False)
+class FeedbackState:
+    """What the game set on one slot's virtual pad: motors, lightbar colour, trigger effects, LEDs, and the timing of its rumble.
+
+    Attributes:
+        small: The right (weak) motor the game set, 0..255.
+        large: The left (strong) motor, 0..255.
+        r: The lightbar red the game set (valid with ``has_rgb``).
+        g: Green.
+        b: Blue.
+        seen: The game has sent something since the virtual pad was created (before that the pad gets no game motors).
+        has_rgb: The game has set a lightbar colour.
+        note: The first game colour is still to be logged.
+        t: When the last motor report came (monotonic; 0 = none yet).
+        dt: The game's usual interval between motor reports (smoothed; 0 = not known yet).
+        t_other: When the last game report without motors came (colour / triggers only).
+        trig: The game's trigger effects (L2, R2), raw 11 B or None.
+        trig_owner: The program that set them (the foreground game at that moment), or None.
+        trig_note: The first game trigger effects are still to be logged.
+        leds: The game's (mute LED, player LEDs), None = not set.
+    """
+
+    small: int = 0
+    large: int = 0
+    r: int = 0
+    g: int = 0
+    b: int = 0
+    seen: bool = False
+    has_rgb: bool = False
+    note: bool = False
+    t: float = 0.0
+    dt: float = 0.0
+    t_other: float = 0.0
+    trig: Trig = NO_GAME_TRIG
+    trig_owner: str | None = None
+    trig_note: bool = False
+    leds: Leds = NO_LEDS
+
+    def clear(self) -> None:
+        """Forget everything the game set (a new / removed virtual pad in the slot)."""
+        self.small = self.large = 0
+        self.seen = self.has_rgb = self.note = self.trig_note = False
+        self.t = self.dt = self.t_other = 0.0
+        self.trig, self.trig_owner, self.leds = NO_GAME_TRIG, None, NO_LEDS
+
+    @property
+    def rumbling(self) -> bool:
+        """Whether the game's motors are on."""
+        return bool(self.large or self.small)
+
+    def stop_rumble(self) -> bool:
+        """Set the game's motors to 0; True when they were on."""
+        was = self.rumbling
+        self.large = self.small = 0
+        return was
+
+    def note_motors(self, now: float) -> None:
+        """Record a motor report from the game at ``now`` and learn how often the game sends them.
+
+        The interval feeds stale_limit. A gap longer than GAME_RUMBLE_STALE_S is not a sample (the game was quiet, a menu, a
+        reset) - it would stretch the timeout for the next drive. dt = 0 means not known yet (after reset / start).
+        """
+        gap = now - self.t
+        if self.t > 0.0 and 0.0 < gap < GAME_RUMBLE_STALE_S:
+            self.dt = gap if self.dt <= 0.0 else self.dt + GAME_RUMBLE_DT_ALPHA * (gap - self.dt)
+        self.t = now
+
+    def stale_limit(self) -> float:
+        """Return how long game rumble may go without a motor report before it is stopped.
+
+        A game that sends a report every frame (16 ms) has stopped driving the rumble after a few missed frames, so waiting
+        the full GAME_RUMBLE_STALE_S only leaves the pad vibrating in the menu. GAME_RUMBLE_STALE_FRAMES of the game's own
+        interval, kept within [GAME_RUMBLE_STALE_MIN_S, GAME_RUMBLE_STALE_S]: a game (or Steam Input) that sends only on a
+        change has long intervals and keeps the full timeout, an unknown interval too.
+        """
+        if self.dt <= 0.0:
+            return GAME_RUMBLE_STALE_S
+        return min(GAME_RUMBLE_STALE_S, max(GAME_RUMBLE_STALE_MIN_S, GAME_RUMBLE_STALE_FRAMES * self.dt))
+
+    def rumble_deadline(self) -> float:
+        """When the current game rumble expires without a new motor report (monotonic)."""
+        return self.t + self.stale_limit()
+
+    def rumble_expired(self, now: float) -> str | None:
+        """Return the reason (for the log) when game rumble is on but the game stopped driving it, else None.
+
+        The game sends only other reports (colour, triggers) - a menu; or no motor reports for stale_limit (a menu that
+        sends nothing, the game ended / hung / minimised without "motors 0"). Both use the adaptive limit, GAP at most.
+        """
+        if not self.rumbling:
+            return None
+        limit = self.stale_limit()
+        gap = min(GAME_RUMBLE_GAP_S, limit)
+        if self.t_other - self.t > gap:
+            return f"game reports without motors for {gap:.2f}s"
+        if now - self.t > limit:
+            return f"no rumble report from the game for {limit:.2f}s"
+        return None
+
 
 # confirmations on the pad: (time s, small rumble, large rumble, lightbar colour | None = colour unchanged)
 PULSES: Final[dict[str, Pulse]] = {

@@ -45,12 +45,12 @@ end = time.monotonic() + 2
 while rx_vpad.outs[0] is None and time.monotonic() < end:
     time.sleep(0.01)
 hm.pads[-1].on_fb((200, 100), (255, 0, 0))          # game (HIDMaestro output report): rumble 200/100, red lightbar
-check(F.fb[0]["set"] and F.fb[0]["large"] == 200, "game feedback stored")
+check(F.fb[0].seen and F.fb[0].large == 200, "game feedback stored")
 S.ignore_until[0] = 0.0
 feed(T_BYE, 0)                                       # pad disconnected -> virtual pad removed
 t.join(2)
 check(not t.is_alive() or rx_vpad.outs[0] is None, "virtual pad removed")
-check(not F.fb[0]["set"] and F.fb[0]["large"] == F.fb[0]["small"] == 0,
+check(not F.fb[0].seen and F.fb[0].large == F.fb[0].small == 0,
       f"after the virtual pad is removed the slot keeps no game rumble: {F.fb[0]}")
 S.ignore_until[0] = 0.0
 state(0)                                             # the next pad in the slot, before its virtual pad is created

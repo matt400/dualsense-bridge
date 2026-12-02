@@ -154,16 +154,16 @@ F.pulse(0, "mouse"); time.sleep(0.35)
 vals = [v for _, _, v in fsent[n0:]]
 assert vals[0] == (0, 150, 0, 90, 255) and vals[-1] == (0, 0, *C.IDLE_RGB), vals
 S.game = "game.exe"                    # the PC colour applies only in a game
-F.fb[0].update(set=True, rgb=True, small=10, large=20, r=1, g=2, b=3, t=time.monotonic()); F.fb_event.set(); time.sleep(0.05)
+F.fb[0].seen = True; F.fb[0].has_rgb = True; F.fb[0].small = 10; F.fb[0].large = 20; F.fb[0].r = 1; F.fb[0].g = 2; F.fb[0].b = 3; F.fb[0].t = time.monotonic(); F.fb_event.set(); time.sleep(0.05)
 F.pulse(0, "up"); time.sleep(0.2)
 vals = [v for _, _, v in fsent]
 assert (160, 0, 1, 2, 3) in vals and vals[-1] == (10, 20, 1, 2, 3), vals[-3:]
 ok("confirmations: pulse over the game colour, back to the game / idle colour")
-F.fb[0]["t"] = time.monotonic()
+F.fb[0].t = time.monotonic()
 for exe, want in (("steam.exe", C.IDLE_RGB), ("explorer.exe", C.IDLE_RGB), ("game.exe", (1, 2, 3)), (None, C.IDLE_RGB)):
     S.game = exe; F.fb_event.set(); time.sleep(0.05)
     assert fsent[-1][2][2:] == tuple(want), (exe, fsent[-1])
-F.fb[0].update(small=0, large=0)
+F.fb[0].small = 0; F.fb[0].large = 0
 ok("PC colour (Steam) outside a game skipped - own colour; in a game the game colour; back in the game = the game colour at once")
 
 # ---------- DS4 and DSU reports still work ----------

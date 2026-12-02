@@ -26,19 +26,19 @@ check(rx_hm.parse_output(0x02, bytearray([0, 0x11]) + bytearray(45)) == (None, N
 
 # ---------- F.game: LEDs are stored, merged, wake the thread only on a change ----------
 F.reset(0)
-check(F.fb[0]["leds"] == F.NO_LEDS and F.leds_target(0) is None, "start: the game set nothing")
+check(F.fb[0].leds == F.NO_LEDS and F.leds_target(0) is None, "start: the game set nothing")
 F.fb_event.clear()
 F.game(0, leds=(MUTE_ON, None))
-check(F.fb_event.is_set() and F.fb[0]["leds"] == (MUTE_ON, None), "the mute LED from the game wakes the thread")
+check(F.fb_event.is_set() and F.fb[0].leds == (MUTE_ON, None), "the mute LED from the game wakes the thread")
 check(F.leds_target(0) == (LEDS_MUTE, MUTE_ON, 0), "packet: only the mute flag")
 F.fb_event.clear()
 F.game(0, leds=(MUTE_ON, None))
 check(not F.fb_event.is_set(), "the same report (games repeat them every frame) does not wake the thread")
 F.game(0, leds=(None, 0x0A))
-check(F.fb[0]["leds"] == (MUTE_ON, 0x0A) and F.leds_target(0) == (LEDS_MUTE | LEDS_PLAYER, MUTE_ON, 0x0A), "None leaves the other LED")
+check(F.fb[0].leds == (MUTE_ON, 0x0A) and F.leds_target(0) == (LEDS_MUTE | LEDS_PLAYER, MUTE_ON, 0x0A), "None leaves the other LED")
 check(F.fb_event.is_set(), "player LEDs wake the thread")
 F.game(0, large=10, small=10)
-check(F.fb[0]["leds"] == (MUTE_ON, 0x0A), "a report with motors and no LEDs does not clear them")
+check(F.fb[0].leds == (MUTE_ON, 0x0A), "a report with motors and no LEDs does not clear them")
 
 # ---------- leds_tick: sender info gate, repeats, refresh, reset ----------
 sent = []
@@ -63,7 +63,7 @@ check(len(sent) == 4, "after leds_sent is cleared (the pad disconnected) the val
 F.reset(0)
 n = len(sent)
 F.leds_tick(0, 120.0, send)
-check(len(sent) == n and F.fb[0]["leds"] == F.NO_LEDS, "reset (new virtual pad): the game set nothing, nothing goes out")
+check(len(sent) == n and F.fb[0].leds == F.NO_LEDS, "reset (new virtual pad): the game set nothing, nothing goes out")
 
 # ---------- the thread: LEDs go out through the send_leds callback, a dead pad forgets what was sent ----------
 import threading
