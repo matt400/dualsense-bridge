@@ -513,8 +513,8 @@ EN: Final[dict[str, str]] = {
     "nadajnik: najnowsza wersja": "sender: latest version",
     "nadajnik: zaktualizowany, uruchamia się od nowa": "sender: updated, restarting",
     "nadajnik: folder na telefonie to nie klon git - na telefonie: "
-    "git clone https://github.com/matt400/dualsense-bridge i doas ./install-service.sh z nowego folderu":
-        "sender: the folder on the phone is not a git clone - on the phone: git clone https://github.com/matt400/dualsense-bridge "
+    "git clone https://github.com/matt400/controller-udp-bridge i doas ./install-service.sh z nowego folderu":
+        "sender: the folder on the phone is not a git clone - on the phone: git clone https://github.com/matt400/controller-udp-bridge "
         "and doas ./install-service.sh from the new folder",
     "nadajnik: brak git na telefonie (doas apk add git)": "sender: git missing on the phone (doas apk add git)",
     "nadajnik: git pull nie powiódł się (szczegóły w logu na telefonie)": "sender: git pull failed (details in the phone log)",
@@ -529,8 +529,8 @@ EN: Final[dict[str, str]] = {
     "Czekam na nadajnik… {n} s": "Waiting for the sender… {n} s",
     "Instalacja bibliotek (pip) trwa zbyt długo - uruchom update.bat":
         "Installing libraries (pip) is taking too long - run update.bat",
-    "Folder nie jest repozytorium git (pobrany jako ZIP?) - sklonuj: git clone https://github.com/matt400/dualsense-bridge":
-        "The folder is not a git repository (downloaded as ZIP?) - clone it: git clone https://github.com/matt400/dualsense-bridge",
+    "Folder nie jest repozytorium git (pobrany jako ZIP?) - sklonuj: git clone https://github.com/matt400/controller-udp-bridge":
+        "The folder is not a git repository (downloaded as ZIP?) - clone it: git clone https://github.com/matt400/controller-udp-bridge",
     "Nie znaleziono git - zainstaluj Git for Windows (git-scm.com)": "git not found - install Git for Windows (git-scm.com)",
     "git pull nie powiódł się: {msg}": "git pull failed: {msg}",
     "Masz najnowszą wersję": "You have the latest version",

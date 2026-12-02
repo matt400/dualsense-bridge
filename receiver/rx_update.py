@@ -62,7 +62,7 @@ SENDER_TEXT: Final = {
     UPD_NO_CHANGE: "nadajnik: najnowsza wersja",
     UPD_DONE: "nadajnik: zaktualizowany, uruchamia się od nowa",
     UPD_NOT_GIT: "nadajnik: folder na telefonie to nie klon git - na telefonie: "
-                 "git clone https://github.com/matt400/dualsense-bridge i doas ./install-service.sh z nowego folderu",
+                 "git clone https://github.com/matt400/controller-udp-bridge i doas ./install-service.sh z nowego folderu",
     UPD_NO_GIT: "nadajnik: brak git na telefonie (doas apk add git)",
     UPD_FAILED: "nadajnik: git pull nie powiódł się (szczegóły w logu na telefonie)",   # an older sender without a reason
     UPD_RUNNING: "nadajnik jeszcze pobiera aktualizację - jego wersję zobaczysz przy „Nadajnik online”",
@@ -219,7 +219,7 @@ def update(root: str = ROOT, git: str | None = None, pip: bool = True, progress:
     report = progress or (lambda _pct: None)
     if not os.path.isdir(os.path.join(root, ".git")):
         return Result(False, False, _("Folder nie jest repozytorium git (pobrany jako ZIP?) - sklonuj: "
-                                      "git clone https://github.com/matt400/dualsense-bridge"))
+                                      "git clone https://github.com/matt400/controller-udp-bridge"))
     git = git or gitupdate.find_git()
     if git is None:
         return Result(False, False, _("Nie znaleziono git - zainstaluj Git for Windows (git-scm.com)"))

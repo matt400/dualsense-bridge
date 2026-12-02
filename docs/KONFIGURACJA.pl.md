@@ -86,7 +86,7 @@ Zmiany wymagają klucza HMAC po obu stronach i protokołu v3; bez nich nadajnik 
 ## Aktualizacja
 
 Aktualizacja: przycisk **Aktualizuj** w oknie (albo w menu ikony w zasobniku) aktualizuje **obie strony**:
-- receiver: `git pull` w folderze `dualsense-bridge`, przy zmianie `requirements.txt` także `pip install`;
+- receiver: `git pull` w folderze repozytorium, przy zmianie `requirements.txt` także `pip install`;
 - nadajnik: dostaje polecenie, robi `git pull` na nadajniku (jako właściciel folderu, także z usługi root)
   i sam uruchamia się od nowa;
 - okno czeka na wynik nadajnika (do 20 s, z odliczaniem), pokazuje oba wyniki i restartuje receiver;
@@ -98,7 +98,7 @@ Wersja (commit i data) jest w nagłówku okna obok nazwy, a wersja nadajnika prz
 pojawia się pasek z informacją (przycisk **Aktualizuj** jest w menu bocznym), gdy:
 - na GitHubie jest nowsza wersja - „Dostępna aktualizacja: 3 zmiany - tytuł najnowszej” (okno sprawdza to w tle
   20 s po starcie i co 30 min, bez pobierania kodu i bez okna logowania; raz też powiadomienie z zasobnika);
-- nadajnik ma inną wersję niż receiver - „Nadajnik ma inną wersję (…) niż receiver (…)”. Wymaga klonów git po obu stronach (`git clone https://github.com/matt400/dualsense-bridge`, na nadajniku potem
+- nadajnik ma inną wersję niż receiver - „Nadajnik ma inną wersję (…) niż receiver (…)”. Wymaga klonów git po obu stronach (`git clone https://github.com/matt400/controller-udp-bridge`, na nadajniku potem
 `install-service.sh` z tego folderu) oraz Git for Windows.
 Ustawienia i profile (`console.json`, `settings.json`, `remap.json`, `sender.toml`, `slots.json`) zostają nietknięte,
 a po pobraniu nowej wersji receiver i tak robi ich kopię (Ustawienia → Kopie) - na wypadek, gdyby nowa wersja przy
@@ -109,7 +109,7 @@ forka albo klonu przez SSH: usługa nadajnika działa jako root i nie ma Twojego
 `Could not read from remote repository`. Wtedy jednorazowo na nadajniku, jako zwykły użytkownik (bez `sudo` / `doas`):
 
 ```
-cd dualsense-bridge/sender
+cd controller-udp-bridge/sender
 ./setup-update-key.sh      # tworzy klucz tylko do odczytu w .git/ i wypisuje, co wkleić na GitHubie
 ./setup-update-key.sh      # po dodaniu klucza: sprawdza dostęp (wypisuje "OK - the sender can reach ...")
 ```
