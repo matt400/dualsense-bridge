@@ -96,6 +96,17 @@ def fake_hm(pad=FakePad):
     return hm
 
 
+def mem_copy():
+    """A stand-in for rx_hm's IL memcopy delegate: (bytes-like "memory", address, capacity) -> bytes copied; counts its calls."""
+    def copy(mem, ptr, cap):
+        copy.calls += 1
+        n = min(len(mem), cap)
+        ctypes.memmove(ptr, bytes(mem[:n]), n)
+        return n
+    copy.calls = 0
+    return copy
+
+
 def no_hm(err="no DLL", **flags):
     """Make rx_hm.get() raise HMError(err) - HIDMaestro cannot load (flags: missing / need_dotnet)."""
     def get(cfg_path=""):

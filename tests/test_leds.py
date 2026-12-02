@@ -12,7 +12,7 @@ from proto import LEDS_MUTE, LEDS_PLAYER, MUTE_BIT, MUTE_ON, MUTE_PULSE, T_FB, T
 
 from chk import check, fails                                  # noqa: E402  (shared helper, tests/chk.py)
 
-# ---------- parse_leds / out_used: the bytes of hid-playstation's struct dualsense_output_report_common ----------
+# ---------- parse_leds: the bytes of hid-playstation's struct dualsense_output_report_common ----------
 data = bytearray(47)
 check(rx_hm.parse_leds(0x02, data) is None, "without validity flags no LED changes")
 data[1], data[8], data[43] = 0x01, 2, 0x15
@@ -22,8 +22,6 @@ check(rx_hm.parse_leds(0x02, data) == (None, 0x15), "flaga 0x10 = diody gracza (
 data[1] = 0x11 | 0x04
 check(rx_hm.parse_leds(0x02, data) == (2, 0x15), "both flags (together with the lightbar colour)")
 check(rx_hm.parse_leds(0x05, data) is None and rx_hm.parse_leds(0x02, data[:46]) is None, "another report / too short: ignored")
-check(rx_hm.out_used(0, 0x01) == (8,) and rx_hm.out_used(0, 0x10) == (43,) and rx_hm.out_used(0, 0x11) == (8, 43), "out_used reads only the flagged bytes")
-check(rx_hm.out_used(0, 0x04) == (44, 45, 46) and rx_hm.out_used(0, 0) == (), "colour bytes as before, nothing without flags")
 check(rx_hm.parse_output(0x02, bytearray([0, 0x11]) + bytearray(45)) == (None, None, None), "the LEDs do not pose as motors, colour or triggers")
 
 # ---------- F.game: LEDs are stored, merged, wake the thread only on a change ----------

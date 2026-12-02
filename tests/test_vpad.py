@@ -153,25 +153,22 @@ check(rx_hm.parse_output(0x02, tdata) == (None, None, (bytes(tdata[21:32]), None
       "parse_output: L2 effect with the 0x08 flag, R2 without the flag = None")
 tdata[0] = 0x0C
 check(rx_hm.parse_output(0x02, tdata)[2] == (bytes(tdata[21:32]), bytes(tdata[10:21])), "both triggers (0x04 = R2, 0x08 = L2)")
-class NetArray(list):              # .NET array: every element read is a call through pythonnet
-    reads = 0
-    def __getitem__(self, k):
-        NetArray.reads += 1
-        return list.__getitem__(self, k)
 class OutPkt:
     Source, ReportId = rx_hm.HID_OUTPUT, rx_hm.OUT_REPORT
     def __init__(self, raw):
-        self.Data = types.SimpleNamespace(ToArray=lambda: NetArray(raw))
-hm_pad, got_fb = object.__new__(rx_hm.Pad), []
-hm_pad.on_fb = lambda m, c, t: got_fb.append((m, c, t))
+        self.Data = bytes(raw)
+class OutEvent:
+    def __iadd__(self, h): return self
+    def __isub__(self, h): return self
+got_fb, copy = [], mem_copy()
+hm_pad = rx_hm.Pad(types.SimpleNamespace(IntPtr=int, submit_fn=lambda c, p, n: None, mem_copy=lambda: copy),
+                   types.SimpleNamespace(OutputReceived=OutEvent(), Dispose=lambda: None), lambda m, c, t: got_fb.append((m, c, t)))
 hm_pad._on_output(None, OutPkt(list(data) + [0] * 16))
-check(got_fb == [((200, 40), (1, 2, 3), None)] and NetArray.reads <= len(rx_hm.OUT_BASE) + len(rx_hm.OUT_RGB),
-      f"HIDMaestro output: only the needed bytes ({NetArray.reads} reads) - {got_fb}")
+check(got_fb == [((200, 40), (1, 2, 3), None)] and copy.calls == 1, f"HIDMaestro output: one copy call per packet - {got_fb}")
 got_fb.clear()
-NetArray.reads = 0
 hm_pad._on_output(None, OutPkt(list(tdata) + [0] * 16))
-check(got_fb == [(None, None, (bytes(tdata[21:32]), bytes(tdata[10:21])))] and NetArray.reads == 4 + 22,
-      f"HIDMaestro output: trigger bytes read only with the flag ({NetArray.reads} reads)")
+check(got_fb == [(None, None, (bytes(tdata[21:32]), bytes(tdata[10:21])))] and copy.calls == 2,
+      f"HIDMaestro output: trigger effects from the same copy ({got_fb})")
 got_fb.clear()
 hm_pad._on_output(None, OutPkt(list(data[:10])))
 check(got_fb == [], "too short an output report - no feedback and no exception")

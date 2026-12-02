@@ -95,11 +95,12 @@ class Ctrl:
 class Pkt:
     def __init__(self, source, rid, data):
         self.Source, self.ReportId = source, rid
-        self.Data = types.SimpleNamespace(ToArray=lambda: list(data))
+        self.Data = bytes(data)              # HMOutputPacket.Data: a ReadOnlyMemory<byte>, read by the memcopy delegate
 
 
 sent = []
-backend = types.SimpleNamespace(IntPtr=int, submit_fn=lambda c, p, n: sent.append(ctypes.string_at(p, n)))
+copy = mem_copy()
+backend = types.SimpleNamespace(IntPtr=int, submit_fn=lambda c, p, n: sent.append(ctypes.string_at(p, n)), mem_copy=lambda: copy)
 fb = []
 ctrl = Ctrl()
 pad = rx_hm.DS4Pad(backend, ctrl, lambda *a: fb.append(a))
@@ -113,6 +114,7 @@ h(ctrl, Pkt(rx_hm.HID_OUTPUT, 0x05, [0x03, 0, 0, 40, 200, 1, 2, 3] + [0] * 23))
 h(ctrl, Pkt(rx_hm.HID_OUTPUT, 0x05, [1, 2]))
 h(ctrl, Pkt(rx_hm.XINPUT_OUTPUT, 0, [0, 8, 9, 9, 0]))
 check(fb == [((200, 40), (1, 2, 3))], f"DS4: rumble + lightbar from 0x05 only, short / other reports ignored {fb}")
+check(copy.calls == 2, f"DS4: one copy call per HID packet, the XInput one is not read ({copy.calls})")
 pad.close()
 check(ctrl.disposed and not ctrl.OutputReceived.handlers, "DS4: close unsubscribes and disposes")
 
@@ -120,7 +122,7 @@ check(ctrl.disposed and not ctrl.OutputReceived.handlers, "DS4: close unsubscrib
 import time  # noqa: E402
 import rx_feedback as F  # noqa: E402
 ctrl2 = Ctrl()
-quiet = types.SimpleNamespace(IntPtr=int, submit_fn=lambda c, p, n: None)
+quiet = types.SimpleNamespace(IntPtr=int, submit_fn=lambda c, p, n: None, mem_copy=mem_copy)
 ds4_backend = types.SimpleNamespace(create_ds4=lambda slot, on_fb: rx_hm.DS4Pad(quiet, ctrl2, on_fb))
 ds4, kind = rx_vpad._hm_pad(ds4_backend, 0, PK_DS4)
 F.init()
