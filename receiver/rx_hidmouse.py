@@ -69,7 +69,8 @@ class Device:
 
 
 device: Device | None = None           # set and cleared only by the thread
-error = ""                             # why the last create failed ("" = none); cleared by a settings change
+error = ""                             # why the last create failed ("" = none)
+_failed_at: tuple[int, int, float | None] | None = None   # rx_vpad.attempt() of that failure: tried again once it changes
 queue: deque[Report] = deque()         # reports waiting for the thread (append / popleft are thread-safe)
 _lock = threading.Lock()               # buttons and the wheel remainders: the network and gyro threads both send
 _buttons = 0                           # the mask the device was last told to hold
@@ -164,9 +165,13 @@ def _release_sendinput() -> None:
 
 
 def sync() -> None:
-    """Create the device once a pad is connected (one failure stops further tries until a settings change)."""
-    global device, error
-    if device is not None or error or not any(S.alive):
+    """Create the device once a pad is connected.
+
+    A failure is tried again like a virtual pad's (rx_vpad.attempt): on a pad's next connection, after retry_failed() or with
+    another DLL - not on every round, so the log gets one warning per attempt.
+    """
+    global device, error, _failed_at
+    if device is not None or not any(S.alive) or (error and _failed_at == rx_vpad.attempt()):
         return
     backend = rx_vpad.hm_backend()
     if backend is None:
@@ -174,11 +179,12 @@ def sync() -> None:
     try:
         d = create(backend)
     except Exception as e:  # noqa: BLE001 - any HIDMaestro / .NET failure: SendInput stays
-        error = rx_hm.describe_error(e)
+        error, _failed_at = rx_hm.describe_error(e), rx_vpad.attempt()
         ev.warn(_("Mysz ze sterownika niedostępna - kursor przez SendInput (nie działa m.in. na oknie UAC): {why}").format(why=error))
         return
     _release_sendinput()
     queue.clear()
+    error, _failed_at = "", None
     device = d
     print("Mouse -> HIDMaestro HID mouse")
 

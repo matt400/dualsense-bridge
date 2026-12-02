@@ -263,6 +263,15 @@ def _note_hm(text: str) -> None:
         print(f"HIDMaestro unavailable: {text}")
 
 
+def attempt() -> tuple[int, int, float | None]:
+    """What a HIDMaestro device attempt depends on: (gen, retry_gen, the newest pad connection).
+
+    The receiver's own devices (rx_hidmouse, rx_ptp) keep this with a failed create and try again once it changes - the same
+    rule as the virtual pads: another DLL, retry_failed() (a download or a .NET install finished) or a pad that connects.
+    """
+    return gen, retry_gen, max((t for t in S.connected_at if t is not None), default=None)
+
+
 def hm_auto_enabled() -> bool:
     """Downloading HIDMaestro from GitHub: the automatic mode is on and there is no own DLL path."""
     cfg = rx_settings.cur.vpad

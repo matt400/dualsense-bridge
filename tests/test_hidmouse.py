@@ -111,4 +111,25 @@ check(not HM.active() and "no driver" in HM.error, "a failed create: SendInput s
 del sendinput[:]
 HM.send(HM.MOVE, 1, 1)
 check(sendinput == [(HM.MOVE, 1, 1, 0)], "and the cursor still moves through SendInput")
+
+# ---------- a failed create is tried again like a virtual pad: next connection / retry_failed, not every round ----------
+calls = []
+
+
+def counted(_b: object) -> None:
+    calls.append(1)
+    raise RuntimeError("index in use")
+
+
+HM.create = counted
+HM.sync(); HM.sync()
+check(not calls, "the same attempt (no new connection, no retry): no second try, no repeated warning")
+S.connected_at[0] = 123.0
+HM.sync(); HM.sync()
+check(len(calls) == 1 and "index in use" in HM.error, f"a pad connected: one new try: {calls}")
+rx_vpad.retry_failed()
+HM.create = lambda _b: HM.Device(Ctrl(), lambda _c, *r: reports.append(r))
+HM.sync()
+check(HM.active() and HM.error == "" and HM._failed_at is None, "after retry_failed (HIDMaestro fixed) the device is created")
+HM.close()
 sys.exit(1 if fails else 0)
