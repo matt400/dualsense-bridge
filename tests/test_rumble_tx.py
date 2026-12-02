@@ -169,13 +169,13 @@ async def main():
     open(path3, "wb").close()
     d = FFDev()
     r = R.Rumble(5, d, "auto", hidraw=(path3, True))
-    assert r.methods == ["evdev", "hidraw"] and r.bits == (RUMBLE_EVDEV | RUMBLE_HIDRAW | CAP_TRIGGERS
+    assert r.methods == ("evdev", "hidraw") and r.bits == (RUMBLE_EVDEV | RUMBLE_HIDRAW | CAP_TRIGGERS
                                                         | CAP_HAPTICS | (CAP_SPEAKER if sender_opus.available() else 0)), (r.methods, r.bits)   # triggers only through HID
     r.set(70, 140)
     assert ("upload", 140 * 257, 70 * 257) in d.log and frames(path3)[-1][5:7] == bytes([70, 140]), "obie drogi naraz"
     d.fail = True
     r.set(0, 0); r.set(10, 20)
-    assert r.methods == ["hidraw"] and frames(path3)[-1][5:7] == bytes([10, 20]), "driver error - the HID report stays"
+    assert r.methods == ("hidraw",) and frames(path3)[-1][5:7] == bytes([10, 20]), "driver error - the HID report stays"
     r.close()
     ok("auto: driver and HID report at the same time; an error of one path turns off only that one")
     from proto import WHY_ACCESS, WHY_NO_HIDRAW, WHY_NOT_FOUND, WHY_OFF, WHY_OK, WHY_OPEN

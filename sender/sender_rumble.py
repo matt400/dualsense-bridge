@@ -14,11 +14,10 @@ The same report carries the trigger effects (adaptive triggers) from the profile
 a weapon trigger), trigger vibration - games through the virtual DS4 cannot set them, and the kernel driver has no such
 function. The pad keeps a trigger effect until the next change; reports without trigger flags (rumble, colour, the
 driver) do not touch it.
-Game rumble mapped onto the triggers (RFX_ON in trig2) is computed here, from the same rumble packets - no extra
-network traffic: L2 vibrates by the large motor, R2 by the small one; while it vibrates it replaces the trigger effect,
-and RFX_HOLD_S after the rumble stops the trigger returns to its own effect.
-Effects set by a game on the virtual DualSense (HIDMaestro, trig3 packet) go to the pad raw (11 B, as the game sent
-them) - on a trigger for which the profile sets nothing (the profile wins).
+Game rumble mapped onto the triggers (RFX_ON in trig2) is computed on the sender, from the same rumble packets - no extra
+network traffic. Effects set by a game on the virtual DualSense (HIDMaestro, trig3 packet) go to the pad raw (11 B, as the game
+sent them) - on a trigger for which the profile sets nothing (the profile wins). The effect state lives in
+``sender_trigfx.TriggerFx``; this module only decides when a report carries it.
 The pad keeps the last motor strength - the receiver refreshes rumble every 0.5 s, and the watchdog here stops it when
 the refreshes cease (lost packets, a closed game), so the pad does not rumble forever.
 HD haptics and the speaker (Bluetooth only): while a stream runs, the pad's actuators play audio, and a report with a
@@ -27,6 +26,9 @@ without rumble bits (lightbar and trigger flags are harmless) and the kernel dri
 triggered. Entering and leaving audio mode, the speaker volume and the policy for a game's motors are the AudioMode mixin
 (sender_audiomode); Rumble keeps the file descriptor, the writer thread and the sequence counter, so every write of both
 goes through Rumble._write.
+
+Parts: ``Rumble`` (this module: the ways, the timers, the HID transport and its error counting), ``sender_ffrumble.FFRumble`` (the
+evdev FF effect), ``sender_trigfx.TriggerFx`` (trigger effect state), ``sender_report`` (the report bytes).
 """
 
 import asyncio
@@ -39,23 +41,20 @@ from collections.abc import Sequence
 from typing import Any, Final
 
 from evdev import InputDevice
-from evdev import ecodes as ec
-from evdev import ff
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "common"))   # proto.py is shared, it lives in common/
 
 import sender_opus
 import sender_selftest as probe
-from sender_report import (BT_SEQ_MASK, EFFECT_FIELDS, L2_EFFECT_AT, MOTOR_MAX, POWER_FX_AT, R2_EFFECT_AT, RUMBLE_FX_AT, TRIG_OFF,
-                           effect, game_effect, output_report, rumble_amp, split_triggers, vibration_effect)
+from sender_report import BT_SEQ_MASK, MOTOR_MAX, output_report
 from sender_hidraw import VIBRATION_V2_FROM, ensure_node, find_hidraw, firmware_version, has_ff, kernel_has_hidraw
 from sender_audiomode import MOTORS_HAPTICS, AudioMode
+from sender_ffrumble import FFRumble
 from sender_hidwrite import FATAL_ERRNO, KIND_AUDIO, KIND_HID, MAX_PENDING, HidWriter
-from sender_tick import call_later
-from proto import (CAP_HAPTICS, CAP_SPEAKER, CAP_TRIGGERS, PLAYER_LEDS_MASK, RFX_HOLD_S,
-                   RFX_ON, RUMBLE_EVDEV, RUMBLE_HIDRAW, SRC_PC, SRC_REPEAT, SRC_WATCHDOG, TFX_OFF, TRIG2_OFF,
-                   WHY_ACCESS,
-                   WHY_NO_HIDRAW, WHY_NOT_FOUND, WHY_OFF, WHY_OK, WHY_OPEN)
+from sender_tick import OneShot
+from sender_trigfx import Effects, GameFx, TriggerFx
+from proto import (CAP_HAPTICS, CAP_SPEAKER, CAP_TRIGGERS, PLAYER_LEDS_MASK, RFX_HOLD_S, RUMBLE_EVDEV, RUMBLE_HIDRAW, SRC_PC,
+                   SRC_REPEAT, SRC_WATCHDOG, TRIG2_OFF, WHY_ACCESS, WHY_NO_HIDRAW, WHY_NOT_FOUND, WHY_OFF, WHY_OK, WHY_OPEN)
 
 # Rumble modes (sender.toml) and the ways a rumble can actually be delivered.
 MODE_AUTO: Final = "auto"
@@ -63,16 +62,11 @@ MODE_OFF: Final = "off"
 WAY_EVDEV: Final = "evdev"
 WAY_HIDRAW: Final = "hidraw"
 
-# ---- rumble motors ----
-FF_MAGNITUDE_SCALE: Final = 257             # 0..255 -> 0..65535
-EFFECT_MS: Final = 1000                     # an evdev rumble effect lasts this long; refreshes and the watchdog decide the real end
-
 # ---- timers ----
 REPEAT_S: Final = 0.02                      # a rumble / colour change is sent a second time after this many seconds
 REFRESH_S: Final = 0.4                      # with no change, a refresh goes out at most this often
 WATCHDOG_S: Final = 1.5
 WATCHDOG_SLACK_S: Final = 0.05              # timers can fire a little early: do not wait for another whole period
-HOLD_SLACK_S: Final = 0.005
 # trigger effects from the PC: the receiver refreshes them every 2 s (rx_feedback.TRIG_REFRESH_S); after this many seconds without a refresh
 # (the receiver closed without cleaning up, a sleeping / switched-off PC) the triggers go back to normal - the pad keeps an effect forever
 TRIG_WATCHDOG_S: Final = 7.0
@@ -99,18 +93,20 @@ class Rumble(AudioMode):
     The same motor strength sent both ways does no harm, and rumble works also when one of them silently does nothing
     (a kernel without full rumble support, an unusual Bluetooth stack). A way that reports an error is switched off.
 
-    Besides rumble, the HID report path also carries the lightbar colour and the adaptive-trigger effects. Several
-    timers keep the pad safe: a repeat resends a change once more shortly after (a lost report must not leave the
-    pad silent), a watchdog stops the motors when refreshes cease, and a trigger watchdog releases the triggers.
+    Besides rumble, the HID report path also carries the lightbar colour, the adaptive-trigger effects and the LEDs a game
+    set. Four timers keep the pad safe: a repeat resends a change once more shortly after (a lost report must not leave the
+    pad silent), a watchdog stops the motors when refreshes cease, a trigger watchdog releases the triggers, and the
+    game-rumble hold timer returns a trigger to its own effect after the vibration that followed a motor.
 
     Attributes:
         idx: The pad slot (for log lines).
         dev: The pad's evdev device.
-        methods: The working ways, ``"evdev"`` and/or ``"hidraw"``, in this order.
+        methods: The working ways, ``"evdev"`` and/or ``"hidraw"``, in this order (a tuple: replaced, never changed in place).
         why: A WHY_* reason for no HID report (sent to the receiver in the version packet).
         cur: The motor strengths ``(small, large)`` last sent.
-        haptics: A haptics stream is running (between haptics_begin and haptics_end): reports carry no rumble bits.
-        ducked: Policy "rumble" only: a game's motors paused the haptics, they come back when the motors stop.
+        rgb: The lightbar colour sent together with rumble (HID report only), or None = never set.
+        leds: ``(mute LED, player LEDs)`` set by the game; None = the kernel's own.
+        tfx: The trigger effects (sender_trigfx).
     """
 
     def __init__(self, idx: int, pad_dev: InputDevice, mode: str = MODE_AUTO,
@@ -130,40 +126,39 @@ class Rumble(AudioMode):
         """
         self.idx, self.dev = idx, pad_dev
         self.setting = mode                   # the configured mode: the HID fallback in _send is for "auto" only
-        self.methods: list[str] = []
+        self.methods: tuple[str, ...] = ()
+        self.ff = FFRumble(pad_dev)
+        # ---- the HID transport: descriptor, writer thread, report sequence, firmware ----
         self.fd: int | None = None
         self._loop = writer_loop
         self._writer: HidWriter | None = None   # the writer thread of fd (with writer_loop), else None = os.write on the caller's thread
         self.bt, self.seq = False, 0
         self.path: str | None = None
-        self.ff_id: int | None = None
         self.v2: bool | None = None
         self.fw: int | None = None
         self.why = WHY_OFF if mode in (MODE_OFF, WAY_EVDEV) else WHY_OK
-        self.logged = 0
         self.fails: dict[str, int] = {}       # way -> number of consecutive write errors (FAIL_MAX)
+        # ---- what the pad should have ----
         self.cur = (0, 0)
-        self._init_audio(haptics_motors)          # haptics / speaker state (sender_audiomode)
-        self.rgb: Sequence[int] | None = None   # the lightbar colour sent together with rumble (HID report only)
-        self.leds: tuple[int | None, int | None] = (None, None)   # (mute LED, player LEDs) set by the game; None = the kernel's own
-        self.trig: tuple[bytes, bytes] | None = None       # trigger effects sent to the pad, or None = never touched
-        self.fx: tuple[int, ...] | None = None             # trigger settings from the PC (trig2 values) or None = nothing arrived
-        self.game_fx: tuple[bytes | None, bytes | None] = (None, None)   # L2 / R2 trigger effects set by the game (raw 11 B)
-        self._rv: list[bytes | None] = [None, None]        # game rumble on L2 / R2: an effect or None
-        self._rv_off: list[float | None] = [None, None]    # since when this trigger's motor has been still
-        self._rv_timer: asyncio.TimerHandle | None = None
-        self._trig_watch: asyncio.TimerHandle | None = None   # watchdog of trigger effects (TRIG_WATCHDOG_S without a refresh)
         self.t_set = 0.0
+        self.rgb: Sequence[int] | None = None
+        self.leds: tuple[int | None, int | None] = (None, None)
+        self.tfx = TriggerFx()
+        self._init_audio(haptics_motors)          # haptics / speaker state (sender_audiomode)
+        # ---- timers ----
+        self._repeat = OneShot(self._send_again)     # the second copy of a change (REPEAT_S)
+        self._watch = OneShot(self._expired)         # the motors stop without refreshes (WATCHDOG_S)
+        self._trig_watch = OneShot(self._trig_expired)   # the triggers are released without refreshes (TRIG_WATCHDOG_S)
+        self._rv_timer = OneShot(self._rv_expired)   # a trigger returns to its effect after game rumble (RFX_HOLD_S)
+        # ---- bookkeeping ----
+        self.logged = 0
         self._src = SRC_PC                        # who is calling set(): the PC, or the watchdog (for the self-test's records)
-        self._rec: probe.FbRecord | None = None   # the self-test's record of the write in progress (set by _send)
-        self._watch: asyncio.TimerHandle | None = None
-        self._repeat: asyncio.TimerHandle | None = None
         self._opening = False                     # the hidraw fallback is being opened in a worker thread
         self._closed = False
         if mode in (MODE_AUTO, WAY_EVDEV) and has_ff(pad_dev):
-            self.methods.append(WAY_EVDEV)
+            self.methods += (WAY_EVDEV,)
         if mode in (MODE_AUTO, WAY_HIDRAW) and self._open_hidraw(hidraw):
-            self.methods.append(WAY_HIDRAW)
+            self.methods += (WAY_HIDRAW,)
         print(f"Controller {idx}: rumble {self._status_text(mode)}")
 
     def _status_text(self, mode: str) -> str:
@@ -172,6 +167,7 @@ class Rumble(AudioMode):
             return self.describe()
         return "off" if mode == MODE_OFF else f"unavailable (no evdev FF; {WHY_TEXT[self.why]})"
 
+    # ---------- what the ways can do ----------
     @property
     def mode(self) -> str | None:
         """The main way (for logs and tests): the first working one, or None."""
@@ -183,11 +179,6 @@ class Rumble(AudioMode):
         return WAY_HIDRAW in self.methods
 
     @property
-    def power(self) -> int | None:
-        """The pad's "reduce motor power" byte set on the PC (trig3), or None before the PC sent trigger settings."""
-        return None if self.fx is None else self.fx[POWER_FX_AT]
-
-    @property
     def owns_lightbar(self) -> bool:
         """Whether the HID report also carries the lightbar colour.
 
@@ -196,6 +187,21 @@ class Rumble(AudioMode):
         presses. One report with both = no race.
         """
         return WAY_HIDRAW in self.methods
+
+    @property
+    def power(self) -> int | None:
+        """The pad's "reduce motor power" byte set on the PC (trig3), or None before the PC sent trigger settings."""
+        return self.tfx.power
+
+    @property
+    def fx(self) -> tuple[int, ...] | None:
+        """The profile's trigger values from the PC, or None before any arrived."""
+        return self.tfx.fx
+
+    @property
+    def game_fx(self) -> GameFx:
+        """The effects a game set on (L2, R2)."""
+        return self.tfx.game_fx
 
     @property
     def bits(self) -> int:
@@ -224,6 +230,228 @@ class Rumble(AudioMode):
             parts.append(f"direct HID reports ({self.path}, {fw}, vibration {vibration})")
         return "via " + " + ".join(parts)
 
+    def _drop_way(self, way: str) -> None:
+        """Stop using ``way`` (the tuple is replaced: a loop over the old one is not disturbed)."""
+        self.methods = tuple(w for w in self.methods if w != way)
+
+    def _add_way(self, way: str) -> None:
+        """Start using ``way`` (the HID fallback of "auto")."""
+        if way not in self.methods:
+            self.methods += (way,)
+
+    # ---------- control ----------
+    def set(self, small: int, large: int, rgb: Sequence[int] | None = None) -> None:
+        """Set the rumble (and the lightbar colour when ``owns_lightbar``).
+
+        A change goes out at once and a second time after REPEAT_S (a lost / overwritten report does not leave the pad
+        without rumble); with no change - a refresh at most every REFRESH_S.
+
+        Args:
+            small: The right (weak) motor, 0..255.
+            large: The left (strong) motor, 0..255.
+            rgb: The lightbar colour; None keeps the last one.
+        """
+        if not self.methods:
+            return
+        now = time.monotonic()
+        rgb = rgb if rgb is not None else self.rgb
+        changed = (small, large) != self.cur or rgb != self.rgb
+        if not changed and now - self.t_set < REFRESH_S:
+            return                                   # no change and fresh - send nothing
+        if self.logged < LOGGED_COMMANDS and (small or large):
+            self.logged += 1
+            print(f"Controller {self.idx}: rumble {small}/{large} from PC {self.describe()}")
+        self.rgb = rgb
+        self._send(small, large, src=self._src)
+        self.cur, self.t_set = (small, large), now
+        if self.cur != (0, 0):
+            self._watch.arm(WATCHDOG_S)
+        else:
+            self._watch.cancel()
+        if changed:
+            self._repeat.arm(REPEAT_S)
+
+    def set_triggers(self, vals: Sequence[Any]) -> bool:
+        """Apply trigger effects from the PC.
+
+        The packet is remembered and the watchdog is re-armed (a refresh must keep arriving). The report is then rebuilt with
+        the current motor values so that sending trigger effects never changes the rumble. The receiver refreshes the effects
+        every few seconds, so after a reconnect the pad returns to the effects from the profile and the game.
+
+        Args:
+            vals: trig3 values (trig2 + game effects) or trig2 (12).
+
+        Returns:
+            True when the effects were sent to the pad (HID report).
+        """
+        tfx = self.tfx
+        if tfx.update(vals):
+            print(f"Controller {self.idx}: triggers {self._fx_text()}")
+        if tfx.active:
+            self._trig_watch.arm(TRIG_WATCHDOG_S)
+        else:
+            self._trig_watch.cancel()
+        if WAY_HIDRAW not in self.methods or self.fd is None:
+            return False
+        trig = self._want_triggers(*self.cur)
+        if not self._write_report(*self.cur, trig):
+            return False
+        tfx.sent = trig
+        return True
+
+    def _fx_text(self) -> str:
+        """The log text of the trigger settings from the PC."""
+        fx, game = self.tfx.fx or TRIG2_OFF, self.tfx.game_fx
+        return (f"L2 {fx[0:4]} R2 {fx[4:8]} game rumble {fx[8:11]} power {fx[11]:#04x}"
+                + "".join(f" game {n} {g.hex()}" for n, g in zip(("L2", "R2"), game, strict=True) if g is not None))
+
+    def set_leds(self, mute: int | None, player: int | None) -> bool:
+        """Apply the mute button LED and / or the player LEDs the game set (HID report only, the kernel has no such write).
+
+        The values are remembered and go out with every later report too (like the lightbar colour), so a rumble or trigger
+        refresh does not hand the LEDs back to the kernel driver. Triggers are not part of this report (their flags stay
+        clear) and neither are rumble bits while audio mode is on.
+
+        Args:
+            mute: The mute LED (MUTE_OFF / MUTE_ON / MUTE_PULSE), or None = unchanged.
+            player: The player LEDs (5 bits), or None = unchanged.
+
+        Returns:
+            True when the report was written.
+        """
+        new = (self.leds[0] if mute is None else mute, self.leds[1] if player is None else player & PLAYER_LEDS_MASK)
+        changed = new != self.leds
+        self.leds = new
+        if not changed or WAY_HIDRAW not in self.methods or self.fd is None:
+            return False
+        return self._write_report(*self.cur, None)
+
+    # ---------- trigger effects ----------
+    def _want_triggers(self, small: int, large: int, now: float | None = None) -> Effects | None:
+        """The trigger effects the pad should have now (TriggerFx.want); arms the game-rumble hold timer when a vibration is held."""
+        effects, hold = self.tfx.want(small, large, time.monotonic() if now is None else now)
+        if hold:
+            self._rv_timer.arm(RFX_HOLD_S)
+        elif self.tfx.game_rumble:
+            self._rv_timer.cancel()
+        return effects
+
+    def _trig_expired(self) -> None:
+        """Watchdog fired: no trigger refresh from the PC for TRIG_WATCHDOG_S - release the triggers (switch all effects off)."""
+        if self.tfx.active:
+            print(f"Controller {self.idx}: no trigger refresh from PC for {TRIG_WATCHDOG_S:g}s - triggers released")
+            self.set_triggers(TRIG2_OFF)
+
+    def _rv_expired(self) -> None:
+        """Hold time over: resend the report so the trigger falls back to its normal effect."""
+        if self.methods:
+            self._send(*self.cur, only=WAY_HIDRAW)
+
+    # ---------- timers ----------
+    def _send_again(self) -> None:
+        """Timer callback of the repeat: resend the current rumble over the HID report."""
+        if self.methods:
+            self._send(*self.cur, only=WAY_HIDRAW, src=SRC_REPEAT)
+
+    def _expired(self) -> None:
+        """Watchdog fired: the receiver stopped refreshing the rumble, so switch the motors off."""
+        if self.cur != (0, 0) and time.monotonic() - self.t_set >= WATCHDOG_S - WATCHDOG_SLACK_S:
+            self._src = SRC_WATCHDOG               # the self-test tells this stop from one the PC asked for
+            try:
+                self.set(0, 0)
+            finally:
+                self._src = SRC_PC
+
+    # ---------- sending ----------
+    def _send(self, small: int, large: int, only: str | None = None, src: int = SRC_PC) -> None:
+        """Send the rumble through every active way (or only ``only``), handling errors per way.
+
+        A momentarily full report queue is not a failure. A real error is counted by _failed; if that switches the
+        driver way off, no HID path is open yet and the mode is "auto", the HID report is opened as a replacement and used
+        straight away. With the mode "evdev" the configured choice is kept: the pad simply stops rumbling.
+
+        While haptics play (``audio``) the kernel driver is left alone: its rumble report would carry the rumble bits that take
+        the actuators out of audio mode - even a "stop" of an effect makes it send one.
+        """
+        audio = self._audio_for(small, large)
+        wrote = False
+        for way in self.methods:                       # a tuple: _failed replaces it, this loop keeps the old one
+            if (only and way != only) or (audio and way == WAY_EVDEV):
+                continue
+            # the self-test (armed only): one record per write; the check is one attribute read
+            rec = probe.new_fb(self.idx, small, large, 2 if way == WAY_HIDRAW else 1, src,
+                               time.monotonic() - self.t_set) if probe.armed else None
+            try:
+                if way == WAY_HIDRAW:
+                    self._send_hidraw(small, large, audio, rec)
+                else:
+                    self._send_evdev(small, large, rec)
+            except (BlockingIOError, InterruptedError):
+                continue    # the report queue is momentarily full - not a failure; a repeat / refresh will deliver the state
+            except OSError as e:
+                if (self._failed(way, e) and self.setting == MODE_AUTO and way == WAY_EVDEV
+                        and WAY_HIDRAW not in self.methods):
+                    self._fallback_hidraw(small, large)
+            else:
+                self._wrote(way)
+                wrote = wrote or way == WAY_HIDRAW
+        if self._resume:                               # the report above stops the motors of a paused stream
+            self._resume = False
+            if wrote:                                  # lost (full queue): still paused, the next report asks again
+                self.ducked = False
+                self._write_setup()
+
+    def _report(self, small: int, large: int, trig: Effects | None, audio: bool) -> bytes:
+        """Build the next output report with the stored colour, LEDs and motor power (advances the sequence number)."""
+        self.seq = (self.seq + 1) & BT_SEQ_MASK
+        return output_report(self.bt, self.seq, small, large, self.v2, self.rgb, trig, audio, self.leds, self.power)
+
+    def _write_report(self, small: int, large: int, trig: Effects | None) -> bool:
+        """Write one report outside the rumble path (triggers, LEDs) with the same error handling.
+
+        Returns:
+            True when it was written (or queued); False on a full queue (the PC's next refresh delivers it) or an error.
+        """
+        try:
+            self._write(self._report(small, large, trig, self.audio), KIND_HID)
+        except (BlockingIOError, InterruptedError):
+            return False
+        except OSError as e:
+            self._failed(WAY_HIDRAW, e)
+            return False
+        self._wrote(WAY_HIDRAW)
+        return True
+
+    def _send_hidraw(self, small: int, large: int, audio: bool = False, rec: probe.FbRecord | None = None) -> None:
+        """Send rumble (and colour); trigger effects only when they are about to change (game rumble on the triggers).
+
+        Args:
+            small: The right (weak) motor, 0..255.
+            large: The left (strong) motor, 0..255.
+            audio: Haptics are playing: the report goes without rumble bits (the motors are not applied).
+            rec: The self-test's record of this write, or None.
+        """
+        if self.fd is None:
+            return
+        trig = self.tfx.changed(self._want_triggers(small, large))
+        self._write(self._report(small, large, trig, audio), KIND_HID, tag=rec)
+        if trig is not None:
+            self.tfx.sent = trig
+
+    def _send_evdev(self, small: int, large: int, rec: probe.FbRecord | None = None) -> None:
+        """Rumble through the kernel force-feedback API (FFRumble); the self-test's record is finished when the call returns."""
+        if rec is None:
+            self.ff.write(small, large)
+            return
+        t0 = time.perf_counter_ns()
+        try:
+            self.ff.write(small, large)
+        except OSError as e:
+            rec.finish(time.perf_counter_ns() - t0, e.errno or 0)
+            raise
+        rec.finish(time.perf_counter_ns() - t0)
+
+    # ---------- the HID transport ----------
     def _open_hidraw(self, given: tuple[str, bool] | None = None) -> bool:
         """Locate and open the pad's hidraw node, read its firmware version and decide the vibration flavour.
 
@@ -257,247 +485,6 @@ class Rumble(AudioMode):
             self._writer = HidWriter(self.fd, f"hidraw-{self.idx}", self._write_failed, self._write_ok, self._loop)
         return True
 
-    # ---------- control ----------
-    def set(self, small: int, large: int, rgb: Sequence[int] | None = None) -> None:
-        """Set the rumble (and the lightbar colour when ``owns_lightbar``).
-
-        A change goes out at once and a second time after REPEAT_S (a lost / overwritten report does not leave the pad
-        without rumble); with no change - a refresh at most every REFRESH_S.
-
-        Args:
-            small: The right (weak) motor, 0..255.
-            large: The left (strong) motor, 0..255.
-            rgb: The lightbar colour; None keeps the last one.
-        """
-        now = time.monotonic()
-        if not self.methods:
-            return
-        rgb = rgb if rgb is not None else self.rgb
-        changed = (small, large) != self.cur or rgb != self.rgb
-        if not changed and now - self.t_set < REFRESH_S:
-            return                                   # no change and fresh - send nothing
-        if self.logged < LOGGED_COMMANDS and (small or large):
-            self.logged += 1
-            print(f"Controller {self.idx}: rumble {small}/{large} from PC {self.describe()}")
-        self.rgb = rgb
-        self._send(small, large, src=self._src)
-        self.cur, self.t_set = (small, large), now
-        self._arm_watchdog()
-        if changed:
-            self._arm_repeat()
-
-    def set_triggers(self, vals: Sequence[Any]) -> bool:
-        """Apply trigger effects from the PC.
-
-        The packet is split into the profile part and the game part, remembered, and the watchdog is re-armed (a refresh
-        must keep arriving). The report is then rebuilt with the current motor values so that sending trigger effects
-        never changes the rumble. The receiver refreshes the effects every few seconds, so after a reconnect the pad
-        returns to the effects from the profile and the game.
-
-        Args:
-            vals: trig3 values (trig2 + game effects), trig2 (12) or the old trig (4: resistance only).
-
-        Returns:
-            True when the effects were sent to the pad (HID report).
-        """
-        profile, game = split_triggers(vals)
-        if (profile, game) != (self.fx, self.game_fx):
-            print(f"Controller {self.idx}: triggers L2 {profile[0:4]} R2 {profile[4:8]} game rumble {profile[8:11]}"
-                  f" power {profile[POWER_FX_AT]:#04x}"
-                  + "".join(f" game {n} {g.hex()}" for n, g in zip(("L2", "R2"), game, strict=True) if g is not None))
-        self.fx, self.game_fx = profile, game
-        if not profile[RUMBLE_FX_AT] & RFX_ON:
-            self._rv, self._rv_off = [None, None], [None, None]
-        self._arm_trig_watch(any(profile) or game != (None, None))
-        if WAY_HIDRAW not in self.methods or self.fd is None:
-            return False
-        trig = self._want_triggers(*self.cur)
-        try:
-            self.seq = (self.seq + 1) & BT_SEQ_MASK
-            self._write(output_report(self.bt, self.seq, *self.cur, self.v2, self.rgb, trig, self.audio, self.leds, self.power), KIND_HID)
-        except (BlockingIOError, InterruptedError):
-            return False                    # a full queue - the next refresh from the PC will deliver the effect
-        except OSError as e:
-            self._failed(WAY_HIDRAW, e)
-            return False
-        self._wrote(WAY_HIDRAW)
-        self.trig = trig
-        return True
-
-    def set_leds(self, mute: int | None, player: int | None) -> bool:
-        """Apply the mute button LED and / or the player LEDs the game set (HID report only, the kernel has no such write).
-
-        The values are remembered and go out with every later report too (like the lightbar colour), so a rumble or trigger
-        refresh does not hand the LEDs back to the kernel driver. Triggers are not part of this report (their flags stay
-        clear) and neither are rumble bits while audio mode is on.
-
-        Args:
-            mute: The mute LED (MUTE_OFF / MUTE_ON / MUTE_PULSE), or None = unchanged.
-            player: The player LEDs (5 bits), or None = unchanged.
-
-        Returns:
-            True when the report was written.
-        """
-        new = (self.leds[0] if mute is None else mute, self.leds[1] if player is None else player & PLAYER_LEDS_MASK)
-        changed = new != self.leds
-        self.leds = new
-        if not changed or WAY_HIDRAW not in self.methods or self.fd is None:
-            return False
-        try:
-            self.seq = (self.seq + 1) & BT_SEQ_MASK
-            self._write(output_report(self.bt, self.seq, *self.cur, self.v2, self.rgb, None, self.audio, self.leds, self.power), KIND_HID)
-        except (BlockingIOError, InterruptedError):
-            return False                    # a full queue - the receiver repeats the packet and refreshes it every few seconds
-        except OSError as e:
-            self._failed(WAY_HIDRAW, e)
-            return False
-        self._wrote(WAY_HIDRAW)
-        return True
-
-    def _arm_trig_watch(self, on: bool) -> None:
-        """(Re)start the trigger-effect watchdog timer when effects are active (``on``); cancel it otherwise."""
-        if self._trig_watch is not None:
-            self._trig_watch.cancel()
-            self._trig_watch = None
-        if on:
-            self._trig_watch = call_later(TRIG_WATCHDOG_S, self._trig_expired)
-
-    def _trig_expired(self) -> None:
-        """Watchdog fired: no trigger refresh from the PC for TRIG_WATCHDOG_S - release the triggers (switch all effects off)."""
-        self._trig_watch = None
-        if self.fx is not None and (any(self.fx) or self.game_fx != (None, None)):
-            print(f"Controller {self.idx}: no trigger refresh from PC for {TRIG_WATCHDOG_S:g}s - triggers released")
-            self.set_triggers(TRIG2_OFF)
-
-    def _profile_effects(self, fx: tuple[int, ...]) -> list[bytes]:
-        """The effect of each trigger from the profile; a trigger with no profile effect takes the game's effect."""
-        return [effect(*fx[at:at + EFFECT_FIELDS]) if fx[at] != TFX_OFF else game_effect(game)
-                for at, game in zip((L2_EFFECT_AT, R2_EFFECT_AT), self.game_fx, strict=True)]
-
-    def _overlay_game_rumble(self, out: list[bytes], motors: tuple[int, int], gain: int, freq: int, now: float) -> bool:
-        """Replace trigger effects with vibration that follows the motors (L2 = large, R2 = small).
-
-        A motor above zero starts a vibration whose amplitude follows the motor; when the motor stops, the vibration is
-        kept for RFX_HOLD_S (so it does not flicker) and then the trigger returns to its own effect.
-
-        Args:
-            out: The effects of (L2, R2); modified in place.
-            motors: The strengths ``(large, small)`` that drive ``(L2, R2)``.
-            gain: The game-rumble gain in percent.
-            freq: The vibration frequency in Hz (0 is sent as 1).
-            now: The current monotonic time.
-
-        Returns:
-            True while some vibration is being held, i.e. a timer must bring the trigger back to its effect.
-        """
-        hold = False
-        for k, motor in enumerate(motors):
-            amp = rumble_amp(motor, gain)
-            if amp:
-                self._rv[k], self._rv_off[k] = vibration_effect(0, amp, freq or 1), None
-            elif self._rv[k] is not None:
-                silent_since = self._rv_off[k]
-                if silent_since is None:
-                    silent_since = self._rv_off[k] = now
-                if now - silent_since >= RFX_HOLD_S - HOLD_SLACK_S:
-                    self._rv[k] = self._rv_off[k] = None
-                else:
-                    hold = True
-            if (effect := self._rv[k]) is not None:
-                out[k] = effect
-        return hold
-
-    def _want_triggers(self, small: int, large: int, now: float | None = None) -> tuple[bytes, bytes] | None:
-        """Work out the trigger effects the pad should have now.
-
-        For every trigger, in this order: the profile's effect; with no profile effect - the game's effect; and during
-        game rumble (and RFX_HOLD_S after it) - vibration following the motor.
-
-        Args:
-            small: The right (weak) motor, 0..255.
-            large: The left (strong) motor, 0..255.
-            now: The current monotonic time (a parameter for tests).
-
-        Returns:
-            The effects of (L2, R2), or None when the PC set nothing (the triggers are not touched).
-        """
-        fx = self.fx
-        if fx is None:
-            return None
-        out = self._profile_effects(fx)
-        flags, gain, freq = fx[RUMBLE_FX_AT:RUMBLE_FX_AT + 3]
-        if flags & RFX_ON:
-            hold = self._overlay_game_rumble(out, (large, small), gain, freq, time.monotonic() if now is None else now)
-            self._arm_rv(hold)
-        return out[0], out[1]
-
-    def _arm_rv(self, hold: bool) -> None:
-        """After RFX_HOLD_S of silent motors the trigger must return to its effect, even if nothing else arrives from the PC."""
-        if self._rv_timer is not None:
-            self._rv_timer.cancel()
-            self._rv_timer = None
-        if hold:
-            self._rv_timer = call_later(RFX_HOLD_S, self._rv_expired)
-
-    def _rv_expired(self) -> None:
-        """Hold time over: resend the report so the trigger falls back to its normal effect."""
-        self._rv_timer = None
-        if self.methods:
-            self._send(*self.cur, only=WAY_HIDRAW)
-
-    def _arm_repeat(self) -> None:
-        """Schedule one extra send REPEAT_S from now (replacing a pending one) to protect a change against a lost report."""
-        if self._repeat is not None:
-            self._repeat.cancel()
-        self._repeat = call_later(REPEAT_S, self._send_again)
-
-    def _send_again(self) -> None:
-        """Timer callback of _arm_repeat: resend the current rumble over the HID report."""
-        self._repeat = None
-        if self.methods:
-            self._send(*self.cur, only=WAY_HIDRAW, src=SRC_REPEAT)
-
-    def _send(self, small: int, large: int, only: str | None = None, src: int = SRC_PC) -> None:
-        """Send the rumble through every active way (or only ``only``), handling errors per way.
-
-        A momentarily full report queue is not a failure. A real error is counted by _failed; if that switches the
-        driver way off, no HID path is open yet and the mode is "auto", the HID report is opened as a replacement and used
-        straight away. With the mode "evdev" the configured choice is kept: the pad simply stops rumbling.
-
-        While haptics play (``audio``) the kernel driver is left alone: its rumble report would carry the rumble bits that take
-        the actuators out of audio mode - even a "stop" of an effect makes it send one.
-        """
-        audio = self._audio_for(small, large)
-        wrote = False
-        for way in list(self.methods):
-            if only and way != only:
-                continue
-            if audio and way == WAY_EVDEV:
-                continue
-            # the self-test (armed only): one record per write; the check is one attribute read
-            rec = probe.new_fb(self.idx, small, large, 2 if way == WAY_HIDRAW else 1, src,
-                               time.monotonic() - self.t_set) if probe.armed else None
-            self._rec = rec                            # read by the way's sender below (their signatures stay as they were)
-            try:
-                if way == WAY_HIDRAW:
-                    self._send_hidraw(small, large, audio)
-                else:
-                    self._send_evdev(small, large)
-            except (BlockingIOError, InterruptedError):
-                continue    # the report queue is momentarily full - not a failure; a repeat / refresh will deliver the state
-            except OSError as e:
-                if (self._failed(way, e) and self.setting == MODE_AUTO and way == WAY_EVDEV
-                        and WAY_HIDRAW not in self.methods):
-                    self._fallback_hidraw(small, large)
-            else:
-                self._wrote(way)
-                wrote = wrote or way == WAY_HIDRAW
-        if self._resume:                               # the report above stops the motors of a paused stream
-            self._resume = False
-            if wrote:                                  # lost (full queue): still paused, the next report asks again
-                self.ducked = False
-                self._write_setup()
-
     def _fallback_hidraw(self, small: int, large: int) -> None:
         """Open the HID report as a replacement for the dead driver way, and use it straight away.
 
@@ -509,7 +496,7 @@ class Rumble(AudioMode):
             loop = asyncio.get_running_loop()
         except RuntimeError:
             if self._open_hidraw():
-                self.methods.append(WAY_HIDRAW)
+                self._add_way(WAY_HIDRAW)
                 self._send(small, large, only=WAY_HIDRAW)    # with the same error handling (the exception does not escape to the loop)
             return
         if self._opening or self._closed:
@@ -525,7 +512,7 @@ class Rumble(AudioMode):
             self._close_fd()                          # close() ran while the worker was opening the node
             return
         if ok and WAY_HIDRAW not in self.methods:
-            self.methods.append(WAY_HIDRAW)
+            self._add_way(WAY_HIDRAW)
             self._send(*self.cur, only=WAY_HIDRAW)
 
     def _failed(self, way: str, error: OSError) -> bool:
@@ -540,8 +527,7 @@ class Rumble(AudioMode):
                 print(f"Controller {self.idx}: rumble via {way} failed ({error!r}) - retrying")
             return False
         print(f"Controller {self.idx}: rumble via {way} failed ({error!r}) - not using it any more")
-        if way in self.methods:
-            self.methods.remove(way)
+        self._drop_way(way)
         self.fails[way] = 0
         if way == WAY_HIDRAW:
             self._close_fd()                          # without this the descriptor leaked (reopening overwrote fd)
@@ -555,7 +541,7 @@ class Rumble(AudioMode):
         """Resend the current motors, colour and triggers over the HID report, plus one repeat (the AudioMode hook)."""
         if self.hid:
             self._send(*self.cur, only=WAY_HIDRAW)
-            self._arm_repeat()
+            self._repeat.arm(REPEAT_S)
 
     def _close_fd(self, wait: bool = False) -> None:
         """Close the hidraw file descriptor if one is open (with a writer thread: after it has written what is queued).
@@ -615,93 +601,23 @@ class Rumble(AudioMode):
         else:
             self.fails[WAY_HIDRAW] = 0
 
-    def _send_hidraw(self, small: int, large: int, audio: bool = False) -> None:
-        """Send rumble (and colour); trigger effects only when they are about to change (game rumble on the triggers).
-
-        Args:
-            small: The right (weak) motor, 0..255.
-            large: The left (strong) motor, 0..255.
-            audio: Haptics are playing: the report goes without rumble bits (the motors are not applied).
-        """
-        if self.fd is None:
-            return
-        trig = self._want_triggers(small, large)
-        if trig == self.trig:
-            trig = None
-        self.seq = (self.seq + 1) & BT_SEQ_MASK
-        report = output_report(self.bt, self.seq, small, large, self.v2, self.rgb, trig, audio, self.leds, self.power)
-        self._write(report, KIND_HID, tag=self._rec)
-        if trig is not None:
-            self.trig = trig
-
-    def _send_evdev(self, small: int, large: int) -> None:
-        """Rumble through the kernel force-feedback API: upload (or update) one long rumble effect and start it; stop it for 0/0.
-
-        The effect lasts EFFECT_MS, so the watchdog / refresh logic of the caller decides when it really ends. The
-        strong / weak magnitudes are scaled from 0..255 to the 16-bit range (x257). The self-test's record of this write (``_rec``)
-        is finished when the call returns.
-        """
-        rec = self._rec
-        t0 = time.perf_counter_ns() if rec is not None else 0
-        try:
-            self._ff_write(small, large)
-        except OSError as e:
-            if rec is not None:
-                rec.finish(time.perf_counter_ns() - t0, e.errno or 0)
-            raise
-        if rec is not None:
-            rec.finish(time.perf_counter_ns() - t0)
-
-    def _ff_write(self, small: int, large: int) -> None:
-        """Upload / start (or stop, for 0 / 0) the force-feedback rumble effect."""
-        if small or large:
-            eff = ff.Effect(ec.FF_RUMBLE, -1 if self.ff_id is None else self.ff_id, 0, ff.Trigger(0, 0),
-                            ff.Replay(EFFECT_MS, 0),
-                            ff.EffectType(ff_rumble_effect=ff.Rumble(strong_magnitude=large * FF_MAGNITUDE_SCALE,
-                                                                     weak_magnitude=small * FF_MAGNITUDE_SCALE)))
-            self.ff_id = self.dev.upload_effect(eff)
-            self.dev.write(ec.EV_FF, self.ff_id, 1)
-        elif self.ff_id is not None:
-            self.dev.write(ec.EV_FF, self.ff_id, 0)
-
-    def _arm_watchdog(self) -> None:
-        """(Re)start the rumble watchdog: if no refresh arrives within WATCHDOG_S while the motors run, they are stopped."""
-        if self._watch is not None:
-            self._watch.cancel()
-            self._watch = None
-        if self.cur != (0, 0):
-            self._watch = call_later(WATCHDOG_S, self._expired)
-
-    def _expired(self) -> None:
-        """Watchdog fired: the receiver stopped refreshing the rumble, so switch the motors off."""
-        self._watch = None
-        if self.cur != (0, 0) and time.monotonic() - self.t_set >= WATCHDOG_S - WATCHDOG_SLACK_S:
-            self._src = SRC_WATCHDOG               # the self-test tells this stop from one the PC asked for
-            try:
-                self.set(0, 0)
-            finally:
-                self._src = SRC_PC
-
     def close(self) -> None:
         """Shut rumble down cleanly: cancel timers, stop the motors, release hard triggers, erase the FF effect, close the fd."""
         self._closed = True
         self._close_audio()                         # back to the normal mode before the final reports
-        for name in ("_watch", "_repeat", "_rv_timer", "_trig_watch"):
-            timer = getattr(self, name)
-            if timer is not None:
-                timer.cancel()
-                setattr(self, name, None)
+        for timer in (self._watch, self._repeat, self._rv_timer, self._trig_watch):
+            timer.cancel()
         if self.cur != (0, 0):
             self._send(0, 0)
             self.cur = (0, 0)       # set_triggers below sends a report with the current motor strength - it must not switch it on again
-        if self.trig is not None and any(effect_bytes[0] != TRIG_OFF for effect_bytes in self.trig):
+        if self.tfx.hard:
             self.set_triggers(TRIG2_OFF)         # the sender is closing - a trigger must not stay hard
-        self._arm_rv(False)
-        if WAY_EVDEV in self.methods and self.ff_id is not None:
-            with contextlib.suppress(OSError):      # the pad may already be gone; there is nothing left to erase then
-                self.dev.erase_effect(self.ff_id)
+        self._rv_timer.cancel()
+        self._trig_watch.cancel()                   # set_triggers(TRIG2_OFF) leaves nothing to watch; a failed write still must not
+        if WAY_EVDEV in self.methods:
+            self.ff.erase()
         self._close_fd(wait=True)                   # the stop / release reports above go out before the descriptor closes
-        self.methods, self.cur = [], (0, 0)
+        self.methods, self.cur = (), (0, 0)
 
 
 # ---------------- command-line test: doas python3 sender_rumble.py --test ----------------

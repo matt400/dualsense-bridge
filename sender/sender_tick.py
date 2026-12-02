@@ -12,6 +12,8 @@ with ``add_reader`` and the tick runs where it always did - no thread, no lock, 
   microsecond, nothing is allocated).
 * timerfd exists in Python 3.13+ on Linux. Anywhere else, or when the descriptor cannot be created or set, the timer falls back to
   ``loop.call_at`` - the behaviour of before - and keeps working.
+
+``call_later`` and ``OneShot`` are the plain one-shot timers of the rest of the sender (watchdogs, repeats): no precision needed.
 """
 from __future__ import annotations
 
@@ -32,6 +34,43 @@ def call_later(delay: float, callback: Callable[[], None]) -> asyncio.TimerHandl
         return asyncio.get_running_loop().call_later(delay, callback)
     except RuntimeError:
         return None
+
+
+class OneShot:
+    """A re-armable one-shot timer on the running loop: ``arm(delay)`` replaces a pending call, ``cancel()`` drops it.
+
+    The handle is cleared before the callback runs, so the callback may arm the timer again and ``pending`` is False inside it.
+    Without a running loop (the --test command, unit tests) ``arm`` schedules nothing, like ``call_later``.
+    """
+
+    __slots__ = ("_callback", "_handle")
+
+    def __init__(self, callback: Callable[[], None]) -> None:
+        """Create a timer that is not armed."""
+        self._callback = callback
+        self._handle: asyncio.TimerHandle | None = None
+
+    @property
+    def pending(self) -> bool:
+        """Whether a call is scheduled."""
+        return self._handle is not None
+
+    def arm(self, delay: float) -> None:
+        """Call the callback ``delay`` seconds from now, replacing a call that is still pending."""
+        if self._handle is not None:
+            self._handle.cancel()
+        self._handle = call_later(delay, self._fire)
+
+    def cancel(self) -> None:
+        """Drop the pending call (no-op when none is scheduled)."""
+        if self._handle is not None:
+            self._handle.cancel()
+            self._handle = None
+
+    def _fire(self) -> None:
+        """Loop callback: clear the handle, then run the callback."""
+        self._handle = None
+        self._callback()
 
 
 # looked up by name: os.timerfd_* exist only on Linux with Python 3.13+, and the type checker targets 3.11

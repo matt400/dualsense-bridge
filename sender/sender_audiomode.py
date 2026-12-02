@@ -17,11 +17,9 @@ from typing import TYPE_CHECKING, Final, Protocol
 
 from sender_hidwrite import AUDIO_PENDING, FATAL_ERRNO, KIND_AUDIO, HidWriter
 from sender_report import BT_SEQ_MASK, BYTE_MASK, COMMON_LEN, VALID_FLAG0_AT, _bt_report, haptics_setup_report
-from sender_tick import call_later
+from sender_tick import OneShot
 
 if TYPE_CHECKING:
-    import asyncio
-
     import sender_selftest as probe
 
 MOTORS_HAPTICS, MOTORS_RUMBLE = "haptics", "rumble"   # haptics_motors: the haptics win (log once) / the game's rumble wins
@@ -81,16 +79,14 @@ class AudioMode:
         self._resume = False                      # the report being sent stops the motors of a paused stream: audio mode follows it
         self._motors_noted = False                # "game rumble ignored" is logged once per stream
         self._haptics_fails = 0                   # audio writes that failed in a row (HAPTICS_FAIL_MAX)
-        self._haptics_timer: asyncio.TimerHandle | None = None   # the second setup report (HAPTICS_RESEND_S)
+        self._haptics_timer = OneShot(self._resend_setup)   # the second setup report (HAPTICS_RESEND_S)
 
     def _close_audio(self) -> None:
         """End every stream before the final reports of Rumble.close: back to the normal mode, the resend timer cancelled."""
         if self.haptics or self.speaker:
             self.haptics = self.speaker = False
             self._leave_audio()
-        if self._haptics_timer is not None:
-            self._haptics_timer.cancel()
-            self._haptics_timer = None
+        self._haptics_timer.cancel()
 
     @property
     def audio(self) -> bool:
@@ -208,9 +204,7 @@ class AudioMode:
         one that stopped the motors: re-sending the setup report brought the haptics back every time in the P0 measurements.
         """
         self._setup_report()
-        if self._haptics_timer is not None:
-            self._haptics_timer.cancel()
-        self._haptics_timer = call_later(HAPTICS_RESEND_S, self._resend_setup)
+        self._haptics_timer.arm(HAPTICS_RESEND_S)
 
     def _setup_report(self) -> None:
         """Write one setup report; a full queue is not an error (the second copy follows)."""
@@ -226,7 +220,6 @@ class AudioMode:
 
     def _resend_setup(self) -> None:
         """Timer callback of _write_setup: the second setup report, unless the stream ended or the motors paused it meanwhile."""
-        self._haptics_timer = None
         if self.audio:
             self._setup_report()
 
@@ -279,8 +272,6 @@ class AudioMode:
     def _leave_audio(self) -> None:
         """Back to the normal mode after the last audio stream: a normal report brings rumble, lightbar and triggers back."""
         self.ducked = self._resume = False
-        if self._haptics_timer is not None:
-            self._haptics_timer.cancel()
-            self._haptics_timer = None
+        self._haptics_timer.cancel()
         self._refresh_hid()
 

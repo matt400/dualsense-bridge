@@ -97,7 +97,7 @@ async def main():
     r.set(0, 255)
     assert last(path)[0] == RP.vibration_effect(0, 8, 40)
     r.set_triggers((*base, 0, 100, 40, 0))          # game rumble turned off midway
-    assert last(path) == (RP.trigger_effect(2, 5), RP.weapon_effect(5, 7)) and r._rv == [None, None]
+    assert last(path) == (RP.trigger_effect(2, 5), RP.weapon_effect(5, 7)) and r.tfx.vibrating == (False, False)
     r.set_triggers((*base, RFX_ON, 50, 120, 0))
     assert last(path)[0] == RP.vibration_effect(0, 4, 120), "strength 50 % and another frequency"
     r.set_triggers((TFX_RES, 3, 6, 0, TFX_OFF, 0, 0, 0, 0, 0, 0, 0))   # resistance only, no game rumble
@@ -105,7 +105,7 @@ async def main():
     r.set_triggers((TFX_VIB, 1, 3, 25, TFX_OFF, 0, 0, 0, 0, 0, 0, 0))
     assert last(path) == (RP.vibration_effect(1, 3, 25), RP.OFF_EFFECT)
     r.close()
-    assert last(path) == (RP.OFF_EFFECT, RP.OFF_EFFECT) and r._rv_timer is None, "closing removes the effects"
+    assert last(path) == (RP.OFF_EFFECT, RP.OFF_EFFECT) and not r._rv_timer.pending, "closing removes the effects"
     ok("settings change during rumble, resistance only, trigger vibration as a mode, close = Off")
 
     # game rumble without effects (all Off) and a pad without the HID report
