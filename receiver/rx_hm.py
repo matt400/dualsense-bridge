@@ -32,10 +32,10 @@ it as the last SubmitState did). Building an HMGamepadState from Python would co
 reads a fixed native block (six floats, the HMButton bits, the HMHat byte: rx_xbox.build_state) into a stack HMGamepadState with
 a reused axis dictionary and calls SubmitState(in state) - again one delegate call per report.
 
-The audio callback gets a ReadOnlyMemory<byte> (a plain struct, not a ref struct, so pythonnet can pass it) - but only the
-IL helper can read it without a per-element .NET call: (memory, pointer, capacity) -> copies min(length, capacity) bytes into
-the fixed scratch buffer and returns the count. The helpers were run against a real CoreCLR (see tests/test_hm_il.py, which
-skips itself without pythonnet and a .NET runtime).
+The audio callback and every output packet (rumble, lightbar, triggers, LEDs) carry a ReadOnlyMemory<byte> (a plain struct, not a
+ref struct, so pythonnet can pass it) - but only the IL helper can read it without a per-element .NET call: (memory, pointer,
+capacity) -> copies min(length, capacity) bytes into a fixed buffer and returns the count. The helpers were run against a real
+CoreCLR (see tests/test_hm_il.py, which skips itself without pythonnet and a .NET runtime).
 """
 import ctypes
 import os
@@ -338,9 +338,9 @@ def submit_delegate(clr: Any, ctrl_type: Any) -> Callable[[Any, Any, int], None]
 def memcopy_delegate(clr: Any) -> Callable[[Any, Any, int], int]:
     """A delegate (ReadOnlyMemory<byte>, IntPtr, int) -> int built as an IL method.
 
-    Copies min(memory length, capacity) bytes from the memory to the pointer and returns that count. The audio callback of
-    HIDMaestro hands over a ReadOnlyMemory<byte>; its Span (a ref struct) cannot be used from pythonnet, so the copy is one
-    delegate call instead of a .NET read per sample. Needs no allocation on the Python side.
+    Copies min(memory length, capacity) bytes from the memory to the pointer and returns that count. The audio callback and the
+    output packets (HMOutputPacket.Data) of HIDMaestro hand over a ReadOnlyMemory<byte>; its Span (a ref struct) cannot be used
+    from pythonnet, so the copy is one delegate call instead of a .NET read per byte. Needs no allocation on the Python side.
     """
     try:
         from System import Array, Byte, Int32, IntPtr, Math, Type, Void
@@ -690,7 +690,7 @@ class Backend:
         return self._composite
 
     def mem_copy(self) -> Callable[[Any, Any, int], int]:
-        """The IL delegate that copies an audio window (ReadOnlyMemory<byte>) into a native buffer - built once."""
+        """The IL delegate that copies a ReadOnlyMemory<byte> (an audio window, an output packet) into a native buffer - built once."""
         if self._copy_fn is None:
             self._copy_fn = memcopy_delegate(self.clr)
         return self._copy_fn
@@ -734,6 +734,7 @@ class Backend:
                 controller (a kernel driver) and adds a Windows audio endpoint; any failure is raised to the caller.
         """
         profile = self.composite_profile() if composite else self.profile
+        self.mem_copy()                                # before the device: the output copy helper must build (RawPad uses it)
         ctrl = self._controller(slot, profile, f"dualsense-bridge:{slot}")
         try:
             return Pad(self, ctrl, on_fb)
@@ -743,6 +744,7 @@ class Backend:
 
     def create_ds4(self, slot: int, on_fb: Callable[..., None]) -> "DS4Pad":
         """A virtual DualShock 4 (USB) on a fixed index; its identity key names the kind, so its device paths are its own."""
+        self.mem_copy()
         ctrl = self._controller(slot, self.profile_named(PROFILE_DS4), f"dualsense-bridge:ds4:{slot}")
         try:
             return DS4Pad(self, ctrl, on_fb)
@@ -753,6 +755,7 @@ class Backend:
     def create_x360(self, slot: int, on_fb: Callable[..., None]) -> "X360Pad":
         """A virtual wired Xbox 360 pad on a fixed index (XInput through the XUSB companion), with its own identity key."""
         submit = self.state_submit()                   # before the device: a missing member fails without a device to remove
+        self.mem_copy()
         ctrl = self._controller(slot, self.profile_named(PROFILE_X360), f"dualsense-bridge:x360:{slot}")
         try:
             return X360Pad(self, ctrl, on_fb, submit)
@@ -761,33 +764,11 @@ class Backend:
             raise
 
 
-OUT_LEN = 47                                  # the part of the output report we read
-OUT_BASE = (0, 1, 2, 3)                       # validity flags 0 / 1, motors - always read
-OUT_RGB = (44, 45, 46)                        # lightbar colour - only with flag 1 bit 2
+OUT_LEN = 47                                  # the part of the DualSense output report we read
+OUT_CAP: Final = 64                           # the copy buffer of one output packet (DualSense 0x02: 47 B, DS4 0x05: 31 B, XInput <= 9 B)
 R2_AT, L2_AT = 10, 21                         # trigger effects (TRIG_RAW_LEN B each) - only with flag 0 bit 2 / bit 3
-R2_BYTES, L2_BYTES = range(R2_AT, R2_AT + TRIG_RAW_LEN), range(L2_AT, L2_AT + TRIG_RAW_LEN)
 MUTE_LED_AT, PLAYER_LEDS_AT = 8, 43           # mute_button_led (only with flag 1 bit 0), player_leds (only with flag 1 bit 4)
 FLAG1_MUTE_LED, FLAG1_PLAYER_LEDS = 0x01, 0x10
-
-
-_F0_USED: Final = 0x04 | 0x08                                    # the flag bits out_used depends on (the triggers ...)
-_F1_USED: Final = 0x04 | FLAG1_MUTE_LED | FLAG1_PLAYER_LEDS       # (... the lightbar, the mute LED and the player LEDs)
-
-
-def _out_used(f0: int, f1: int) -> tuple[int, ...]:
-    """Build the byte list of out_used (once per flag combination, at import)."""
-    return (((*OUT_RGB,) if f1 & 0x04 else ()) + (tuple(R2_BYTES) if f0 & 0x04 else ()) + (tuple(L2_BYTES) if f0 & 0x08 else ())
-            + ((MUTE_LED_AT,) if f1 & FLAG1_MUTE_LED else ()) + ((PLAYER_LEDS_AT,) if f1 & FLAG1_PLAYER_LEDS else ()))
-
-
-# every combination of the flag bits that matter (32): the output thread looks its list up instead of building tuples per report
-_OUT_USED: Final = {(f0, f1): _out_used(f0, f1) for f0 in range(_F0_USED + 1) if not f0 & ~_F0_USED
-                    for f1 in range(_F1_USED + 1) if not f1 & ~_F1_USED}
-
-
-def out_used(f0: int, f1: int) -> tuple[int, ...]:
-    """The output report bytes parse_output and parse_leds need for these validity flags (the rest is not read)."""
-    return _OUT_USED[f0 & _F0_USED, f1 & _F1_USED]
 
 
 ParsedOutput: TypeAlias = tuple[
@@ -840,7 +821,7 @@ def parse_ds4_output(report_id: int, data: Sequence[int]) -> tuple[tuple[int, in
     """A DS4 output report (without the ID byte) -> ((large, small) | None, (r, g, b) | None).
 
     Byte 0 = the validity flags (bit 0 motors, bit 1 lightbar), byte 3 = the right (small, high-frequency) motor, byte 4 = the
-    left (large) one, bytes 5..7 = the colour. Only the bytes the flags ask for are read (each is a .NET call on the real array).
+    left (large) one, bytes 5..7 = the colour.
     """
     if report_id != DS4_OUT_REPORT or len(data) < DS4_OUT_LEN:
         return None, None
@@ -859,7 +840,6 @@ def parse_xinput(data: Sequence[int]) -> tuple[int, int] | None:
       zero motor bytes must not stop the game's rumble.
     - 4 bytes: a bare XINPUT_VIBRATION (two little-endian 16-bit speeds), their high bytes at 1 / 3.
     - 8+ bytes (WGI: 9): the wired pad's own USB rumble packet ``00 08 00 large small 00 00 00`` (as Linux xpad builds it).
-    Every index is a .NET array read through pythonnet, so only the bytes that decide are read.
     """
     n = len(data)
     if n == XINPUT_LEN:
@@ -875,7 +855,9 @@ class RawPad:
     """A virtual pad fed with a raw input report. buf has a fixed address (the ctypes export blocks resizing).
 
     The report is built in place and sent through the IL delegate without a copy on the Python side; subclasses read what the
-    game sends back (_on_output).
+    game sends back (_on_output). An output packet's payload (a ReadOnlyMemory<byte>) is copied into the pad's fixed ``out``
+    buffer with one IL delegate call (the memcopy helper of the audio path): reading it element by element through pythonnet
+    cost one .NET call per byte, on the HIDMaestro output thread and under the GIL the network thread needs.
     """
 
     kind = "ds5"
@@ -893,6 +875,11 @@ class RawPad:
         self.buf = self.build(NEUTRAL_OUT, 0, False)
         self._view = (ctypes.c_char * len(self.buf)).from_buffer(self.buf)
         self._ptr = backend.IntPtr(ctypes.addressof(self._view))
+        self._copy = backend.mem_copy()        # built once per backend (the create_* calls build it before the device)
+        self.out = bytearray(OUT_CAP)
+        self._out_view = (ctypes.c_char * OUT_CAP).from_buffer(self.out)
+        self._out_ptr = backend.IntPtr(ctypes.addressof(self._out_view))
+        self._out_mv = memoryview(self.out)
         self._bind(backend)
         self._handler = self._on_output        # a reference (the .NET delegate must not vanish through the GC)
         ctrl.OutputReceived += self._handler
@@ -905,6 +892,10 @@ class RawPad:
     def submit(self) -> None:
         """Send the current contents of buf to the virtual device."""
         self._fn(self.ctrl, self._ptr, REPORT_LEN)
+
+    def _read(self, pkt: Any) -> memoryview:
+        """The packet's payload, copied into ``out`` with one delegate call (valid until the next packet of this pad)."""
+        return self._out_mv[:self._copy(pkt.Data, self._out_ptr, OUT_CAP)]
 
     def _on_output(self, _ctrl: Any, pkt: Any) -> None:
         """The HIDMaestro output thread (overridden per kind)."""
@@ -929,7 +920,7 @@ class DS4Pad(RawPad):
         try:
             if int(pkt.Source) != HID_OUTPUT:
                 return
-            motors, rgb = parse_ds4_output(int(pkt.ReportId), pkt.Data.ToArray())
+            motors, rgb = parse_ds4_output(int(pkt.ReportId), self._read(pkt))
             if motors is not None or rgb is not None:
                 self.on_fb(motors, rgb)
         except Exception:  # noqa: BLE001, S110 - the .NET event thread: an unparsable report must not raise into HIDMaestro
@@ -963,7 +954,7 @@ class X360Pad(RawPad):
         try:
             if int(pkt.Source) != XINPUT_OUTPUT:
                 return
-            motors = parse_xinput(pkt.Data.ToArray())
+            motors = parse_xinput(self._read(pkt))
             if motors is not None:
                 self.on_fb(motors, None)
         except Exception:  # noqa: BLE001, S110 - the .NET event thread: an unparsable packet must not raise into HIDMaestro
@@ -988,17 +979,7 @@ class Pad(RawPad):
         try:
             if int(pkt.Source) != HID_OUTPUT:
                 return
-            d = pkt.Data.ToArray()
-            n = len(d)
-            # only the bytes parse_output uses: every .NET array read through pythonnet is a separate call
-            # (47 per report, games send them every frame - holding the GIL the network thread needs)
-            if n < OUT_LEN:
-                return
-            data = [0] * OUT_LEN
-            for k in OUT_BASE:
-                data[k] = d[k]
-            for k in out_used(data[0], data[1]):        # triggers (22 B) only when the game sets them in this report
-                data[k] = d[k]
+            data = self._read(pkt)
             report_id = int(pkt.ReportId)
             motors, rgb, trig = parse_output(report_id, data)
             leds = parse_leds(report_id, data)

@@ -23,7 +23,7 @@ class Event:
 
 first = []
 backend = types.SimpleNamespace(IntPtr=lambda addr: addr,
-                                submit_fn=lambda ctrl, ptr, n: first.append(ctypes.string_at(ptr, n)))
+                                submit_fn=lambda ctrl, ptr, n: first.append(ctypes.string_at(ptr, n)), mem_copy=lambda: None)
 ctrl = types.SimpleNamespace(OutputReceived=Event(), Dispose=lambda: None)
 pad = Pad(backend, ctrl, lambda *a: None)
 r = first[0]

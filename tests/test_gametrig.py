@@ -32,11 +32,11 @@ assert F.trigger_target(0) == (*prof, Z, Z, 0), "the game set nothing - the prof
 
 S.game = "forza.exe"
 F.game(0, trig=(G_L2, None))
-assert F.fb[0]["trig"] == (G_L2, None) and F.fb[0]["trig_owner"] == "forza.exe"
+assert F.fb[0].trig == (G_L2, None) and F.fb[0].trig_owner == "forza.exe"
 v = F.trigger_target(0)
 assert v == (*prof[:8], 0, 0, 0, 0, G_L2, Z, TRG3_L2), ("game effect, game rumble on the triggers off", v)
 F.game(0, trig=(None, G_R2))
-assert F.fb[0]["trig"] == (G_L2, G_R2), "a trigger without a flag in the report stays"
+assert F.fb[0].trig == (G_L2, G_R2), "a trigger without a flag in the report stays"
 v = F.trigger_target(0)
 assert v[12:] == (G_L2, G_R2, TRG3_L2 | TRG3_R2) and v[4:8] == prof[4:8], "the profile's R2 goes along - the sender gives it priority"
 F.game(0, trig=(OFF, OFF))
@@ -70,8 +70,8 @@ assert got == [F.TRIG3_OFF], "closing the receiver: trig3 without effects releas
 ok("refresh and release on close")
 
 seq = ev.since(0)[-1].seq if ev.since(0) else 0
-F.fb[0]["trig_note"] = True
-F.fb[0]["trig_owner"] = "forza.exe"
+F.fb[0].trig_note = True
+F.fb[0].trig_owner = "forza.exe"
 F._note_game_triggers(0)
 assert any("forza.exe" in e.text and "efekty spustów" in e.text for e in ev.since(seq))
 ok("the first game effects in the log")
@@ -79,16 +79,16 @@ ok("the first game effects in the log")
 # ---------- they stay on a program change, go away when the program closes ----------
 FG[0] = "explorer.exe"
 rx_games.poll_once()
-assert S.game == "explorer.exe" and F.fb[0]["trig"] == (G_L2, G_R2), "alt-tab: effects stay"
+assert S.game == "explorer.exe" and F.fb[0].trig == (G_L2, G_R2), "alt-tab: effects stay"
 W.running_exes = lambda: {"forza.exe", "explorer.exe"}
 rx_games._procs[:] = [0.0, None]
 rx_games.release_closed(now=1000.0)
-assert F.fb[0]["trig"] == (G_L2, G_R2), "the game runs in the background - effects stay"
+assert F.fb[0].trig == (G_L2, G_R2), "the game runs in the background - effects stay"
 W.running_exes = lambda: {"explorer.exe"}
 rx_games.release_closed(now=1001.0)
-assert F.fb[0]["trig"] == (G_L2, G_R2), "process snapshot at most every PROCS_S"
+assert F.fb[0].trig == (G_L2, G_R2), "process snapshot at most every PROCS_S"
 rx_games.release_closed(now=1000.0 + rx_games.PROCS_S)
-assert F.fb[0]["trig"] == F.NO_GAME_TRIG and F.trigger_target(0) == (*prof, Z, Z, 0), "game closed - triggers released"
+assert F.fb[0].trig == F.NO_GAME_TRIG and F.trigger_target(0) == (*prof, Z, Z, 0), "game closed - triggers released"
 S.game = "steam.exe"
 F.game(0, trig=(G_L2, None))
 def boom():
@@ -97,9 +97,9 @@ W.running_exes = boom
 rx_games._procs[:] = [0.0, None]
 S.game = "explorer.exe"
 rx_games.release_closed(now=2000.0)
-assert F.fb[0]["trig"] == (G_L2, None), "unknown what is running - effects stay"
+assert F.fb[0].trig == (G_L2, None), "unknown what is running - effects stay"
 F.reset(0)
-assert F.fb[0]["trig"] == F.NO_GAME_TRIG and F.fb[0]["trig_owner"] is None, "a new virtual pad - no game effects"
+assert F.fb[0].trig == F.NO_GAME_TRIG and F.fb[0].trig_owner is None, "a new virtual pad - no game effects"
 ok("a program change does not release the effects; closing the program and detaching the pad do")
 # ---------- an all-zero effect (raw bytes too) is no effect ----------
 assert not F._has_effect((0, 0, bytes(TRIG_RAW_LEN), bytes(TRIG_RAW_LEN), 0)), "all zeros (raw bytes too) - no effect"

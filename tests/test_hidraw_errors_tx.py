@@ -47,11 +47,11 @@ async def main():
           "no refreshes from the PC (receiver closed, PC asleep) -> the triggers go back to normal")
     n = os.path.getsize(path)
     await asyncio.sleep(0.4)
-    check(os.path.getsize(path) == n and r._trig_watch is None, "without effects the watchdog is idle and sends nothing")
+    check(os.path.getsize(path) == n and not r._trig_watch.pending, "without effects the watchdog is idle and sends nothing")
     r.set_triggers(fx)
-    check(r._trig_watch is not None, "new effects from the PC - the watchdog is on again")
+    check(r._trig_watch.pending, "new effects from the PC - the watchdog is on again")
     r.close()
-    check(r._trig_watch is None, "closing stops the trigger watchdog")
+    check(not r._trig_watch.pending, "closing stops the trigger watchdog")
 
     # ---------- transient hidraw error ----------
     path2 = os.path.join(TMP, "hidraw2")
@@ -66,7 +66,7 @@ async def main():
     R.os.write = flaky
     r.set(10, 20); r.set(11, 20); r.set(12, 20)
     R.os.write = real
-    check(r.methods == ["hidraw"] and r.fails["hidraw"] == 0 and os.path.getsize(path2) > 0,
+    check(r.methods == ("hidraw",) and r.fails["hidraw"] == 0 and os.path.getsize(path2) > 0,
           f"2x EIO (clogged Bluetooth) and it still works - the HID report is not turned off ({r.methods})")
     fd = r.fd
     def gone(fd, data):
@@ -74,7 +74,7 @@ async def main():
     R.os.write = gone
     r.set(13, 20)
     R.os.write = real
-    check(r.methods == [] and r.fd is None, "ENODEV (pad gone) - turned off at once, descriptor closed")
+    check(r.methods == () and r.fd is None, "ENODEV (pad gone) - turned off at once, descriptor closed")
     try:
         os.fstat(fd)
         closed = False
@@ -84,7 +84,7 @@ async def main():
     r.close()
     r = R.Rumble(2, Dev(), "hidraw", hidraw=(path2, True))
     R.os.write = gone
-    check(r.set_triggers(TRIG2_OFF[:8] + (1, 100, 40, 0)) is False and r.methods == [], "a trigger effect write error counts the same")
+    check(r.set_triggers(TRIG2_OFF[:8] + (1, 100, 40, 0)) is False and r.methods == (), "a trigger effect write error counts the same")
     R.os.write = real
     r.close()
 

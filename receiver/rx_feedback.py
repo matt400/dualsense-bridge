@@ -94,58 +94,39 @@ def in_game() -> bool:
     return bool(_games.in_game())
 
 
-def _note_motors(f: FeedbackState, now: float) -> None:
-    """Record a motor report from the game at ``now`` and learn how often the game sends them.
-
-    The interval feeds stale_limit. A gap longer than GAME_RUMBLE_STALE_S is not a sample (the game was quiet, a menu, a
-    reset) - it would stretch the timeout for the next drive. dt = 0 means not known yet (after reset / start).
-    """
-    gap = now - f["t"]
-    if f["t"] > 0.0 and 0.0 < gap < GAME_RUMBLE_STALE_S:
-        f["dt"] = gap if f["dt"] <= 0.0 else f["dt"] + GAME_RUMBLE_DT_ALPHA * (gap - f["dt"])
-    f["t"] = now
-
-
-def stale_limit(f: FeedbackState) -> float:
-    """Return how long game rumble may go without a motor report before it is stopped.
-
-    A game that sends a report every frame (16 ms) has stopped driving the rumble after a few missed frames, so waiting
-    the full GAME_RUMBLE_STALE_S only leaves the pad vibrating in the menu. GAME_RUMBLE_STALE_FRAMES of the game's own
-    interval, kept within [GAME_RUMBLE_STALE_MIN_S, GAME_RUMBLE_STALE_S]: a game (or Steam Input) that sends only on a
-    change has long intervals and keeps the full timeout, an unknown interval too.
-    """
-    dt = f["dt"]
-    if dt <= 0.0:
-        return GAME_RUMBLE_STALE_S
-    return min(GAME_RUMBLE_STALE_S, max(GAME_RUMBLE_STALE_MIN_S, GAME_RUMBLE_STALE_FRAMES * dt))
+def _game_rgb(f: FeedbackState) -> tuple[int, int, int]:
+    """The lightbar colour the game set, each channel kept within a byte."""
+    return clamp(f.r, 0, BYTE_MAX), clamp(f.g, 0, BYTE_MAX), clamp(f.b, 0, BYTE_MAX)
 
 
 def _merge_leds(f: FeedbackState, leds: Sequence[int | None]) -> bool:
     """Take the LED bytes the game set (None = unchanged); True when they differ from the stored ones."""
-    new_leds = tuple(old if v is None else int(v) for v, old in zip(leds, f["leds"], strict=True))
-    if new_leds == f["leds"]:
+    (mute, player), (old_mute, old_player) = leds, f.leds
+    new_leds = (old_mute if mute is None else int(mute), old_player if player is None else int(player))
+    if new_leds == f.leds:
         return False
-    f["leds"] = new_leds                # the whole tuple is replaced - the feedback thread reads a consistent one
+    f.leds = new_leds                # the whole tuple is replaced - the feedback thread reads a consistent one
     return True
 
 
 def _merge_trig(f: FeedbackState, trig: Sequence[bytes | None]) -> bool:
     """Take the trigger effects the game set (None = that trigger unchanged); True when they differ from the stored ones."""
-    new = tuple(bytes(t) if t is not None else old for t, old in zip(trig, f["trig"], strict=True))
-    if new == f["trig"]:
+    (l2, r2), (old_l2, old_r2) = trig, f.trig
+    new = (old_l2 if l2 is None else bytes(l2), old_r2 if r2 is None else bytes(r2))
+    if new == f.trig:
         return False
-    f["trig_note"] = f["trig_note"] or f["trig"] == NO_GAME_TRIG
-    f["trig"], f["trig_owner"] = new, S.game     # the whole tuple is replaced - the feedback thread reads a consistent one
+    f.trig_note = f.trig_note or f.trig == NO_GAME_TRIG
+    f.trig, f.trig_owner = new, S.game     # the whole tuple is replaced - the feedback thread reads a consistent one
     return True
 
 
 def _merge_rgb(f: FeedbackState, rgb: Sequence[int]) -> bool:
     """Take the lightbar colour the game set; True when it is the first one or differs from the stored colour."""
     new_rgb = (int(rgb[0]), int(rgb[1]), int(rgb[2]))
-    changed = not f["rgb"] or (f["r"], f["g"], f["b"]) != new_rgb
-    f["r"], f["g"], f["b"] = new_rgb
-    f["note"] = f["note"] or not f["rgb"]
-    f["rgb"] = True
+    changed = not f.has_rgb or (f.r, f.g, f.b) != new_rgb
+    f.r, f.g, f.b = new_rgb
+    f.note = f.note or not f.has_rgb
+    f.has_rgb = True
     return changed
 
 
@@ -161,22 +142,22 @@ def game(i: int, large: int | None = None, small: int | None = None, rgb: Sequen
         f = fb[rx_swap.route(i)]                # virtual pad i -> the physical pad it is fed by (swapped players)
     except IndexError:
         return
-    changed = not f["set"]                      # only a real change wakes the feedback thread (games repeat reports every frame)
+    changed = not f.seen                      # only a real change wakes the feedback thread (games repeat reports every frame)
     if leds is not None:
         changed = _merge_leds(f, leds) or changed
     if trig is not None and any(t is not None for t in trig):
         changed = _merge_trig(f, trig) or changed
     if large is not None:
         motors = (int(large), int(small or 0))
-        changed = changed or (f["large"], f["small"]) != motors
-        f["large"], f["small"] = motors
-        _note_motors(f, time.monotonic())       # refresh only: _wait_time derives the expiry deadline from it
+        changed = changed or (f.large, f.small) != motors
+        f.large, f.small = motors
+        f.note_motors(time.monotonic())       # refresh only: _wait_time derives the expiry deadline from it
     elif rgb is not None or trig is not None:
-        f["t_other"] = time.monotonic()        # a game report without motors (GAME_RUMBLE_GAP_S)
-        changed = changed or bool(f["large"] or f["small"])   # rumble running: the gap timer must be re-evaluated
+        f.t_other = time.monotonic()        # a game report without motors (GAME_RUMBLE_GAP_S)
+        changed = changed or f.rumbling   # rumble running: the gap timer must be re-evaluated
     if rgb is not None:
         changed = _merge_rgb(f, rgb) or changed
-    f["set"] = True
+    f.seen = True
     if changed:
         fb_event.set()
 
@@ -189,9 +170,9 @@ def forget_ended_games(running: Callable[[str], bool]) -> list[int]:
     """
     out: list[int] = []
     for i, f in enumerate(fb):
-        owner = f["trig_owner"]
-        if owner and f["trig"] != NO_GAME_TRIG and owner != S.game and not running(owner):
-            f["trig"], f["trig_owner"] = NO_GAME_TRIG, None
+        owner = f.trig_owner
+        if owner and f.trig != NO_GAME_TRIG and owner != S.game and not running(owner):
+            f.trig, f.trig_owner = NO_GAME_TRIG, None
             print(f"Controller {i}: {owner} closed - its trigger effects released")
             out.append(i)
     if out:
@@ -207,8 +188,7 @@ def stop_game_rumble(why: str) -> None:
     fresh rumble itself.
     """
     for i, f in enumerate(fb):
-        if f["large"] or f["small"]:
-            f["large"] = f["small"] = 0
+        if f.stop_rumble():
             print(f"Controller {i}: game rumble stopped ({why})")
             fb_event.set()
 
@@ -219,9 +199,7 @@ def init() -> None:
     A remap change wakes the feedback thread.
     """
     n = C.NUM_PADS
-    fb[:] = [{"small": 0, "large": 0, "r": 0, "g": 0, "b": 0, "set": False, "rgb": False, "note": False,
-              "t": 0.0, "dt": 0.0, "t_other": 0.0, "trig": NO_GAME_TRIG, "trig_owner": None, "trig_note": False, "leds": NO_LEDS}
-             for _ in range(n)]
+    fb[:] = [FeedbackState() for _ in range(n)]
     fb_sent[:] = [None] * n
     trig_sent[:] = [None] * n
     leds_sent[:] = [None] * n
@@ -236,8 +214,7 @@ rx_settings.on_change(lambda _old, _new: fb_event.set())    # a new lightbar col
 def reset(i: int) -> None:
     """Forget what the game set after a new / removed virtual pad in the slot (without init() - nothing to clear)."""
     if i < len(fb):
-        fb[i].update(set=False, small=0, large=0, t=0.0, dt=0.0, t_other=0.0, rgb=False, note=False, trig=NO_GAME_TRIG,
-                     trig_owner=None, trig_note=False, leds=NO_LEDS)
+        fb[i].clear()
         fb_sent[i] = leds_sent[i] = None
 
 
@@ -262,8 +239,8 @@ def _note_game_triggers(i: int) -> None:
     """The first game trigger effects after the virtual pad was created - a log entry saying what will happen to them."""
     import rx_master        # rx_master imports this module
     f = fb[i]
-    f["trig_note"] = False
-    who = f["trig_owner"] or "?"
+    f.trig_note = False
+    who = f.trig_owner or "?"
     if not rx_master.allowed(i, "triggers"):
         why, text = "master only", _("{pad}: {exe} ustawia efekty spustów - pominięte (efekty spustów tylko dla pada "
                                      "master)")
@@ -277,8 +254,8 @@ def _note_game_triggers(i: int) -> None:
 def _note_game_color(i: int) -> None:
     """The first lightbar colour from a game / PC program after the virtual pad was created - a log entry."""
     f = fb[i]
-    f["note"] = False
-    rgb = tuple(clamp(f[k], 0, BYTE_MAX) for k in ("r", "g", "b"))
+    f.note = False
+    rgb = _game_rgb(f)
     game = rx_settings.cur.lightbar.get(S.profile_key(i)).game
     playing = in_game()
     print(f"Controller {i}: lightbar colour {L.rgb_hex(rgb)} set by a program on the PC ({S.game})"
@@ -316,33 +293,16 @@ def release(i: int) -> None:
     fb_event.set()
 
 
-def rumble_expired(f: FeedbackState, now: float) -> str | None:
-    """Return the reason (for the log) when game rumble is on but the game stopped driving it, else None.
-
-    The game sends only other reports (colour, triggers) - a menu; or no motor reports for stale_limit (a menu that
-    sends nothing, the game ended / hung / minimised without "motors 0"). Both use the adaptive limit, GAP at most.
-    """
-    if not (f["large"] or f["small"]):
-        return None
-    limit = stale_limit(f)
-    gap = min(GAME_RUMBLE_GAP_S, limit)
-    if f["t_other"] - f["t"] > gap:
-        return f"game reports without motors for {gap:.2f}s"
-    if now - f["t"] > limit:
-        return f"no rumble report from the game for {limit:.2f}s"
-    return None
-
-
 def _target(i: int, now: float) -> tuple[tuple[int, ...], bool, bool]:
     """Return (the feedback value to send, whether we drive this pad at all, whether the lightbar blinks)."""
     f = fb[i]
     cfg = rx_settings.cur.lightbar
     light = cfg.get(S.profile_key(i))
     # vibration intensity "off" (rx_fbcfg): the game's motors are not passed on; our own pulses (confirmations) still are
-    motors = tuple(clamp(f[k], 0, BYTE_MAX) for k in ("small", "large")) if f["set"] and rx_fbcfg.vib(i) else (0, 0)
-    if f["set"] and f["rgb"] and light.game and in_game():   # the game takes precedence (the colour only when we know it), unless
+    motors = (clamp(f.small, 0, BYTE_MAX), clamp(f.large, 0, BYTE_MAX)) if f.seen and rx_fbcfg.vib(i) else (0, 0)
+    if f.seen and f.has_rgb and light.game and in_game():   # the game takes precedence (the colour only when we know it), unless
                                                              # the pad has "always my colour" or this is not a game (Steam)
-        rgb = tuple(clamp(f[k], 0, BYTE_MAX) for k in ("r", "g", "b"))
+        rgb = _game_rgb(f)
     else:
         rgb, _custom = L.own_color(light, S.batt_info[i][0], cfg.low_pct, C.IDLE_RGB)
     base = (*motors, *rgb)
@@ -365,7 +325,7 @@ def _wait_time(now: float, blink: bool) -> float:
     # expire the rumble exactly on time (without this, STALE + up to 0.5 s of waiting)
     # only pads with a signal: the loop handles expiry only for S.alive - for a pad without a signal
     # (the virtual pad still plugged, game rumble non-zero) the deadline would be in the past and the loop would spin
-    waits += [f["t"] + stale_limit(f) + 0.001 - now for i, f in enumerate(fb) if S.alive[i] and (f["large"] or f["small"])]
+    waits += [f.rumble_deadline() + 0.001 - now for i, f in enumerate(fb) if S.alive[i] and f.rumbling]
     if blink:
         waits.append(L.next_edge(now) + 0.002)
     return max(0.0, min(waits))
@@ -377,13 +337,13 @@ def _tick_pad(i: int, now: float, send: SendFeedback, send_trig: SendTriggers | 
         triggers_tick(i, now, send_trig)
     if send_leds is not None:
         leds_tick(i, now, send_leds)
-    if fb[i]["note"]:
+    if fb[i].note:
         _note_game_color(i)
-    if fb[i]["trig_note"]:
+    if fb[i].trig_note:
         _note_game_triggers(i)
     f = fb[i]
-    if why := rumble_expired(f, now):
-        f["large"] = f["small"] = 0
+    if why := f.rumble_expired(now):
+        f.stop_rumble()
         print(f"Controller {i}: {why} - rumble stopped")
     if (p := pulses[i]) is not None and now >= p[0]:
         pulses[i] = None                # before the hold check: an ended pulse left in place makes _wait_time return 0 (a busy loop)

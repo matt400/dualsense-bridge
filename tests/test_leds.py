@@ -12,7 +12,7 @@ from proto import LEDS_MUTE, LEDS_PLAYER, MUTE_BIT, MUTE_ON, MUTE_PULSE, T_FB, T
 
 from chk import check, fails                                  # noqa: E402  (shared helper, tests/chk.py)
 
-# ---------- parse_leds / out_used: the bytes of hid-playstation's struct dualsense_output_report_common ----------
+# ---------- parse_leds: the bytes of hid-playstation's struct dualsense_output_report_common ----------
 data = bytearray(47)
 check(rx_hm.parse_leds(0x02, data) is None, "without validity flags no LED changes")
 data[1], data[8], data[43] = 0x01, 2, 0x15
@@ -22,25 +22,23 @@ check(rx_hm.parse_leds(0x02, data) == (None, 0x15), "flaga 0x10 = diody gracza (
 data[1] = 0x11 | 0x04
 check(rx_hm.parse_leds(0x02, data) == (2, 0x15), "both flags (together with the lightbar colour)")
 check(rx_hm.parse_leds(0x05, data) is None and rx_hm.parse_leds(0x02, data[:46]) is None, "another report / too short: ignored")
-check(rx_hm.out_used(0, 0x01) == (8,) and rx_hm.out_used(0, 0x10) == (43,) and rx_hm.out_used(0, 0x11) == (8, 43), "out_used reads only the flagged bytes")
-check(rx_hm.out_used(0, 0x04) == (44, 45, 46) and rx_hm.out_used(0, 0) == (), "colour bytes as before, nothing without flags")
 check(rx_hm.parse_output(0x02, bytearray([0, 0x11]) + bytearray(45)) == (None, None, None), "the LEDs do not pose as motors, colour or triggers")
 
 # ---------- F.game: LEDs are stored, merged, wake the thread only on a change ----------
 F.reset(0)
-check(F.fb[0]["leds"] == F.NO_LEDS and F.leds_target(0) is None, "start: the game set nothing")
+check(F.fb[0].leds == F.NO_LEDS and F.leds_target(0) is None, "start: the game set nothing")
 F.fb_event.clear()
 F.game(0, leds=(MUTE_ON, None))
-check(F.fb_event.is_set() and F.fb[0]["leds"] == (MUTE_ON, None), "the mute LED from the game wakes the thread")
+check(F.fb_event.is_set() and F.fb[0].leds == (MUTE_ON, None), "the mute LED from the game wakes the thread")
 check(F.leds_target(0) == (LEDS_MUTE, MUTE_ON, 0), "packet: only the mute flag")
 F.fb_event.clear()
 F.game(0, leds=(MUTE_ON, None))
 check(not F.fb_event.is_set(), "the same report (games repeat them every frame) does not wake the thread")
 F.game(0, leds=(None, 0x0A))
-check(F.fb[0]["leds"] == (MUTE_ON, 0x0A) and F.leds_target(0) == (LEDS_MUTE | LEDS_PLAYER, MUTE_ON, 0x0A), "None leaves the other LED")
+check(F.fb[0].leds == (MUTE_ON, 0x0A) and F.leds_target(0) == (LEDS_MUTE | LEDS_PLAYER, MUTE_ON, 0x0A), "None leaves the other LED")
 check(F.fb_event.is_set(), "player LEDs wake the thread")
 F.game(0, large=10, small=10)
-check(F.fb[0]["leds"] == (MUTE_ON, 0x0A), "a report with motors and no LEDs does not clear them")
+check(F.fb[0].leds == (MUTE_ON, 0x0A), "a report with motors and no LEDs does not clear them")
 
 # ---------- leds_tick: sender info gate, repeats, refresh, reset ----------
 sent = []
@@ -65,7 +63,7 @@ check(len(sent) == 4, "after leds_sent is cleared (the pad disconnected) the val
 F.reset(0)
 n = len(sent)
 F.leds_tick(0, 120.0, send)
-check(len(sent) == n and F.fb[0]["leds"] == F.NO_LEDS, "reset (new virtual pad): the game set nothing, nothing goes out")
+check(len(sent) == n and F.fb[0].leds == F.NO_LEDS, "reset (new virtual pad): the game set nothing, nothing goes out")
 
 # ---------- the thread: LEDs go out through the send_leds callback, a dead pad forgets what was sent ----------
 import threading

@@ -39,7 +39,7 @@ async def t_rumble():
         r.fd = os.open(path, os.O_RDWR); r.bt = False; r.v2 = False
         return True
     r._open_hidraw = fake_open
-    r.methods = ["evdev"]
+    r.methods = ("evdev",)
     r.fails["evdev"] = R.FAIL_MAX - 1
     r.set(10, 20)
     check("hidraw" not in r.methods, "rumble: set() does not wait for the node to be opened")
@@ -52,7 +52,7 @@ async def t_rumble():
     def slow_open(given=None):
         gate.wait(2); r2.fd = os.open(path, os.O_RDWR); return True
     r2._open_hidraw = slow_open
-    r2.methods = ["evdev"]; r2.fails["evdev"] = R.FAIL_MAX - 1
+    r2.methods = ("evdev",); r2.fails["evdev"] = R.FAIL_MAX - 1
     r2.set(10, 20)
     await asyncio.sleep(0.02)
     r2.close(); gate.set()

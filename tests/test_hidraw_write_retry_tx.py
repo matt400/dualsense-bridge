@@ -30,11 +30,11 @@ async def main():
     open(path, "wb").close()
     r = R.Rumble(0, Dev(), "hidraw", hidraw=(path, True))
     real = r._send_hidraw
-    def busy(small, large, audio=False):
+    def busy(*_a, **_k):
         raise BlockingIOError(errno.EAGAIN, "Resource temporarily unavailable")
     r._send_hidraw = busy
     r.set(100, 200)
-    check(r.methods == ["hidraw"], f"EAGAIN on write: HID stays in use ({r.methods})")
+    check(r.methods == ("hidraw",), f"EAGAIN on write: HID stays in use ({r.methods})")
     r._send_hidraw = real
     await asyncio.sleep(0.5)
     r.set(100, 200)
@@ -45,9 +45,9 @@ async def main():
     path2 = os.path.join(TMP, "hidraw2")
     open(path2, "wb").close()
     r = R.Rumble(1, Dev(ff=True), "auto")           # HID fallback only in auto mode (in "evdev" the configured choice stays)
-    check(r.methods == ["evdev"], "start: evdev FF only")
+    check(r.methods == ("evdev",), "start: evdev FF only")
     r._open_hidraw = lambda given=None: (setattr(r, "fd", os.open(path2, os.O_RDWR)) or True)
-    def broken(small, large, audio=False):
+    def broken(*_a, **_k):
         raise OSError(errno.EIO, "Input/output error")
     r._send_hidraw = broken
     try:
@@ -57,10 +57,10 @@ async def main():
     except OSError as e:
         raised = e
     check(raised is None, f"an evdev and HID fallback error does not leave set(): {raised!r}")
-    check(r.methods == ["hidraw"], f"a single EIO does not turn the HID report off: {r.methods}")
+    check(r.methods == ("hidraw",), f"a single EIO does not turn the HID report off: {r.methods}")
     for k in range(R.FAIL_MAX):
         r.set(50 + k + 1, 60)                       # a change = a write (without one set() sends nothing)
-    check(r.methods == [] and r.fd is None, f"permanent EIO: both broken methods turned off, descriptor closed: {r.methods}")
+    check(r.methods == () and r.fd is None, f"permanent EIO: both broken methods turned off, descriptor closed: {r.methods}")
     r.close()
 
 asyncio.run(main())

@@ -8,7 +8,7 @@ from chk import check, fails                                  # noqa: E402  (sha
 
 
 # feedback: a repeated game report does not wake the thread, a change does
-F.fb[0].update(large=0, small=0, set=False, rgb=False)
+F.fb[0].large = 0; F.fb[0].small = 0; F.fb[0].seen = False; F.fb[0].has_rgb = False
 F.fb_event.clear()
 F.game(0, large=100, small=0)
 check(F.fb_event.is_set(), "feedback: the first report wakes the thread")
@@ -21,7 +21,7 @@ F.fb_event.clear()
 F.game(0, rgb=(1, 2, 3))
 check(F.fb_event.is_set(), "feedback: a report without motors during rumble wakes the thread (gap timer)")
 F.fb_event.clear()
-F.fb[0].update(large=0, small=0)
+F.fb[0].large = 0; F.fb[0].small = 0
 F.game(0, rgb=(1, 2, 3))
 check(not F.fb_event.is_set(), "feedback: the same colour with no rumble does not wake the thread")
 F.game(0, rgb=(9, 2, 3))
