@@ -49,6 +49,21 @@ act.Invoke(None, mem)
 assert got == [24] and bytes(scratch[:24]) == data[4:28], got
 print("OK  called from .NET as an event delegate")
 
+# an output packet: HMOutputPacket is a struct whose Data field is the ReadOnlyMemory<byte>; RawPad._read copies it in one call
+import types  # noqa: E402
+from System import ValueTuple  # noqa: E402
+out = bytearray(rx_hm.OUT_CAP)
+out_view = (ctypes.c_char * rx_hm.OUT_CAP).from_buffer(out)
+pad = types.SimpleNamespace(_copy=copy, _out_ptr=IntPtr(ctypes.addressof(out_view)), _out_mv=memoryview(out))
+report = bytes([0x03, 0x04, 40, 200]) + bytes(40) + bytes([1, 2, 3])
+pkt_t = ValueTuple[ReadOnlyMemory[Byte], Byte]
+parsed = []
+on_out = Action[Object, pkt_t](lambda _c, pkt: parsed.append(rx_hm.parse_output(rx_hm.OUT_REPORT, rx_hm.RawPad._read(
+    pad, types.SimpleNamespace(Data=pkt.Item1)))))
+on_out.Invoke(None, pkt_t(ReadOnlyMemory[Byte](Array[Byte](report)), 2))
+assert parsed == [((200, 40), (1, 2, 3), None)], parsed
+print("OK  an output packet's Data (a struct field) copied and parsed")
+
 dll = os.environ.get("HM_DLL")
 if not dll:
     print("HM IL OK (set HM_DLL to also check a HIDMaestro.Core.dll)")
