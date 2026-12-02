@@ -1,7 +1,7 @@
 {
-  "tag": "v2.4.1",
+  "tag": "v2.4.2",
   "files": {
-    "HIDMaestro.Core.dll": "2be992016fd4fad1b506fe4448ac14dfd410e586237e9345d75d772a6bcf4575",
+    "HIDMaestro.Core.dll": "ad4ca788f37a29cc4ef23e4d43e71f7352712cf7593afeee69580c2ead6072b0",
     "Microsoft.Windows.SDK.NET.dll": "c633ab241cd09846c2aa409f0bee2026962610404a7bf132c75cbd66b0e5a9f4",
     "WinRT.Runtime.dll": "bcf3a14e8712a90837fc5c0d8c8a24696af2bd7f74e9767597ec81ededfb23db"
   }
