@@ -84,7 +84,8 @@ class Device:
 
 
 devices: dict[int, Device] = {}        # slot -> its touchpad (replaced entries only by the thread)
-error = ""                             # why the last create failed ("" = no failure); cleared by a settings change
+error = ""                             # why the last create failed ("" = no failure)
+_failed_at: tuple[int, int, float | None] | None = None   # rx_vpad.attempt() of that failure: tried again once it changes
 _wake = threading.Event()
 
 
@@ -149,15 +150,18 @@ def _desired() -> set[int]:
 
 
 def sync(release_own: Callable[[int], None]) -> None:
-    """Remove the touchpads nobody needs and create the missing ones (one failure stops further tries until a settings change).
+    """Remove the touchpads nobody needs and create the missing ones.
+
+    A failure is tried again like a virtual pad's (rx_vpad.attempt): on a pad's next connection, after retry_failed() or with
+    another DLL; a settings change (engine, DLL) clears it too.
 
     `release_own(i)` lets go of the receiver's own mouse button before the driver takes slot i over.
     """
-    global error
+    global error, _failed_at
     need = _desired()
     for i in [i for i in devices if i not in need]:
         devices.pop(i).close()
-    if error:
+    if error and _failed_at == rx_vpad.attempt():
         return
     for i in sorted(need - devices.keys()):
         backend = rx_vpad.hm_backend()
@@ -166,9 +170,10 @@ def sync(release_own: Callable[[int], None]) -> None:
         try:
             d = create(backend, i)
         except Exception as e:  # noqa: BLE001 - any HIDMaestro / .NET failure: the receiver's own mouse stays
-            error = rx_hm.describe_error(e)
+            error, _failed_at = rx_hm.describe_error(e), rx_vpad.attempt()
             ev.warn(_("Touchpad ze sterownika niedostępny - działa obsługa receivera: {why}").format(why=error))
             return
+        error, _failed_at = "", None
         release_own(i)
         devices[i] = d
         print(f"Controller {i}: touchpad -> HIDMaestro precision touchpad")

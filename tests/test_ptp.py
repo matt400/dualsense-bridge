@@ -68,4 +68,18 @@ def broken(_b: object, _i: int) -> None:
 rx_ptp.create = broken
 engine("driver")
 check(not rx_ptp.active(0) and "no driver" in rx_ptp.error, "a failed create: fallback with the reason")
+tries = []
+
+
+def counted(_b: object, _i: int) -> None:
+    tries.append(1)
+    raise RuntimeError("no driver")
+
+
+rx_ptp.create = counted
+rx_ptp.sync(lambda _i: None)
+check(not tries, "the same attempt: not tried again on every round")
+rx_vpad.retry_failed()
+rx_ptp.sync(lambda _i: None)
+check(len(tries) == 1, "retry_failed (a download / .NET install finished): the touchpad is tried again")
 sys.exit(1 if fails else 0)
