@@ -332,7 +332,7 @@ class SelfTest:
         """Why a run cannot start now (an English reason, the window translates it): None when it can."""
         if not 0 <= slot < len(S.alive) or not S.alive[slot]:
             return "pad"
-        if not (testmode.active and S.states[slot]["blocked"]):
+        if not (testmode.active and S.states[slot].blocked):
             return "block"
         return None
 

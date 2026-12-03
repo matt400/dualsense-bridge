@@ -958,7 +958,7 @@ class MainWindow(UpdateFlow, ScreenPlacement):
             self.gyro_page.tilt.tick()
         tilt = self.gyro_page.tilt
         aim = on_gyro and self.gyro_page.aim_cat.is_open()
-        self.gyro_preview.tick(aim, self.ed.gyro(), S.states[self.ed.slot]["gyro"],
+        self.gyro_preview.tick(aim, self.ed.gyro(), S.states[self.ed.slot].gyro,
                                self.ed.key == live["active"] and live["gyro_on"], live["rs_out"])
         self.tilt_preview.set_offset(self.gyro_preview.height() + PREVIEW_GAP if aim else 0)    # both open: the tilt one under the aim one
         self.tilt_preview.tick(on_gyro and tilt.any_open(), self.ed.slot, tilt.cfg)

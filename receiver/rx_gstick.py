@@ -18,7 +18,7 @@ One-sample pipeline (Engine.step, ~250 times per second):
 The output goes to the sink only when the change exceeds the delta threshold (or it is zero, the edge of the range, sprint, a state change).
 """
 import math
-from collections.abc import MutableMapping
+from rx_padstate import PadState, Tilt
 from dataclasses import dataclass, fields, replace
 from typing import Any, TypeAlias
 
@@ -188,22 +188,22 @@ def to_u8(v: float) -> int:
     return to_byte(v)
 
 
-def drive_state(s: MutableMapping[str, Any], gs: tuple[str, float, float, int]) -> None:
-    """Applies the gyro output `gs` = (target, x, y, mask) to the output state `s` (an rx_state dict; call under the lock).
+def drive_state(s: PadState, gs: Tilt) -> None:
+    """Applies the gyro output `gs` = (target, x, y, mask) to the output state `s` (call under rx_state.lock).
 
     A target taken by the gyro ignores the physical input; D-pad: a direction from half deflection (DPAD_AT); y > 0 =
     up.
     """
     target, x, y, mask = gs
     if target == "left":
-        s["lx"], s["ly"] = to_u8(x), to_u8(-y)
+        s.lx, s.ly = to_u8(x), to_u8(-y)
     elif target == "right":
-        s["rx"], s["ry"] = to_u8(x), to_u8(-y)
+        s.rx, s.ry = to_u8(x), to_u8(-y)
     elif target == "dpad":
-        s["hx"] = 1 if x >= DPAD_AT else -1 if x <= -DPAD_AT else 0
-        s["hy"] = -1 if y >= DPAD_AT else 1 if y <= -DPAD_AT else 0
+        s.hx = 1 if x >= DPAD_AT else -1 if x <= -DPAD_AT else 0
+        s.hy = -1 if y >= DPAD_AT else 1 if y <= -DPAD_AT else 0
     if mask:
-        s["mask"] |= mask
+        s.mask |= mask
 
 
 def sprint_mask(name: str) -> int:

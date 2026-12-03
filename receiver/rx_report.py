@@ -2,8 +2,8 @@
 from __future__ import annotations
 
 import struct
-from collections.abc import Mapping
-from typing import Any, Final, TypeAlias
+from rx_padstate import PadState
+from typing import Final, TypeAlias
 
 from proto import TOUCH_MAX_Y, UINT32_MASK, clamp
 from rx_buttons import PS_BIT, bits_from
@@ -58,45 +58,45 @@ def put_touch_ds4(b: bytearray, off: int, f: Touch) -> None:
     put_finger(b, off, on, tid, x, y * DS4_TOUCH_MAX_Y // TOUCH_MAX_Y)
 
 
-def build_report(s: Mapping[str, Any], counter: int, mmode: bool, b: bytearray | None = None) -> bytearray:
+def build_report(s: PadState, counter: int, mmode: bool, b: bytearray | None = None) -> bytearray:
     """Fill (and return) the 63-byte DS4 report; a supplied buffer is reused without allocation.
 
     Every variable byte is overwritten on every call, so a reused buffer never keeps stale data.
     """
     if b is None:
         b = bytearray(REPORT_LEN)
-    b[0] = s["lx"]
-    b[1] = s["ly"]
-    b[2] = s["rx"]
-    b[3] = s["ry"]
-    face, sh = ds4_bits(s["mask"])
-    b[4] = DPAD[(s["hx"], s["hy"])] | face
-    b[5] = sh | (0x04 if s["lt"] else 0) | (0x08 if s["rt"] else 0)
-    b[6] = ((counter & 0x3F) << 2) | (1 if s["mask"] & PS_BIT else 0) | (2 if (s["tp"] and not mmode) else 0)
-    b[7], b[8] = s["lt"], s["rt"]
-    # DS4 timestamp = units of 5.33 us (187.5 kHz = 3/16 per us) of the time the sample arrived (s["ts"], us); reports are
+    b[0] = s.lx
+    b[1] = s.ly
+    b[2] = s.rx
+    b[3] = s.ry
+    face, sh = ds4_bits(s.mask)
+    b[4] = DPAD[(s.hx, s.hy)] | face
+    b[5] = sh | (0x04 if s.lt else 0) | (0x08 if s.rt else 0)
+    b[6] = ((counter & 0x3F) << 2) | (1 if s.mask & PS_BIT else 0) | (2 if (s.tp and not mmode) else 0)
+    b[7], b[8] = s.lt, s.rt
+    # DS4 timestamp = units of 5.33 us (187.5 kHz = 3/16 per us) of the time the sample arrived (s.ts, us); reports are
     # sent on events, so a fixed increment (counter * 750) would disturb the gyro integration in apps that compute dt, and
     # the build time jitters when reports are merged (pad_hz) - the sample's own time is what dt must follow
-    _U16.pack_into(b, 9, s["ts"] * 3 // 16 & 0xFFFF)
-    gx, gy, gz = s["gyro"]
-    ax, ay, az = s["acc"]
+    _U16.pack_into(b, 9, s.ts * 3 // 16 & 0xFFFF)
+    gx, gy, gz = s.gyro
+    ax, ay, az = s.acc
     k = C.GYRO_TO_DS4
     _DS4_MOTION.pack_into(b, 12,
                           clamp(int(gx * k), S16_MIN, S16_MAX),
                           clamp(int(gy * k), S16_MIN, S16_MAX),
                           clamp(int(gz * k), S16_MIN, S16_MAX),
                           clamp(ax, S16_MIN, S16_MAX), clamp(ay, S16_MIN, S16_MAX), clamp(az, S16_MIN, S16_MAX))
-    b[29] = s["batt_ds4"]
+    b[29] = s.batt_ds4
     b[32] = 1
     b[33] = counter & 0xFF
-    t1, t2 = (NO_TOUCH, NO_TOUCH) if mmode else s["touch"]
+    t1, t2 = (NO_TOUCH, NO_TOUCH) if mmode else s.touch
     put_touch_ds4(b, 34, t1)
     put_touch_ds4(b, 38, t2)
     return b
 
 
 # ---------------- DualSense ----------------
-def build_ds5_report(s: Mapping[str, Any], counter: int, mmode: bool, b: bytearray | None = None) -> bytearray:
+def build_ds5_report(s: PadState, counter: int, mmode: bool, b: bytearray | None = None) -> bytearray:
     """Fill (and return) the DualSense USB input report 0x01 without the ID byte (63 B).
 
     Like hid-playstation's dualsense_input_report: the buttons use the same bits as on the DS4, but PS / touchpad sit
@@ -104,29 +104,29 @@ def build_ds5_report(s: Mapping[str, Any], counter: int, mmode: bool, b: bytearr
     """
     if b is None:
         b = bytearray(REPORT_LEN)
-    b[0] = s["lx"]
-    b[1] = s["ly"]
-    b[2] = s["rx"]
-    b[3] = s["ry"]
-    b[4], b[5] = s["lt"], s["rt"]
+    b[0] = s.lx
+    b[1] = s.ly
+    b[2] = s.rx
+    b[3] = s.ry
+    b[4], b[5] = s.lt, s.rt
     b[6] = counter & 0xFF
-    face, sh = ds4_bits(s["mask"])
-    b[7] = DPAD[(s["hx"], s["hy"])] | face
-    b[8] = sh | (0x04 if s["lt"] else 0) | (0x08 if s["rt"] else 0)
-    b[9] = (1 if s["mask"] & PS_BIT else 0) | (2 if (s["tp"] and not mmode) else 0) | (4 if s.get("mute") else 0)   # PS, touchpad, mute
-    gx, gy, gz = s["gyro"]
-    ax, ay, az = s["acc"]
+    face, sh = ds4_bits(s.mask)
+    b[7] = DPAD[(s.hx, s.hy)] | face
+    b[8] = sh | (0x04 if s.lt else 0) | (0x08 if s.rt else 0)
+    b[9] = (1 if s.mask & PS_BIT else 0) | (2 if (s.tp and not mmode) else 0) | (4 if s.mute else 0)   # PS, touchpad, mute
+    gx, gy, gz = s.gyro
+    ax, ay, az = s.acc
     k = C.GYRO_TO_DS4                       # the DualSense and the DS4 use the same gyro and accelerometer units
     # sensor timestamp in units of 1/3 us (like on the real pad - apps compute dt from it), taken from the time the sample
-    # arrived (s["ts"], us) rather than from the report build time: less jitter when reports are merged (pad_hz)
+    # arrived (s.ts, us) rather than from the report build time: less jitter when reports are merged (pad_hz)
     _DS5_MOTION.pack_into(b, 15,
                           clamp(int(gx * k), S16_MIN, S16_MAX),
                           clamp(int(gy * k), S16_MIN, S16_MAX),
                           clamp(int(gz * k), S16_MIN, S16_MAX),
                           clamp(ax, S16_MIN, S16_MAX), clamp(ay, S16_MIN, S16_MAX), clamp(az, S16_MIN, S16_MAX),
-                          s["ts"] * 3 & UINT32_MASK)
-    t1, t2 = (NO_TOUCH, NO_TOUCH) if mmode else s["touch"]
+                          s.ts * 3 & UINT32_MASK)
+    t1, t2 = (NO_TOUCH, NO_TOUCH) if mmode else s.touch
     put_touch(b, 32, t1)
     put_touch(b, 36, t2)
-    b[52] = s["batt_ds5"]
+    b[52] = s.batt_ds5
     return b

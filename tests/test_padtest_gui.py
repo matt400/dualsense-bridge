@@ -39,19 +39,19 @@ panel = win.test_panel
 
 # ---------- switch and lock ----------
 assert list(win.seg.buttons) == ["out", "in", "test"] and win.right_stack.currentIndex() == 0
-assert not S.states[0]["blocked"]
+assert not S.states[0].blocked
 sent.clear()
 win.seg.buttons["test"].click(); pump()
 assert win.view == "test" and win.right_stack.currentIndex() == 1 and win.pad.test
-assert S.states[0]["blocked"] and not S.states[1]["blocked"], "only the tested pad locked"
+assert S.states[0].blocked and not S.states[1].blocked, "only the tested pad locked"
 assert cmds() == [(CMD_GYRO_CAL, 0)] * 3, f"entering the test asks the sender for the calibration state: {cmds()}"
 assert "na żywo" in win.pad_hint.text()
 panel.block.setChecked(False); pump()
-assert not S.states[0]["blocked"]
+assert not S.states[0].blocked
 panel.block.setChecked(True); pump()
-assert S.states[0]["blocked"]
+assert S.states[0].blocked
 win.select_pad(1); pump()
-assert S.states[1]["blocked"] and not S.states[0]["blocked"], "the lock follows the chosen pad"
+assert S.states[1].blocked and not S.states[0].blocked, "the lock follows the chosen pad"
 win.select_pad(0); pump()
 win.on_part("cross")
 assert win.part is None, "in the test a click on a pad part does not open remapping"
@@ -147,22 +147,22 @@ ok("calibration: command with a time, progress, result with date and offset, no 
 
 # ---------- leaving the test ----------
 win.set_view("in"); pump()
-assert win.right_stack.currentIndex() == 0 and not win.pad.test and not S.states[0]["blocked"]
+assert win.right_stack.currentIndex() == 0 and not win.pad.test and not S.states[0].blocked
 assert win.seg.value() == "in" and "zremapować" in win.pad_hint.text()
 win.set_view("test"); pump()
 panel.start_drift()
 win.hide(); pump()
-assert not S.states[0]["blocked"] and panel.run is None and S.probe[0] is None, "hidden window: the game gets the pad"
+assert not S.states[0].blocked and panel.run is None and S.probe[0] is None, "hidden window: the game gets the pad"
 win.show(); activate(win)
-assert S.states[0]["blocked"]
+assert S.states[0].blocked
 other = QWidget(); other.show(); activate(other)
-assert not win.isActiveWindow() and not S.states[0]["blocked"], "another window in the foreground (game) - the pad goes back to the game"
+assert not win.isActiveWindow() and not S.states[0].blocked, "another window in the foreground (game) - the pad goes back to the game"
 other.close(); activate(win)
-assert S.states[0]["blocked"]
+assert S.states[0].blocked
 win.showMinimized(); pump()
-assert not S.states[0]["blocked"], "a minimized window (no tray) gives the pad back too"
+assert not S.states[0].blocked, "a minimized window (no tray) gives the pad back too"
 win.showNormal(); activate(win)
-assert S.states[0]["blocked"]
+assert S.states[0].blocked
 win.save_settings()
 assert win.settings.value("view") == "in", "the Test view (with the lock) does not come back by itself after a restart"
 ok("leaving: another view, a hidden / minimized / inactive window removes the lock; Test is not remembered")
@@ -176,7 +176,7 @@ now = time.monotonic()
 win._exit_hold(now, True); win._exit_hold(now + 0.5, True)
 assert win.view == "test"
 win._exit_hold(now + D.SETTLE_S + 1.0, True)
-assert win.view == "in" and not S.states[0]["blocked"]
+assert win.view == "in" and not S.states[0].blocked
 assert "circle" in win.nav._pressed(), "after the test the pad drives the window again"
 state(0)
 win.set_fullscreen(False); pump(100)
@@ -185,16 +185,16 @@ ok("TV mode: the tested pad does not drive the window, holding ○ goes back to 
 # ---------- Options + Create from the pad: leaving the test without a mouse, also with an inactive window ----------
 import rx_testmode as TM
 win.seg.buttons["test"].click(); activate(win)
-assert win.view == "test" and TM.active and S.states[0]["blocked"], "an open Test turns the pad shortcuts off"
+assert win.view == "test" and TM.active and S.states[0].blocked, "an open Test turns the pad shortcuts off"
 assert "Options + Create" in win.pad_hint.text()
 state(0, mask=TM.ESCAPE_MASK); pump()
-assert win.view == "in" and not TM.active and not S.states[0]["blocked"], "leaving from the pad: view and lock"
+assert win.view == "in" and not TM.active and not S.states[0].blocked, "leaving from the pad: view and lock"
 assert "Options + Create" in win.status.text()
 win.sync_block()
-assert not S.states[0]["blocked"] and not TM.active, "activating the window before the signal is handled does not lock again"
+assert not S.states[0].blocked and not TM.active, "activating the window before the signal is handled does not lock again"
 state(0)
 win.seg.buttons["test"].click(); activate(win)
-assert TM.active and S.states[0]["blocked"], "entering Test again works as before"
+assert TM.active and S.states[0].blocked, "entering Test again works as before"
 other = QWidget(); other.show(); activate(other)
 assert not TM.active, "window in the background (game) - pad shortcuts work"
 other.close(); activate(win)
@@ -204,6 +204,6 @@ assert not TM.active
 ok("Options + Create from the pad: the view returns, lock removed, Test works again; shortcuts paused only while the test window is active")
 
 win.quit()
-assert not any(s["blocked"] for s in S.states) and not TM.active
+assert not any(s.blocked for s in S.states) and not TM.active
 rx_padcal.reload()
 ok("closing the window removes the lock")

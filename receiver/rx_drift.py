@@ -100,7 +100,7 @@ class DriftRun:
             if now - self.t0 < SETTLE_S - EPS:
                 return None
             with S.lock:
-                S.probe[self.slot] = [S.states[self.slot]["rawst"]]     # the state that is already there counts too
+                S.probe[self.slot] = [S.states[self.slot].rawst]     # the state that is already there counts too
             self.phase = "measure"
             return None
         if self.phase != "measure" or now - self.t0 < SETTLE_S + MEASURE_S - EPS:

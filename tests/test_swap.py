@@ -22,7 +22,7 @@ F.pulse = lambda i, kind, force=False: pulses.append((i, kind))
 reports = {0: [], 1: []}
 def fake_out(idx):
     pad = types.SimpleNamespace(buf=bytearray(64), submit=lambda: None,
-                                build=lambda st, counter, mouse, ba, i=idx: reports[i].append(st["mask"]))
+                                build=lambda st, counter, mouse, ba, i=idx: reports[i].append(st.mask))
     return rx_vpad.Out(pad)
 
 C.NUM_PADS = 3                                       # a third slot: checks that the swap works only with exactly two pads
@@ -105,7 +105,7 @@ check(rx_settings.cur.master.actions["swap"] == "square", f"default swap button:
 pulses.clear()
 state(0, mask=BIT[PS]); state(0, mask=BIT[PS] | BIT[SQUARE])
 check(wait_for(rx_swap.active), "PS + square turns the swap on")
-check(not S.states[0]["mask"] & BIT[SQUARE], "square from the combo does not reach the game")
+check(not S.states[0].mask & BIT[SQUARE], "square from the combo does not reach the game")
 check(wait_for(lambda: {(0, "action"), (1, "action")} <= set(pulses)), f"both pads get a confirmation: {pulses}")
 state(0); time.sleep(0.05)
 state(0, mask=BIT[PS]); state(0, mask=BIT[PS] | BIT[SQUARE])

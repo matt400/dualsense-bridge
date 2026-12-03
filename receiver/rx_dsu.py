@@ -8,8 +8,8 @@ import struct
 import threading
 import time
 import zlib
-from collections.abc import Mapping
-from typing import Any, Final
+from rx_padstate import PadState
+from typing import Final
 
 import rx_state as S
 from proto import TOUCH_MAX_Y, UINT32_MASK, clamp
@@ -99,38 +99,38 @@ def shared(slot: int) -> bytes:
     """
     if slot < C.NUM_PADS:
         state = STATE_CONNECTED if S.alive[slot] else STATE_DISCONNECTED
-        return DSU_INFO.pack(slot, state, MODEL_FULL_GYRO, CONNECTION_BLUETOOTH, S.MACS[slot], S.states[slot]["batt_dsu"])
+        return DSU_INFO.pack(slot, state, MODEL_FULL_GYRO, CONNECTION_BLUETOOTH, S.MACS[slot], S.states[slot].batt_dsu)
     return DSU_INFO.pack(slot, 0, 0, 0, bytes(6), 0)
 
 
-def build_data_packet(slot: int, s: Mapping[str, Any], counter: int) -> bytes:
+def build_data_packet(slot: int, s: PadState, counter: int) -> bytes:
     """Build the DSU data packet (event 0x100002) for a slot.
 
     Buttons, sticks, analog buttons, two touch points, timestamp, accelerometer in g and gyro in deg/s (with the
     configured signs).
     """
-    mask = s["mask"]
+    mask = s.mask
     mm = S.mouse_mode[slot]
     bb1, bb2 = dsu_bits(mask)
-    b1 = bb1 | DSU_DPAD[(s["hx"], s["hy"])]
-    b2 = bb2 | (0x02 if s["rt"] else 0) | (0x01 if s["lt"] else 0)
+    b1 = bb1 | DSU_DPAD[(s.hx, s.hy)]
+    b2 = bb2 | (0x02 if s.rt else 0) | (0x01 if s.lt else 0)
     # analog: d-pad(4) | Y B A X | R1 L1 | R2 L2 (the triggers with their real value)
-    analog = analog_bytes(b1, b2) + bytes((s["rt"], s["lt"]))
+    analog = analog_bytes(b1, b2) + bytes((s.rt, s.lt))
     if mm:
         touch = ZERO12
     else:              # DSU clients read the touch in the DS4 scale (1920x943): y is scaled down from the DualSense's 1080 lines
-        (a1, i1, x1, y1), (a2, i2, x2, y2) = s["touch"]
+        (a1, i1, x1, y1), (a2, i2, x2, y2) = s.touch
         touch = DSU_TOUCH.pack(a1, i1, x1, y1 * DS4_TOUCH_MAX_Y // TOUCH_MAX_Y, a2, i2, x2, y2 * DS4_TOUCH_MAX_Y // TOUCH_MAX_Y)
     k0, k1, k2 = C.ACC_SIGN
     g0, g1, g2 = C.GYRO_SIGN
-    ax, ay, az = s["acc"]
-    gx, gy, gz = s["gyro"]
+    ax, ay, az = s.acc
+    gx, gy, gz = s.gyro
     payload = DSU_DATA.pack(
         slot, STATE_CONNECTED if S.alive[slot] else STATE_DISCONNECTED, MODEL_FULL_GYRO, CONNECTION_BLUETOOTH,
-        S.MACS[slot], s["batt_dsu"], 1, counter,
-        b1, b2, 1 if mask & PS_BIT else 0, 1 if (s["tp"] and not mm) else 0,
-        s["lx"], STICK_MAX - s["ly"], s["rx"], STICK_MAX - s["ry"], analog, touch,
-        s["ts"] or time.monotonic_ns() // 1000,
+        S.MACS[slot], s.batt_dsu, 1, counter,
+        b1, b2, 1 if mask & PS_BIT else 0, 1 if (s.tp and not mm) else 0,
+        s.lx, STICK_MAX - s.ly, s.rx, STICK_MAX - s.ry, analog, touch,
+        s.ts or time.monotonic_ns() // 1000,
         ax / C.ACC_RES * k0, ay / C.ACC_RES * k1, az / C.ACC_RES * k2,
         gx / C.GYRO_RES * g0, gy / C.GYRO_RES * g1, gz / C.GYRO_RES * g2)
     return dsu_pkt(EVENT_DATA, payload)
@@ -211,8 +211,8 @@ class _TxState:
                 if not al and not self.sent_alive[slot]:
                     continue    # disconnected pad: the client knows its state from the 0x100001 reply
                 s = S.states[slot]
-                if s["ver"] != self.last_ver[slot] or mono - self.last_sent[slot] > C.DSU_TX_INTERVAL:
-                    self.last_ver[slot] = s["ver"]
+                if s.ver != self.last_ver[slot] or mono - self.last_sent[slot] > C.DSU_TX_INTERVAL:
+                    self.last_ver[slot] = s.ver
                     self.last_sent[slot] = mono
                     self.sent_alive[slot] = al
                     self.counters[slot] = (self.counters[slot] + 1) & UINT32_MASK     # the packet's "I" field: wrap, never overflow

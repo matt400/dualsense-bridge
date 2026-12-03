@@ -37,7 +37,7 @@ Every module has a docstring with its role; find the file here before opening an
 - `proto` (wire protocol: packet codec, HMAC), `fileio` (atomic file writes, `read_json_object`, `load_config`), `gitupdate` (git version + update), `cfgspec` (sender settings changeable from the receiver; ids are append-only).
 
 **Receiver** (`receiver/`)
-- Core: `receiver_controller` (main), `rx_config` (DEFAULTS + CLI), `rx_state` (`S.xxx`, `run_forever`), `rx_net` (packet receive, events, silence),
+- Core: `receiver_controller` (main), `rx_config` (DEFAULTS + CLI), `rx_state` (`S.xxx`, `run_forever`), `rx_padstate` (`PadState`: the live state of one pad, a slotted dataclass), `rx_net` (packet receive, events, silence),
   `rx_winapi` (timer, SendInput, single instance, UDP sockets), `rx_settings` (settings.json, changed without restart).
 - Virtual pads: `rx_vpad` (pads on demand, the reason when HIDMaestro fails, retry on the next connection), `rx_hm` (HIDMaestro: DualSense, DS4 and Xbox 360 pads, the IL submit delegates), `rx_hm_update` (downloads the HIDMaestro pinned in `hm_pin.json`), `rx_report` (DS4 / DualSense
   reports), `rx_xbox` (the Xbox 360 state: HIDMaestro's SubmitState block, for an Xbox / other physical pad), `rx_feedback` (game rumble, lightbar, pulses; also the public face of `rx_fbstate` = per-slot state (`FeedbackState`: what the game set + game-rumble expiry) + constants, `rx_fbtrig` = trigger effects + game LEDs), `rx_haptics` (game HD haptics: composite pad audio → 3 kHz → `T_HAPT`, default audio guard), `rx_speaker` (game sound → mono, equalizer, resampled 48 → 45 kHz → `T_SPK` frames, second reader of the haptics audio ring), `rx_eq` (the speaker's 5-band equalizer: biquads, presets, no Qt), `rx_lightbar`, `rx_dsu` (Cemuhook server).

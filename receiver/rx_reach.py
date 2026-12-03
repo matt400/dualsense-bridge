@@ -33,7 +33,7 @@ class ReachRun:
         self.t0 = now
         self.done = False
         with S.lock:
-            S.probe[slot] = [S.states[slot]["rawst"]]
+            S.probe[slot] = [S.states[slot].rawst]
 
     def progress(self, now: float) -> float:
         """Fraction of the measurement that has elapsed, 0..1 - drives the progress bar."""

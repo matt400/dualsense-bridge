@@ -26,7 +26,7 @@ def mouse_thread() -> None:
     rem = [[0.0, 0.0] for _ in S.states]       # sub-pixel remainder per pad
     last = time.perf_counter()
     while not S.stop.is_set():
-        if not any(s["gyro_vel"] for s in S.states):
+        if not any(s.gyro_vel for s in S.states):
             S.gyro_wake.wait(0.25)
             S.gyro_wake.clear()
             last = time.perf_counter()
@@ -35,7 +35,7 @@ def mouse_thread() -> None:
         now = time.perf_counter()
         dt, last = min(now - last, MAX_DT), now
         for i, s in enumerate(S.states):
-            v = s["gyro_vel"]
+            v = s.gyro_vel
             if not v:
                 rem[i] = [0.0, 0.0]
                 continue

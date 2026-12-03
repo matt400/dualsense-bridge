@@ -132,15 +132,15 @@ ok("rx_latency: segment means, mean / p95 / max of the sum, 5 s window, levels, 
 # handle(): state2 stores the measurement of the oldest pending change, a repeat does not overwrite it
 S.want[0].set(); S.alive[0] = True
 S.ignore_until[0] = 0
-S.states[0]["lat"] = None; S.last_v[0] = None
+S.states[0].lat = None; S.last_v[0] = None
 d = cod.pack(T_STATE2, 0, *st, (arr // 1000 - 400) & 0xFFFFFFFF, 900, 100)
 rx_net.handle(T_STATE2, 0, d, arr)
-assert S.states[0]["lat"] == (arr, 900, 100, 400), S.states[0]["lat"]
+assert S.states[0].lat == (arr, 900, 100, 400), S.states[0].lat
 st2 = (130, *st[1:])
 rx_net.handle(T_STATE2, 0, cod.pack(T_STATE2, 0, *st2, 1, 5, 5), arr + 10)
-assert S.states[0]["lat"] == (arr, 900, 100, 400), "the measurement of the oldest unsent change stays"
+assert S.states[0].lat == (arr, 900, 100, 400), "the measurement of the oldest unsent change stays"
 rx_net.clear_slot(0)
-assert S.states[0]["lat"] is None and not S.alive[0]
+assert S.states[0].lat is None and not S.alive[0]
 ok("handle: measurement from state2 into the slot state (rx_vpad ends it at the HIDMaestro submit), slot clearing")
 
 # ---------- trigger resistance: normalization, profile, sending from the feedback loop ----------
@@ -207,8 +207,8 @@ rx_vpad.init()
 L.clear(0); L.reset_buttons(0)
 arr = time.perf_counter_ns()
 with S.lock:                                              # the first state after connecting, before the virtual pad exists
-    S.states[0]["lat"] = (arr, 500, LAT_NONE, 800)
-    S.states[0]["blat"] = (arr, 500, LAT_NONE, 800)
+    S.states[0].lat = (arr, 500, LAT_NONE, 800)
+    S.states[0].blat = (arr, 500, LAT_NONE, 800)
 S.want[0].set()
 t = threading.Thread(target=rx_vpad.slot_thread, args=(0,), daemon=True)
 t.start()

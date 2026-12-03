@@ -12,8 +12,8 @@ precomputed table, so a report allocates nothing.
 from __future__ import annotations
 
 import struct
-from collections.abc import Mapping
-from typing import Any, Final
+from rx_padstate import PadState
+from typing import Final
 
 from rx_buttons import bits_from
 
@@ -43,13 +43,13 @@ def hm_buttons_for(mask: int) -> int:
     return r
 
 
-def build_state(s: Mapping[str, Any], counter: int, mmode: bool, b: bytearray | None = None) -> bytearray:
+def build_state(s: PadState, counter: int, mmode: bool, b: bytearray | None = None) -> bytearray:
     """Fill (and return) the native state block of rx_hm.X360Pad; a supplied buffer is reused without allocation.
 
     counter / mouse mode are the Sony builders' arguments and unused: an Xbox pad has no counter and no touchpad.
     """
     if b is None:
         b = bytearray(STATE_LEN)
-    STATE.pack_into(b, 0, STICK[s["lx"]], STICK[s["ly"]], STICK[s["rx"]], STICK[s["ry"]], TRIGGER[s["lt"]], TRIGGER[s["rt"]],
-                    hm_buttons_for(s["mask"]), HM_HAT[(s["hx"], s["hy"])])
+    STATE.pack_into(b, 0, STICK[s.lx], STICK[s.ly], STICK[s.rx], STICK[s.ry], TRIGGER[s.lt], TRIGGER[s.rt],
+                    hm_buttons_for(s.mask), HM_HAT[(s.hx, s.hy)])
     return b

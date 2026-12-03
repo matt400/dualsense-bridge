@@ -70,7 +70,7 @@ def _slot(i: int) -> int:
 def _now_held(i: int) -> bool:
     """Whether the combination is pressed in the last state of slot i (before the first packet: no)."""
     states = S.states or ()
-    return i < len(states) and states[i]["raw"][0] & ESCAPE_MASK == ESCAPE_MASK
+    return i < len(states) and states[i].raw[0] & ESCAPE_MASK == ESCAPE_MASK
 
 
 def set_active(on: bool) -> bool:
@@ -97,7 +97,7 @@ def sync(i: int) -> None:
     """Network thread, before the shortcuts.
 
     After the test state changes, the pad shortcut slots start from a clean state (no combinations in progress, no hold
-    timers, no PS waiting for a pulse) - computed from the inputs held before the change (S.states[i]["raw"] still has
+    timers, no PS waiting for a pulse) - computed from the inputs held before the change (S.states[i].raw still has
     the previous state), so a new press works at once.
     """
     if _seen[_slot(i)] != _gen:
@@ -176,11 +176,11 @@ def on_state(i: int, raw: tuple) -> bool:
     """Raw buttons of slot i changed (network thread), raw = (mask, hx, hy, lt, rt) before they are stored in the state.
 
     Detects the rising edge of Options + Create on a pad that may escape. -> True when the exit has just been performed.
-    A new PS press on the captured pad only ends the touchpad capture (the previous state is still in S.states[i]["raw"]).
+    A new PS press on the captured pad only ends the touchpad capture (the previous state is still in S.states[i].raw).
     """
     if not active:
         return False
-    if capture_slot == i and raw[0] & PS_BIT and not S.states[i]["raw"][0] & PS_BIT:
+    if capture_slot == i and raw[0] & PS_BIT and not S.states[i].raw[0] & PS_BIT:
         stop_capture()
     _slot(i)
     held = raw[0] & ESCAPE_MASK == ESCAPE_MASK
@@ -201,12 +201,12 @@ def escape(i: int, raw: tuple | None = None) -> None:
     global active, escaped, _gen
     if raw is not None:
         with S.lock:
-            S.states[i]["raw"] = raw
+            S.states[i].raw = raw
     stop_capture()
     active, escaped = False, True
     _gen += 1                           # _held: rebuilt in set_active() on the next entry into Test
     for s in range(len(S.states)):
-        if s == i or S.states[s]["blocked"]:
+        if s == i or S.states[s].blocked:
             _release(s)
     _seen[i] = _gen                     # slot i is already cleaned in _release - sync() will not lose the swallowing
     print(f"Controller {i}: Options + Create - test view closed, output to games restored")
@@ -228,13 +228,13 @@ def _release(s: int) -> None:
     rx_console.resync(s)                # a mode button held at exit is not a new click
     with S.lock:
         st = S.states[s]
-        master.slots[s].sup = frozenset(pressed_inputs(*st["raw"])) - set(TRIGGERS)   # triggers: analog, live
-        st["fwd"] = hotkeys.forward(s, *st["raw"][:3])
+        master.slots[s].sup = frozenset(pressed_inputs(*st.raw)) - set(TRIGGERS)   # triggers: analog, live
+        st.fwd = hotkeys.forward(s, *st.raw[:3])
     _seen[s] = _gen
     if not S.set_blocked(s, False):     # it was not blocked (the master next to the tested pad) - just recompute the output
         with S.lock:
             st = S.states[s]
             S.recompute(st, S.remap_maps[s])
-            st["lat"] = st["blat"] = None
-            st["ver"] += 1
+            st.lat = st.blat = None
+            st.ver += 1
         S.notify(s)

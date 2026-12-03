@@ -33,19 +33,19 @@ S.ignore_until[0] = 0
 rx_net.clear_slot(0, forget_id=True)
 S.want[0].set()
 feed2()
-assert S.states[0]["blat"] is None and S.states[0]["lat"] is not None, "the first state after connecting is not a press"
-S.states[0]["lat"] = None
+assert S.states[0].blat is None and S.states[0].lat is not None, "the first state after connecting is not a press"
+S.states[0].lat = None
 feed2(lx=200); feed2(gyro=5000)
-assert S.states[0]["blat"] is None and S.states[0]["lat"] is not None, "stick / gyro: only the general measurement"
+assert S.states[0].blat is None and S.states[0].lat is not None, "stick / gyro: only the general measurement"
 feed2(lx=200, gyro=5000, mask=BIT[304])
-assert S.states[0]["blat"] == (ARR, 900, 100, 400), S.states[0]["blat"]
-S.states[0]["blat"] = None
+assert S.states[0].blat == (ARR, 900, 100, 400), S.states[0].blat
+S.states[0].blat = None
 feed2(lx=200, gyro=5000, mask=BIT[304], rt=TRIG_ON - 1)
-assert S.states[0]["blat"] is None, "a trigger below the threshold is not a press"
+assert S.states[0].blat is None, "a trigger below the threshold is not a press"
 feed2(lx=200, gyro=5000, mask=BIT[304], rt=TRIG_ON, phone=700)
-assert S.states[0]["blat"] == (ARR, 700, 100, 400)
+assert S.states[0].blat == (ARR, 700, 100, 400)
 feed2(lx=200, gyro=5000, mask=0, rt=TRIG_ON, phone=500)
-assert S.states[0]["blat"] == (ARR, 700, 100, 400), "the oldest button change waits"
+assert S.states[0].blat == (ARR, 700, 100, 400), "the oldest button change waits"
 ok("handle: button -> game measurement only for buttons / triggers past the threshold, the oldest pending change")
 
 
@@ -53,11 +53,11 @@ from rx_report import build_ds5_report  # noqa: E402
 
 o = rx_vpad.Out(FakePad(0, None, "ds5", build_ds5_report))
 arr = time.perf_counter_ns() - 1_000_000
-S.states[0]["lat"] = (arr, 900, 100, 400)
-S.states[0]["blat"] = (arr, 700, LAT_NONE, 400)
+S.states[0].lat = (arr, 900, 100, 400)
+S.states[0].blat = (arr, 700, LAT_NONE, 400)
 L.clear(0); L.reset_buttons(0)
 o.send(0)
-assert S.states[0]["lat"] is None and S.states[0]["blat"] is None
+assert S.states[0].lat is None and S.states[0].blat is None
 b = L.buttons(0)
 assert b.n == 1 and b.bt is None and b.phone == 0.7 and b.net == 0.4 and b.pc >= 1.0 and b.max == b.avg == b.p95, b
 assert L.summary(0) is None and len(L._samples[0]) == 1, "the general measurement is stored too"

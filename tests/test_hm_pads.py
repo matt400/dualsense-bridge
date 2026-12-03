@@ -17,9 +17,8 @@ def vpad(**kw):
 
 
 def state(**kw):
-    s = dict(S.NEUTRAL_OUT)
-    s.update(kw)
-    return s
+    from rx_padstate import PadState
+    return PadState(**kw)
 
 
 # ---------- the Xbox 360 state block (rx_xbox.build_state) ----------

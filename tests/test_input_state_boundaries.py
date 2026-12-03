@@ -19,7 +19,7 @@ PS, SHARE, CROSS, OPTIONS = (BIT[BUTTON_CODES[n]] for n in ("ps", "share", "cros
 
 def game_mask():
     with S.lock:
-        return S.output(0)["mask"]
+        return S.output(0).mask
 
 def keys():
     return [c[1:] for c in calls if c[0] == "k"]

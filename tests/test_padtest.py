@@ -57,9 +57,9 @@ ok_, msg = P.set_drift(0, {"left": 0.07, "right": 0.0})
 assert ok_ and json.load(open(rx_padcal.path()))["pads"] == {A: {"drift": {"left": 0.07}}}
 assert S.remap_maps[0]["tuning"]["left"]["dz"] == 0.07 and "right" not in S.remap_maps[0]["tuning"]
 state(0, sticks=(134, 128, 128, 128))
-assert (S.states[0]["lx"], S.states[0]["ly"]) == (128, 128), "5% drift under a 7% zone - the game sees the centre"
+assert (S.states[0].lx, S.states[0].ly) == (128, 128), "5% drift under a 7% zone - the game sees the centre"
 state(0, sticks=(255, 128, 128, 128))
-assert S.states[0]["lx"] == 255, "full deflection still full"
+assert S.states[0].lx == 255, "full deflection still full"
 assert store.get(A)["tuning"] == {}, "the pad profile in remap.json unchanged - the correction is separate"
 store.save(f"{A}@game.exe", {"tuning": {"left": {"dz": 0.12}}, "sticks": {"right": {"src": "left"}}})
 prof = S.effective_profile(0, f"{A}@game.exe")
@@ -88,19 +88,19 @@ feed(T_TOUCH, 0, 1, 3, 900, 400, 0, 0, 0, 0)
 assert P.block(0, True) and not P.block(0, True)
 with S.lock:
     out = S.output(0)
-assert out["mask"] == 0 and out["lt"] == 0 and (out["lx"], out["ly"], out["rx"], out["ry"]) == (128,) * 4
-assert out["gyro"] == (0, 0, 0) and out["touch"] == ((0, 0, 0, 0), (0, 0, 0, 0)) and out["batt_ds4"] == S.states[0]["batt_ds4"]
-assert S.states[0]["rawst"] == (10, 20, 30, 40) and S.states[0]["touch"][0][2] == 900, "the window sees the physical pad"
+assert out.mask == 0 and out.lt == 0 and (out.lx, out.ly, out.rx, out.ry) == (128,) * 4
+assert out.gyro == (0, 0, 0) and out.touch == ((0, 0, 0, 0), (0, 0, 0, 0)) and out.batt_ds4 == S.states[0].batt_ds4
+assert S.states[0].rawst == (10, 20, 30, 40) and S.states[0].touch[0][2] == 900, "the window sees the physical pad"
 store.set_live(A, {"gyro": {"mode": "mouse"}}); S.reload_profile(0)
 state(0, gyro=(0, 9000, 0))
-assert S.states[0]["gyro_vel"] is None and not S.states[0]["gyro_on"], "the gyro mouse does not move the cursor"
+assert S.states[0].gyro_vel is None and not S.states[0].gyro_on, "the gyro mouse does not move the cursor"
 S.mouse_mode[0] = True
 import rxenv; mcalls = rxenv.calls                                  # `calls` testu to inna lista (linia 27)
 mcalls.clear()
 mv = lambda: [c for c in mcalls if c[0] == "m"]                     # (m, flagi SendInput, dx, dy, data): 1 = ruch, 2 = LDOWN, 4 = LUP
 feed(T_MOUSE, 0, 30, 5, 0); feed(T_CLICK, 0, 1)
 assert any(c[1] == 1 and c[2] > 0 for c in mv()) and any(c[1] == 2 for c in mv()), "test: mysz touchpada dalej steruje oknem"
-assert S.states[0]["rtp"] == 1, "the click is visible in mouse mode too"
+assert S.states[0].rtp == 1, "the click is visible in mouse mode too"
 feed(T_CLICK, 0, 0)
 assert any(c[1] == 4 for c in mv()), "klik puszczony"
 ok("lock: touchpad as mouse still drives the window (move, click), the click shows on the drawing")
@@ -119,7 +119,7 @@ mcalls.clear()
 assert TM.start_capture(0) and any(c[1] == 4 for c in mv()), "trzymany klik puszczony na starcie przechwytu"
 mcalls.clear()
 feed(T_MOUSE, 0, 30, 5, 0); feed(T_CLICK, 0, 0); feed(T_CLICK, 0, 1)
-assert not mv() and S.states[0]["rtp"] == 1, "captured touchpad: cursor and click stand still, the click is visible"
+assert not mv() and S.states[0].rtp == 1, "captured touchpad: cursor and click stand still, the click is visible"
 feed(T_CLICK, 0, 0)
 assert P.block(0, False)                                             # lock switch off: the same without the lock
 feed(T_MOUSE, 0, 30, 5, 0); feed(T_CLICK, 0, 1); feed(T_CLICK, 0, 0)
@@ -153,7 +153,7 @@ assert P.block(0, False)
 state(0, mask=BIT[304], sticks=(10, 20, 30, 40))
 with S.lock:
     out = S.output(0)
-assert out is S.states[0] and out["mask"] and out["lx"] == 10, "after the test the game gets the pad again"
+assert out is S.states[0] and out.mask and out.lx == 10, "after the test the game gets the pad again"
 state(0)
 ps_right()
 assert S.override[0] == A, "without the lock the same shortcut works (the test is not empty)"
@@ -205,7 +205,7 @@ ESC = OPT | SHARE
 settings = lambda **m: rx_settings.apply(Settings(MouseConfig(), MasterConfig(**m)))
 def out(i):
     with S.lock:
-        return S.output(i)["mask"]
+        return S.output(i).mask
 escapes = []
 TM.on_escape = lambda: escapes.append(1)
 feed(T_IDENT, 0, A.encode()); feed(T_IDENT, 1, B_.encode()); state(0); state(1)
@@ -218,7 +218,7 @@ S.mouse_mode[0] = False
 state(0, mask=PS); feed(T_CLICK, 0, 1); feed(T_CLICK, 0, 0); state(0)
 assert not S.mouse_mode[0], "Test view: PS + touchpad click does not switch the mouse"
 state(1, mask=ESC)
-assert TM.active and S.states[1]["blocked"] and not escapes, "a non-master's Options + Create does nothing"
+assert TM.active and S.states[1].blocked and not escapes, "a non-master's Options + Create does nothing"
 state(1)
 state(0, mask=PS | TRI); time.sleep(0.1); state(0, mask=PS | TRI, lt=10)
 assert TM.active and not escapes, "PS + △ no longer leaves the test (a long PS + △ powered the pad off)"
@@ -227,7 +227,7 @@ state(0, mask=OPT)
 assert TM.active and not escapes, "sam Options - dalej test"
 state(0, mask=ESC)                                   # Create pressed after Options - a plain press, no waiting
 assert not TM.active and TM.escaped and escapes == [1], "the master's Options + Create - leaves at once"
-assert not S.states[1]["blocked"], "the tested pad's lock removed"
+assert not S.states[1].blocked, "the tested pad's lock removed"
 assert out(0) == 0, "neutral report: Options + Create held on exit do not reach the game"
 state(0, mask=ESC, sticks=(130, 128, 128, 128))
 assert out(0) == 0, "still held - still swallowed"
@@ -244,7 +244,7 @@ ok("Test: no pad's shortcuts work; the master's Options + Create leaves at once 
 # the tested pad is the master: leaving from it, through the network thread
 escapes.clear(); TM.rearm(); TM.set_active(True); P.block(0, True)
 state(0, mask=ESC, lt=200)
-assert escapes == [1] and not S.states[0]["blocked"] and not TM.active
+assert escapes == [1] and not S.states[0].blocked and not TM.active
 assert out(0) == 0, "buttons held on the tested pad swallowed (sticks and triggers analog, live)"
 state(0)
 ok("Test: the master tests itself - leaving from the locked pad, inputs neutral until released")

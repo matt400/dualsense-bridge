@@ -89,7 +89,7 @@ class PadNav:
             if testing and i == self.win.ed.slot:
                 continue               # Test view: the tested pad does not control the window (exit: hold circle)
             if S.alive[i]:
-                raw = S.states[i]["raw"]
+                raw = S.states[i].raw
                 out |= B.pressed_inputs(*raw)
         return frozenset(out)
 

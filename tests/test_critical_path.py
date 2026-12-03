@@ -21,16 +21,16 @@ try:
 except Exception as e:
     err = e
 check(err is None, f"leaving the Test view with R2 pressed raises nothing: {err!r}")
-check(not TM.active and not S.states[0]["blocked"], "after the pad exit the slot is not locked (the game gets the inputs)")
+check(not TM.active and not S.states[0].blocked, "after the pad exit the slot is not locked (the game gets the inputs)")
 state(0, mask=TM.ESCAPE_MASK, rt=210, sticks=(20, 128, 128, 128))
 s = S.states[0]
-check(s["rt"] == 210 and s["lx"] == 20, "trigger and stick reach the game live after the exit")
+check(s.rt == 210 and s.lx == 20, "trigger and stick reach the game live after the exit")
 OPT = BIT[BUTTON_CODES["options"]]
-check(not s["mask"] & TM.ESCAPE_MASK, "Options + Create from the combo do not reach the game until released")
+check(not s.mask & TM.ESCAPE_MASK, "Options + Create from the combo do not reach the game until released")
 state(0, mask=OPT)                                   # Create released, Options still held - still consumed
-check(not S.states[0]["mask"] & OPT, "Options consumed until released")
+check(not S.states[0].mask & OPT, "Options consumed until released")
 state(0); state(0, mask=OPT)
-check(S.states[0]["mask"] & OPT, "a new Options press after the release reaches the game")
+check(S.states[0].mask & OPT, "a new Options press after the release reaches the game")
 rx_master.slots[0].sup = frozenset({"l2", "dpad_up"})  # the filter copes with triggers in the set of consumed inputs
 check(rx_master.filter_inputs(0, TRI, 0, -1) == (TRI, 0, 0), "filter_inputs: a trigger in sup does not raise")
 rx_master.reset(0)

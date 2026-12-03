@@ -76,21 +76,21 @@ def power_off(slot: int) -> bool:
 def live(i: int) -> dict[str, Any]:
     """Return the live pad state: physical and after remapping (*_out = what the game sees); the editor highlights inputs with it."""
     s = S.states[i]
-    raw, st = s["raw"], s["rawst"]
-    return {"connected": bool(S.alive[i]), "active": S.active[i], "gyro_on": bool(s["gyro_on"]),
+    raw, st = s.raw, s.rawst
+    return {"connected": bool(S.alive[i]), "active": S.active[i], "gyro_on": bool(s.gyro_on),
             "pressed": sorted(B.pressed_inputs(*raw)),
             "ls": [st[0], st[1]], "rs": [st[2], st[3]], "l2": raw[3], "r2": raw[4],
-            "pressed_out": sorted(B.pressed_inputs(s["mask"], s["hx"], s["hy"], s["lt"], s["rt"])),
-            "tilt": s["gs"][0] if s["gs"] else None,          # the input that the pad tilt drives right now (rx_gstick_io)
-            "ls_out": [s["lx"], s["ly"]], "rs_out": [s["rx"], s["ry"]], "l2_out": s["lt"], "r2_out": s["rt"]}
+            "pressed_out": sorted(B.pressed_inputs(s.mask, s.hx, s.hy, s.lt, s.rt)),
+            "tilt": s.gs[0] if s.gs else None,          # the input that the pad tilt drives right now (rx_gstick_io)
+            "ls_out": [s.lx, s.ly], "rs_out": [s.rx, s.ry], "l2_out": s.lt, "r2_out": s.rt}
 
 
 def test_live(i: int) -> dict[str, Any]:
     """Return the Test view data: live sensors and touch (raw, also while the output is blocked and in mouse mode)."""
     s = S.states[i]
     with S.lock:
-        return {"acc": tuple(s["acc"]), "gyro": tuple(s["gyro"]), "touch": s["touch"], "tp": s["rtp"],
-                "blocked": s["blocked"], "mouse": bool(S.mouse_mode[i])}
+        return {"acc": tuple(s.acc), "gyro": tuple(s.gyro), "touch": s.touch, "tp": s.rtp,
+                "blocked": s.blocked, "mouse": bool(S.mouse_mode[i])}
 
 
 # ---------- Test view: output block, stick drift, gyro calibration ----------

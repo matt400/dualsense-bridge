@@ -144,33 +144,33 @@ check(st2.get("aa:bb:cc:dd:ee:ff") == G.normalize(G.to_raw(c)) and st2.get("11:2
 # --- sink and the overlay on the slot state ---
 r = IO.Runner(IO.Store(os.path.join(TMP, "g2.json"))); r.init()
 S.alive[0] = True
-S.states[0]["acc"] = tuple(round(v * C.ACC_RES) for v in acc())
+S.states[0].acc = tuple(round(v * C.ACC_RES) for v in acc())
 r.set_config(0, replace(base, target="left"))
 r._step_slot(0, 10.0); r._step_slot(0, 10.004)
-S.states[0]["acc"] = tuple(round(v * C.ACC_RES) for v in acc(pitch=25))
+S.states[0].acc = tuple(round(v * C.ACC_RES) for v in acc(pitch=25))
 for k in range(3): r._step_slot(0, 10.01 + k * 0.004)
 s = S.states[0]
-check(s["gs"] is not None and s["ly"] < 128 - 50 and abs(s["lx"] - 128) <= 1, f"front down: left stick up (ly={s['ly']})")
-S.states[0]["rawst"] = (10, 10, 77, 77)
+check(s.gs is not None and s.ly < 128 - 50 and abs(s.lx - 128) <= 1, f"front down: left stick up (ly={s.ly})")
+S.states[0].rawst = (10, 10, 77, 77)
 with S.lock: S.recompute(S.states[0], S.remap_maps[0])
-check(s["ly"] < 128 - 50 and s["rx"] == 77, "the next packet does not overwrite the gyro stick, the physical right one works")
+check(s.ly < 128 - 50 and s.rx == 77, "the next packet does not overwrite the gyro stick, the physical right one works")
 r.force_release_all()
-check(s["gs"] is None and s["ly"] == 10, "force release: the physical stick works again")
+check(s.gs is None and s.ly == 10, "force release: the physical stick works again")
 r.set_config(0, replace(base, target="dpad"))
-S.states[0]["acc"] = tuple(round(v * C.ACC_RES) for v in acc())
+S.states[0].acc = tuple(round(v * C.ACC_RES) for v in acc())
 r._step_slot(0, 10.9); r._step_slot(0, 10.904)
-S.states[0]["acc"] = tuple(round(v * C.ACC_RES) for v in acc(pitch=25))
+S.states[0].acc = tuple(round(v * C.ACC_RES) for v in acc(pitch=25))
 for k in range(3): r._step_slot(0, 11.0 + k * 0.004)
-check(s["hy"] == -1, f"D-pad mode: front down = up (hy={s['hy']})")
+check(s.hy == -1, f"D-pad mode: front down = up (hy={s.hy})")
 r.force_release_all()
 r.set_config(0, replace(base, target="right", sprint="l3", sprint_at=60.0))
-S.states[0]["acc"] = tuple(round(v * C.ACC_RES) for v in acc())
+S.states[0].acc = tuple(round(v * C.ACC_RES) for v in acc())
 r._step_slot(0, 12.0); r._step_slot(0, 12.004)
-S.states[0]["acc"] = tuple(round(v * C.ACC_RES) for v in acc(pitch=60))
+S.states[0].acc = tuple(round(v * C.ACC_RES) for v in acc(pitch=60))
 for k in range(3): r._step_slot(0, 12.01 + k * 0.004)
-check(s["mask"] & G.sprint_mask("l3") and s["ry"] < 20, "sprint presses the virtual L3, right stick up")
+check(s.mask & G.sprint_mask("l3") and s.ry < 20, "sprint presses the virtual L3, right stick up")
 r.force_release_all()
-check(not s["mask"] & G.sprint_mask("l3"), "force release zwalnia sprint")
+check(not s.mask & G.sprint_mask("l3"), "force release zwalnia sprint")
 S.alive[0] = False
 
 # --- feedback (haptics / LED) when crossing zone thresholds ---
@@ -181,7 +181,7 @@ def fb_run(mode, seq):
     pulses.clear(); r.engines[0].release(); r.engines[0].t = 0.0; r._fb_t[0] = 0.0
     r.set_config(0, replace(base, feedback=mode)); now = 20.0
     for a_, n in seq:
-        S.states[0]["acc"] = tuple(round(v * C.ACC_RES) for v in a_)
+        S.states[0].acc = tuple(round(v * C.ACC_RES) for v in a_)
         for _k in range(n):
             now += 0.004; r._step_slot(0, now)
     return [p[1] for p in pulses]
@@ -210,23 +210,23 @@ th = threading.Thread(target=rr.loop, daemon=True); th.start()
 pkt(acc())
 rr.set_config(0, replace(base, target="left", idle_s=0.0))
 time.sleep(0.15); pkt(acc(pitch=25)); time.sleep(0.25)
-check(S.states[0]["ly"] < 60 and abs(S.states[0]["lx"] - 128) <= 2, f"end to end: front down moves the left stick up (ly={S.states[0]['ly']})")
+check(S.states[0].ly < 60 and abs(S.states[0].lx - 128) <= 2, f"end to end: front down moves the left stick up (ly={S.states[0].ly})")
 pkt(acc()); time.sleep(0.25)
-check(S.states[0]["ly"] == 128, "end to end: back in the deadzone the stick is centered")
+check(S.states[0].ly == 128, "end to end: back in the deadzone the stick is centered")
 pkt(acc(pitch=25)); time.sleep(0.1)
 rr.set_config(0, replace(base, enabled=False)); time.sleep(0.3)
-check(S.states[0]["gs"] is None and S.states[0]["ly"] == 128, "end to end: switching it off gives the stick back")
+check(S.states[0].gs is None and S.states[0].ly == 128, "end to end: switching it off gives the stick back")
 S.stop.set(); th.join(2); S.stop.clear()
-S.states[0]["gs"] = None; S.reset_state(0)
+S.states[0].gs = None; S.reset_state(0)
 rr._driving[0] = True; rr.engines[0].sent = (0.0, 0.5, False)          # the state was reset behind our back
 rr.set_config(0, replace(base, target="left")); S.alive[0] = True
-S.states[0]["acc"] = tuple(round(v * C.ACC_RES) for v in acc())
+S.states[0].acc = tuple(round(v * C.ACC_RES) for v in acc())
 for k in range(3): rr._step_slot(0, 39.0 + k * 0.004)
-S.states[0]["acc"] = tuple(round(v * C.ACC_RES) for v in acc(pitch=25))
+S.states[0].acc = tuple(round(v * C.ACC_RES) for v in acc(pitch=25))
 rr._driving[0] = True; rr.engines[0].sent = (0.0, 0.5, False); S.reset_state(0)
-S.states[0]["acc"] = tuple(round(v * C.ACC_RES) for v in acc(pitch=25))
+S.states[0].acc = tuple(round(v * C.ACC_RES) for v in acc(pitch=25))
 for k in range(4): rr._step_slot(0, 40.0 + k * 0.004)
-check(S.states[0]["gs"] is not None, "a state reset behind our back: the output is put back")
+check(S.states[0].gs is not None, "a state reset behind our back: the output is put back")
 check(not th.is_alive(), "the thread stops with the receiver")
 
 # --- window ---
