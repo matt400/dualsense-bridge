@@ -27,8 +27,10 @@ except Exception as e:  # noqa: BLE001
     print("SKIP  no pythonnet / CoreCLR:", type(e).__name__)
     sys.exit(0)
 import rx_hm
+import rx_hm_output  # noqa: E402
+import rx_hm_il  # noqa: E402
 
-copy = rx_hm.memcopy_delegate(clr)
+copy = rx_hm_il.memcopy_delegate(clr)
 CAP = 64
 scratch = bytearray(CAP)
 view = (ctypes.c_char * CAP).from_buffer(scratch)
@@ -58,7 +60,7 @@ pad = types.SimpleNamespace(_copy=copy, _out_ptr=IntPtr(ctypes.addressof(out_vie
 report = bytes([0x03, 0x04, 40, 200]) + bytes(40) + bytes([1, 2, 3])
 pkt_t = ValueTuple[ReadOnlyMemory[Byte], Byte]
 parsed = []
-on_out = Action[Object, pkt_t](lambda _c, pkt: parsed.append(rx_hm.parse_output(rx_hm.OUT_REPORT, rx_hm.RawPad._read(
+on_out = Action[Object, pkt_t](lambda _c, pkt: parsed.append(rx_hm_output.parse_output(rx_hm_output.OUT_REPORT, rx_hm.RawPad._read(
     pad, types.SimpleNamespace(Data=pkt.Item1)))))
 on_out.Invoke(None, pkt_t(ReadOnlyMemory[Byte](Array[Byte](report)), 2))
 assert parsed == [((200, 40), (1, 2, 3), None)], parsed
@@ -93,11 +95,11 @@ x360 = ctx.GetProfile(rx_hm.PROFILE_X360)
 assert (int(x360.VendorId), int(x360.ProductId)) == (0x045E, 0x028E), (x360.VendorId, x360.ProductId)
 print("OK  report sizes and USB ids")
 
-rx_hm.submit_delegate(clr, HMController)
-rx_hm.touch_delegate(clr, HMController, HMTouchContact, HMMouseButtons)
-keys = rx_hm.axis_keys(x360)
+rx_hm_il.submit_delegate(clr, HMController)
+rx_hm_il.touch_delegate(clr, HMController, HMTouchContact, HMMouseButtons)
+keys = rx_hm_il.axis_keys(x360)
 assert [str(k) for k in keys] == ["X", "Y", "Rx", "Ry", "Vx", "Vy"], [str(k) for k in keys]
-fill, submit = rx_hm.state_delegates(clr, HMController, keys)
+fill, submit = rx_hm_il.state_delegates(clr, HMController, keys)
 print("OK  SubmitRawReport / SubmitTouch / SubmitState delegates bind; Xbox 360 axis keys", [str(k) for k in keys])
 
 from rx_buttons import BIT  # noqa: E402
@@ -143,7 +145,7 @@ assert (rx_hidmouse.LEFT, rx_hidmouse.RIGHT) == (int(HMMouseButtons.Left), int(H
 ms = HMMouseState()
 ms.X, ms.Y, ms.Wheel, ms.Pan, ms.Buttons = -300, 7, 1, -2, HMMouseButtons(rx_hidmouse.LEFT)
 assert (int(ms.X), int(ms.Y), int(ms.Wheel), int(ms.Pan), int(ms.Buttons)) == (-300, 7, 1, -2, 1)
-submit_mouse = rx_hm.mouse_delegate(clr, HMController, HMMouseState)
+submit_mouse = rx_hm_il.mouse_delegate(clr, HMController, HMMouseState)
 try:
     submit_mouse(None, ms)
 except Exception as e:  # noqa: BLE001 - a null controller: the IL ran up to the SubmitMouse call

@@ -4,6 +4,7 @@ import os, sys, time
 sys.path.insert(0, os.path.dirname(__file__))
 from rxenv import *                                              # noqa
 import rx_buttons as B
+import rx_padin  # noqa: E402
 
 from chk import check, fails, wait_for                                  # noqa: E402  (shared helper, tests/chk.py)
 
@@ -16,7 +17,7 @@ check(all(abs(B._inv(B._inv(v)) - v) <= 1 for v in range(256)), "double inversio
 
 # ---------- PS held while the pad powers on ----------
 PS = BIT[316]
-H.reset(1); N._digital[1] = None
+H.reset(1); rx_padin._digital[1] = None
 calls.clear()
 C.PS_HOLD_ACTION = "gamebar"
 state(1, mask=PS)                                   # first state after connecting: PS held since power-on

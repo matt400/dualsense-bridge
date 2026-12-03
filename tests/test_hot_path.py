@@ -8,6 +8,7 @@ from rxenv import *                                              # noqa  (Window
 import rx_buttons as B
 import rx_dsu
 import rx_net
+import rx_padin  # noqa: E402
 import rx_report as R
 from rx_state import new_state
 
@@ -106,23 +107,23 @@ check(struct.unpack_from("<I", R.build_ds5_report(s, 2, False), 27)[0] - struct.
 
 
 # ---------- one clock read per packet: now from the network loop goes into last_seen and the sample timestamp ----------
-orig_handle = rx_net.handle
-rx_net.handle = lambda t, i, d, arr=0, now=None: orig_handle(t, i, d, arr, 123.5)       # feed() from rxenv called handle without now
+orig_handle = rx_padin.handle
+rx_padin.handle = lambda t, i, d, arr=0, now=None: orig_handle(t, i, d, arr, 123.5)       # feed() from rxenv called handle without now
 import rxenv
-rxenv.N.handle = rx_net.handle
+rxenv.rx_padin.handle = rx_padin.handle
 state(0, mask=B.BIT[304], sticks=(10, 20, 30, 40))
-rx_net.handle = orig_handle
+rx_padin.handle = orig_handle
 check(S.last_seen[0] == 123.5 and S.states[0].ts == 123_500_000,
       f"last_seen i ts z jednego now: {S.last_seen[0]}, {S.states[0].ts}")
 state(0, mask=0, sticks=(11, 20, 30, 40))                                              # no now: handle reads the clock by itself
 check(S.states[0].ts > 0 and S.last_seen[0] != 123.5, "a call without now (tests, other modules) still works")
 
 # ---------- the battery codes of a state packet come from one memoised call ----------
-same = all(rx_net.batt_bytes(pct, fl) == (*rx_net.batt_codes(pct, fl), rx_net.ds5_batt_byte(pct, fl))
+same = all(rx_padin.batt_bytes(pct, fl) == (*rx_padin.batt_codes(pct, fl), rx_padin.ds5_batt_byte(pct, fl))
            for pct in range(256) for fl in (0, 1, 2, 3))
 check(same, "batt_bytes = batt_codes + ds5_batt_byte for every percentage and flag")
 state(0, batt=37)
-check((S.states[0].batt_dsu, S.states[0].batt_ds4, S.states[0].batt_ds5) == rx_net.batt_bytes(37, 0),
+check((S.states[0].batt_dsu, S.states[0].batt_ds4, S.states[0].batt_ds5) == rx_padin.batt_bytes(37, 0),
       "a state packet stores the memoised battery codes")
 
 # ---------- the DSU packet counter is a 32-bit field: it wraps instead of overflowing struct.pack ----------

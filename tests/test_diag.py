@@ -4,6 +4,7 @@ sys.path.insert(0, os.path.dirname(__file__))
 from rxenv import *                                              # noqa  (Windows stubs, TMP, S)
 import rx_diag
 import rx_net
+import rx_padin  # noqa: E402
 from proto import BTL_LQ, BTL_RSSI, T_BTLINK, Codec, mac_bytes
 
 from chk import ok
@@ -65,11 +66,11 @@ now = time.monotonic()
 rx_diag.init(2)
 S.alive[0] = False
 S.want[0].clear()
-rx_net._mark_alive(0, now)
+rx_padin._mark_alive(0, now)
 assert S.connected_at[0] == now and rx_diag.pads[0].connects == 1
-rx_net._mark_alive(0, now + 1)
+rx_padin._mark_alive(0, now + 1)
 assert rx_diag.pads[0].connects == 1 and S.connected_at[0] == now, "a running pad is not a new connection"
-rx_net._on_bye(0)
+rx_padin._on_bye(0)
 assert S.connected_at[0] is None and not S.alive[0]
 ok("connected_at and the connects counter follow _mark_alive / _on_bye")
 

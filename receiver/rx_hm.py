@@ -35,7 +35,8 @@ a reused axis dictionary and calls SubmitState(in state) - again one delegate ca
 The audio callback and every output packet (rumble, lightbar, triggers, LEDs) carry a ReadOnlyMemory<byte> (a plain struct, not a
 ref struct, so pythonnet can pass it) - but only the IL helper can read it without a per-element .NET call: (memory, pointer,
 capacity) -> copies min(length, capacity) bytes into a fixed buffer and returns the count. The helpers were run against a real
-CoreCLR (see tests/test_hm_il.py, which skips itself without pythonnet and a .NET runtime).
+CoreCLR (see tests/test_hm_il.py, which skips itself without pythonnet and a .NET runtime). The IL helpers live in rx_hm_il, the
+parsers of what a game sends back in rx_hm_output.
 """
 import ctypes
 import os
@@ -43,10 +44,11 @@ import sys
 import threading
 import time
 from collections.abc import Callable, Sequence
-from typing import Any, Final, TypeAlias
+from typing import Any, Final
 
-from proto import TRIG_RAW_LEN
 import rx_winapi
+from rx_hm_il import HMError, axis_keys, memcopy_delegate, mouse_delegate, state_delegates, submit_delegate, touch_delegate
+from rx_hm_output import OUT_CAP, parse_ds4_output, parse_leds, parse_output, parse_xinput
 from rx_config import HERE
 import rx_xbox
 from rx_report import build_ds5_report, build_report
@@ -60,7 +62,6 @@ PROFILE_X360: Final = "xbox-360-wired"      # the wired Xbox 360 pad (045E:028E)
 AUDIO_SCRATCH: Final = 1 << 16  # the fixed buffer one audio callback is copied into (a window is a few ms: 384 B per ms at 48 kHz x 4 ch)
 REPORT_LEN = 63                # input report 0x01 without the ID byte
 ORDER_WAIT = 10.0              # creating a PnP device takes from ~0.1 s to several s (higher slots wait for lower ones)
-OUT_REPORT = 0x02              # the DualSense output report: motors, trigger effects, lightbar
 HID_OUTPUT = 0                 # HMOutputSource.HidOutput
 XINPUT_OUTPUT: Final = 2       # HMOutputSource.XInput: XInputSetState as the XUSB vibration packet
 
@@ -69,19 +70,6 @@ MIN_VERSION: Final = (2, 4, 1)  # the oldest HIDMaestro.Core this module is writ
 NET_MAJOR = 10                 # HIDMaestro.Core.dll targets net10.0 - an older runtime cannot load its types
 WINGET_NET = "Microsoft.DotNet.Runtime.10"
 RUNTIMES_TTL_S: Final = 30.0   # how long a list of installed .NET runtimes is reused (finding them starts the dotnet host)
-
-
-class HMError(Exception):
-    """HIDMaestro unavailable.
-
-    Missing = no DLL (in auto mode an ordinary situation, no warning); need_dotnet = no .NET 10 (the window offers to
-    install it).
-    """
-
-    def __init__(self, msg: str, missing: bool = False, need_dotnet: bool = False) -> None:
-        """Keep the message and the two flags the window looks at."""
-        super().__init__(msg)
-        self.missing, self.need_dotnet = missing, need_dotnet
 
 
 _lock = threading.Lock()
@@ -304,195 +292,6 @@ def _load_clr(path: str) -> Any:
     return clr
 
 
-def submit_delegate(clr: Any, ctrl_type: Any) -> Callable[[Any, Any, int], None]:
-    """A delegate (controller, IntPtr, int).
-
-    SubmitRawReport(new ReadOnlySpan<byte>((void*)ptr, len)) built as an IL method. pythonnet does not pass bytes /
-    arrays as a ReadOnlySpan, so without this delegate there is no way to send a report.
-    """
-    try:
-        from System import Action, Array, Byte, Int32, IntPtr, Type, Void
-        from System.Reflection.Emit import DynamicMethod, OpCodes
-        t_byte, t_int, t_ptr = clr.GetClrType(Byte), clr.GetClrType(Int32), clr.GetClrType(IntPtr)
-        t_ctrl = clr.GetClrType(ctrl_type)
-        span = t_byte.Assembly.GetType("System.ReadOnlySpan`1").MakeGenericType(t_byte)
-        ctor = span.GetConstructor(Array[Type]([clr.GetClrType(Void).MakePointerType(), t_int]))
-        meth = t_ctrl.GetMethod("SubmitRawReport", Array[Type]([span]))
-        if ctor is None or meth is None:
-            raise HMError("SubmitRawReport(ReadOnlySpan<byte>) not found in this HIDMaestro version")
-        dm = DynamicMethod("dsbridge_submit_raw", clr.GetClrType(Void), Array[Type]([t_ctrl, t_ptr, t_int]), t_ctrl.Module, True)
-        il = dm.GetILGenerator()
-        for op in (OpCodes.Ldarg_0, OpCodes.Ldarg_1, OpCodes.Ldarg_2):
-            il.Emit(op)
-        il.Emit(OpCodes.Newobj, ctor)
-        il.Emit(OpCodes.Callvirt, meth)
-        il.Emit(OpCodes.Ret)
-        fn = dm.CreateDelegate(clr.GetClrType(Action[ctrl_type, IntPtr, Int32]))
-        return getattr(fn, "Invoke", fn)
-    except HMError:
-        raise
-    except Exception as e:      # any reflection / IL error becomes a readable backend error
-        raise HMError(f"cannot bind SubmitRawReport: {e!r}") from e
-
-
-def memcopy_delegate(clr: Any) -> Callable[[Any, Any, int], int]:
-    """A delegate (ReadOnlyMemory<byte>, IntPtr, int) -> int built as an IL method.
-
-    Copies min(memory length, capacity) bytes from the memory to the pointer and returns that count. The audio callback and the
-    output packets (HMOutputPacket.Data) of HIDMaestro hand over a ReadOnlyMemory<byte>; its Span (a ref struct) cannot be used
-    from pythonnet, so the copy is one delegate call instead of a .NET read per byte. Needs no allocation on the Python side.
-    """
-    try:
-        from System import Array, Byte, Int32, IntPtr, Math, Type, Void
-        from System.Reflection.Emit import DynamicMethod, OpCodes
-        core = clr.GetClrType(Byte).Assembly
-        t_byte, t_int, t_ptr = clr.GetClrType(Byte), clr.GetClrType(Int32), clr.GetClrType(IntPtr)
-        mem_t = core.GetType("System.ReadOnlyMemory`1").MakeGenericType(t_byte)
-        ro_t = core.GetType("System.ReadOnlySpan`1").MakeGenericType(t_byte)
-        span_t = core.GetType("System.Span`1").MakeGenericType(t_byte)
-        get_span = mem_t.GetProperty("Span").GetGetMethod()
-        get_len = ro_t.GetProperty("Length").GetGetMethod()
-        slice_ = ro_t.GetMethod("Slice", Array[Type]([t_int, t_int]))
-        copy_to = ro_t.GetMethod("CopyTo", Array[Type]([span_t]))
-        span_ctor = span_t.GetConstructor(Array[Type]([clr.GetClrType(Void).MakePointerType(), t_int]))
-        vmin = clr.GetClrType(Math).GetMethod("Min", Array[Type]([t_int, t_int]))
-        func_t = core.GetType("System.Func`4").MakeGenericType(Array[Type]([mem_t, t_ptr, t_int, t_int]))
-        if None in (get_span, get_len, slice_, copy_to, span_ctor, vmin):
-            raise HMError("ReadOnlyMemory / Span members not found in this .NET runtime")
-        dm = DynamicMethod("dsbridge_memcopy", t_int, Array[Type]([mem_t, t_ptr, t_int]), mem_t.Module, True)
-        il = dm.GetILGenerator()
-        mem, src, n, part = il.DeclareLocal(mem_t), il.DeclareLocal(ro_t), il.DeclareLocal(t_int), il.DeclareLocal(ro_t)
-        # the structs are used through their addresses (ldloca): an instance call on a struct needs a managed pointer
-        il.Emit(OpCodes.Ldarg_0)
-        il.Emit(OpCodes.Stloc, mem)
-        il.Emit(OpCodes.Ldloca, mem)
-        il.Emit(OpCodes.Call, get_span)                 # src = mem.Span
-        il.Emit(OpCodes.Stloc, src)
-        il.Emit(OpCodes.Ldloca, src)
-        il.Emit(OpCodes.Call, get_len)
-        il.Emit(OpCodes.Ldarg_2)
-        il.Emit(OpCodes.Call, vmin)                     # n = Math.Min(src.Length, capacity)
-        il.Emit(OpCodes.Stloc, n)
-        il.Emit(OpCodes.Ldloca, src)
-        il.Emit(OpCodes.Ldc_I4_0)
-        il.Emit(OpCodes.Ldloc, n)
-        il.Emit(OpCodes.Call, slice_)                   # part = src.Slice(0, n): CopyTo throws when the target is shorter
-        il.Emit(OpCodes.Stloc, part)
-        il.Emit(OpCodes.Ldloca, part)
-        il.Emit(OpCodes.Ldarg_1)
-        il.Emit(OpCodes.Ldloc, n)
-        il.Emit(OpCodes.Newobj, span_ctor)              # new Span<byte>(pointer, n), as in submit_delegate
-        il.Emit(OpCodes.Call, copy_to)
-        il.Emit(OpCodes.Ldloc, n)
-        il.Emit(OpCodes.Ret)
-        fn = dm.CreateDelegate(func_t)
-        return getattr(fn, "Invoke", fn)
-    except HMError:
-        raise
-    except Exception as e:      # any reflection / IL error becomes a readable backend error
-        raise HMError(f"cannot bind the audio copy: {e!r}") from e
-
-
-def axis_keys(profile: Any) -> tuple[Any, ...]:
-    """The HMAxis keys a profile reads its six simple slots from: (left X, left Y, right X, right Y, left trigger, right trigger).
-
-    Asked from HMGamepadStateHelpers.StandardAxes with six distinct values, so the profile's own layout (Vx / Vy triggers on the
-    Xbox 360 profiles, Z / Rz right stick on Sony's) decides, not a table here.
-
-    Raises:
-        HMError: The answer does not hold six distinct keys.
-    """
-    from HIDMaestro import HMGamepadStateHelpers
-    probe = (0.125, 0.25, 0.375, 0.5, 0.625, 0.75)        # exact in a float32: matched back by value
-    axes = HMGamepadStateHelpers.StandardAxes(profile, *probe)
-    by_value = {round(float(kv.Value), 3): kv.Key for kv in axes}
-    keys = tuple(by_value.get(v) for v in probe)
-    if None in keys:
-        raise HMError(f"StandardAxes of '{profile.Id}' gave no key for every slot ({sorted(by_value)})")
-    return keys
-
-
-def _emit_fill(clr: Any, t_ctrl: Any, t_ptr: Any, t_dict: Any, keys: Sequence[Any]) -> Any:
-    """The fill IL method: (pointer, axes) -> HMGamepadState read from rx_xbox.build_state's block (see state_delegates)."""
-    from HIDMaestro import HMGamepadState
-    from System import Array, Int32, Type
-    from System.Reflection.Emit import DynamicMethod, OpCodes
-    t_state = clr.GetClrType(HMGamepadState)
-    set_item = t_dict.GetMethod("set_Item")
-    f_axes, f_buttons, f_hat = (t_state.GetField(n) for n in ("Axes", "Buttons", "Hat"))
-    if None in (set_item, f_axes, f_buttons, f_hat):
-        raise HMError("HMGamepadState.Axes / Buttons / Hat not found in this HIDMaestro version")
-    fill = DynamicMethod("dsbridge_fill_state", t_state, Array[Type]([t_ptr, t_dict]), t_ctrl.Module, True)
-    il = fill.GetILGenerator()
-    st = il.DeclareLocal(t_state)
-    il.Emit(OpCodes.Ldloca, st)
-    il.Emit(OpCodes.Initobj, t_state)                   # a zeroed state: no touch / motion / nullable hat forms
-    il.Emit(OpCodes.Ldloca, st)
-    il.Emit(OpCodes.Ldarg_1)
-    il.Emit(OpCodes.Stfld, f_axes)
-    for i, key in enumerate(keys):                      # axes[key] = *(float*)(pointer + 4 i)
-        il.Emit(OpCodes.Ldarg_1)
-        il.Emit(OpCodes.Ldc_I4, Int32(int(key)))
-        il.Emit(OpCodes.Ldarg_0)
-        il.Emit(OpCodes.Ldc_I4, Int32(4 * i))
-        il.Emit(OpCodes.Add)
-        il.Emit(OpCodes.Ldind_R4)
-        il.Emit(OpCodes.Callvirt, set_item)
-    for field, offset, load in ((f_buttons, rx_xbox.STATE_BUTTONS, OpCodes.Ldind_U4), (f_hat, rx_xbox.STATE_HAT, OpCodes.Ldind_U1)):
-        il.Emit(OpCodes.Ldloca, st)
-        il.Emit(OpCodes.Ldarg_0)
-        il.Emit(OpCodes.Ldc_I4, Int32(offset))
-        il.Emit(OpCodes.Add)
-        il.Emit(load)
-        il.Emit(OpCodes.Stfld, field)
-    il.Emit(OpCodes.Ldloc, st)
-    il.Emit(OpCodes.Ret)
-    return fill
-
-
-def state_delegates(clr: Any, ctrl_type: Any, keys: Sequence[Any]) -> tuple[Callable[[Any, Any], Any], Callable[[Any, Any, Any], None]]:
-    """Two IL methods over the native state block of rx_xbox.build_state: (fill, submit).
-
-    fill(pointer, axes) -> HMGamepadState: axes[keys[i]] = the i-th float, Buttons = the uint32 at STATE_BUTTONS, Hat = the
-    byte at STATE_HAT, Axes = the dictionary (reused: SubmitState copies what it keeps). submit(controller, pointer, axes) calls
-    fill and then controller.SubmitState(in state) - the state lives on the .NET stack, so nothing is allocated per report.
-    fill is separate so tests can read the state without a driver.
-
-    Raises:
-        HMError: A member is missing in this HIDMaestro version, or emitting the IL failed.
-    """
-    try:
-        from HIDMaestro import HMAxis, HMGamepadState
-        from System import Action, Array, IntPtr, Single, Type, Void
-        from System.Collections.Generic import Dictionary
-        from System.Reflection.Emit import DynamicMethod, OpCodes
-        t_ctrl, t_state, t_ptr = clr.GetClrType(ctrl_type), clr.GetClrType(HMGamepadState), clr.GetClrType(IntPtr)
-        t_dict = clr.GetClrType(Dictionary[HMAxis, Single])
-        submit = t_ctrl.GetMethod("SubmitState", Array[Type]([t_state.MakeByRefType()]))
-        if submit is None:
-            raise HMError("SubmitState(in HMGamepadState) not found in this HIDMaestro version")
-        fill = _emit_fill(clr, t_ctrl, t_ptr, t_dict, keys)
-        send = DynamicMethod("dsbridge_submit_state", clr.GetClrType(Void), Array[Type]([t_ctrl, t_ptr, t_dict]), t_ctrl.Module, True)
-        il = send.GetILGenerator()
-        st = il.DeclareLocal(t_state)
-        il.Emit(OpCodes.Ldarg_1)
-        il.Emit(OpCodes.Ldarg_2)
-        il.Emit(OpCodes.Call, fill)
-        il.Emit(OpCodes.Stloc, st)
-        il.Emit(OpCodes.Ldarg_0)
-        il.Emit(OpCodes.Ldloca, st)                     # `in` = a managed pointer to the local
-        il.Emit(OpCodes.Callvirt, submit)
-        il.Emit(OpCodes.Ret)
-        func_t = clr.GetClrType(IntPtr).Assembly.GetType("System.Func`3").MakeGenericType(Array[Type]([t_ptr, t_dict, t_state]))
-        fill_fn = fill.CreateDelegate(func_t)
-        send_fn = send.CreateDelegate(clr.GetClrType(Action[ctrl_type, IntPtr, Dictionary[HMAxis, Single]]))
-        return getattr(fill_fn, "Invoke", fill_fn), getattr(send_fn, "Invoke", send_fn)
-    except HMError:
-        raise
-    except Exception as e:      # any reflection / IL error becomes a readable backend error
-        raise HMError(f"cannot bind SubmitState: {e!r}") from e
-
-
 def assembly_version(hm_type: Any) -> tuple[int, int, int]:
     """The (major, minor, build) of the HIDMaestro.Core assembly that defines hm_type (its <Version> from the release)."""
     v = hm_type.Assembly.GetName().Version
@@ -520,35 +319,6 @@ def _type_error(path: str) -> str | None:
         inner = getattr(getattr(e, "InnerException", None), "LoaderExceptions", None) or getattr(e, "LoaderExceptions", None)
         first = next((str(x.Message) for x in inner or () if x is not None), None)
         return f"cannot load its types: {first or e}"
-
-
-def touch_delegate(clr: Any, ctrl_type: Any, contact_type: Any, buttons_type: Any) -> Callable[[Any, Any, int, Any], None]:
-    """A delegate (controller, HMTouchContact[], count, buttons) built as an IL method.
-
-    SubmitTouch(new ReadOnlySpan<HMTouchContact>(array, 0, count), buttons): the span is a ref struct pythonnet cannot pass.
-    """
-    from System import Action, Array, Int32, Type, Void
-    from System.Reflection.Emit import DynamicMethod, OpCodes
-    t_ctrl, t_item, t_buttons = clr.GetClrType(ctrl_type), clr.GetClrType(contact_type), clr.GetClrType(buttons_type)
-    t_int, t_array = clr.GetClrType(Int32), t_item.MakeArrayType()
-    span = clr.GetClrType(Int32).Assembly.GetType("System.ReadOnlySpan`1").MakeGenericType(t_item)
-    ctor = span.GetConstructor(Array[Type]([t_array, t_int, t_int]))
-    meth = t_ctrl.GetMethod("SubmitTouch", Array[Type]([span, t_buttons]))
-    if ctor is None or meth is None:
-        raise HMError("SubmitTouch not found in this HIDMaestro version")
-    dm = DynamicMethod("dsbridge_submit_touch", clr.GetClrType(Void), Array[Type]([t_ctrl, t_array, t_int, t_buttons]),
-                       t_ctrl.Module, True)
-    il = dm.GetILGenerator()
-    il.Emit(OpCodes.Ldarg_0)
-    il.Emit(OpCodes.Ldarg_1)
-    il.Emit(OpCodes.Ldc_I4_0)
-    il.Emit(OpCodes.Ldarg_2)
-    il.Emit(OpCodes.Newobj, ctor)
-    il.Emit(OpCodes.Ldarg_3)
-    il.Emit(OpCodes.Callvirt, meth)
-    il.Emit(OpCodes.Ret)
-    fn = dm.CreateDelegate(clr.GetClrType(Action[ctrl_type, Array[contact_type], Int32, buttons_type]))
-    return getattr(fn, "Invoke", fn)
 
 
 def create_touchpad(backend: "Backend", index: int, vid: int, pid: int, contacts: int, width_mm: int, height_mm: int,
@@ -599,31 +369,6 @@ def create_mouse(backend: "Backend", index: int, vid: int, pid: int,
         submit(c, state)
 
     return ctrl, send
-
-
-def mouse_delegate(clr: Any, ctrl_type: Any, state_type: Any) -> Callable[[Any, Any], None]:
-    """A delegate (controller, HMMouseState) built as an IL method: SubmitMouse(in HMMouseState).
-
-    The parameter is an `in` (by-reference) struct, which pythonnet does not match to a plain value; the IL method takes the
-    struct by value and passes its address.
-
-    Raises:
-        HMError: This HIDMaestro has no SubmitMouse(in HMMouseState).
-    """
-    from System import Action, Array, Byte, Type, Void
-    from System.Reflection.Emit import DynamicMethod, OpCodes
-    t_ctrl, t_state = clr.GetClrType(ctrl_type), clr.GetClrType(state_type)
-    meth = t_ctrl.GetMethod("SubmitMouse", Array[Type]([t_state.MakeByRefType()]))
-    if meth is None:
-        raise HMError("SubmitMouse not found in this HIDMaestro version")
-    dm = DynamicMethod("dsbridge_submit_mouse", clr.GetClrType(Void), Array[Type]([t_ctrl, t_state]), t_ctrl.Module, True)
-    il = dm.GetILGenerator()
-    il.Emit(OpCodes.Ldarg_0)
-    il.Emit(OpCodes.Ldarga_S, Byte(1))
-    il.Emit(OpCodes.Callvirt, meth)
-    il.Emit(OpCodes.Ret)
-    fn = dm.CreateDelegate(clr.GetClrType(Action[ctrl_type, state_type]))
-    return getattr(fn, "Invoke", fn)
 
 
 def mouse_profile(vid: int, pid: int) -> Any:
@@ -762,93 +507,6 @@ class Backend:
         except Exception:
             ctrl.Dispose()
             raise
-
-
-OUT_LEN = 47                                  # the part of the DualSense output report we read
-OUT_CAP: Final = 64                           # the copy buffer of one output packet (DualSense 0x02: 47 B, DS4 0x05: 31 B, XInput <= 9 B)
-R2_AT, L2_AT = 10, 21                         # trigger effects (TRIG_RAW_LEN B each) - only with flag 0 bit 2 / bit 3
-MUTE_LED_AT, PLAYER_LEDS_AT = 8, 43           # mute_button_led (only with flag 1 bit 0), player_leds (only with flag 1 bit 4)
-FLAG1_MUTE_LED, FLAG1_PLAYER_LEDS = 0x01, 0x10
-
-
-ParsedOutput: TypeAlias = tuple[
-    tuple[int, int] | None,                      # (large, small) motors
-    tuple[int, int, int] | None,                 # lightbar colour
-    tuple[bytes | None, bytes | None] | None,    # raw trigger effects (L2, R2)
-]
-
-
-def parse_output(report_id: int, data: Sequence[int]) -> ParsedOutput:
-    """A DualSense output report (without the ID byte) -> ((large, small) | None, (r, g, b) | None, (L2, R2) | None).
-
-    The validity flags decide which parts the game sets: bit 0/1 of flag 0 = motors, bit 2 / 3 of flag 0 = the right /
-    left trigger effect (raw 11 B; a trigger without its flag = None), bit 2 of flag 1 = the lightbar colour.
-    """
-    if report_id != OUT_REPORT or len(data) < OUT_LEN:
-        return None, None, None
-    f0 = data[0]
-    motors = (data[3], data[2]) if f0 & 0x03 else None           # left = large (low), right = small (high)
-    rgb = (data[44], data[45], data[46]) if data[1] & 0x04 else None
-    trig = ((bytes(data[L2_AT:L2_AT + TRIG_RAW_LEN]) if f0 & 0x08 else None,
-             bytes(data[R2_AT:R2_AT + TRIG_RAW_LEN]) if f0 & 0x04 else None) if f0 & 0x0C else None)
-    return motors, rgb, trig
-
-
-def parse_leds(report_id: int, data: Sequence[int]) -> tuple[int | None, int | None] | None:
-    """A DualSense output report (without the ID byte) -> ``(mute LED, player LEDs)`` the game set, or None when it sets neither.
-
-    Bit 0 of flag 1 = the mute button LED (byte 8: 0 off, 1 on, 2 pulsing), bit 4 of flag 1 = the player LEDs (byte 43, 5 bits);
-    a value without its flag is None (unchanged).
-    """
-    if report_id != OUT_REPORT or len(data) < OUT_LEN:
-        return None
-    f1 = data[1]
-    mute = data[MUTE_LED_AT] if f1 & FLAG1_MUTE_LED else None
-    player = data[PLAYER_LEDS_AT] if f1 & FLAG1_PLAYER_LEDS else None
-    return (mute, player) if mute is not None or player is not None else None
-
-
-DS4_OUT_REPORT: Final = 0x05                  # the DS4 USB output report: flags, motors, lightbar, flash
-DS4_OUT_LEN: Final = 8                        # the bytes read (without the ID): flags 0 ... blue
-DS4_F_MOTORS, DS4_F_LIGHTBAR = 0x01, 0x02     # validity flag 0: the motors (bytes 3 / 4), the lightbar colour (5..7)
-XINPUT_LEN: Final = 5                         # xinput's IOCTL_XUSB_SET_STATE buffer: pad, LED, left (large) motor, right (small), flags
-XINPUT_F_MOTORS: Final = 0x02                 # its flags: 0x01 = the LED byte is set, 0x02 = the two motor bytes are
-XINPUT_RAW_LEN: Final = 4                     # a bare XINPUT_VIBRATION: two little-endian 16-bit motor speeds
-XUSB_WIRE_LEN: Final = 8                      # the wired pad's USB rumble packet 00 08 00 large small 00 00 00 (WGI sends it + 1 byte)
-
-
-def parse_ds4_output(report_id: int, data: Sequence[int]) -> tuple[tuple[int, int] | None, tuple[int, int, int] | None]:
-    """A DS4 output report (without the ID byte) -> ((large, small) | None, (r, g, b) | None).
-
-    Byte 0 = the validity flags (bit 0 motors, bit 1 lightbar), byte 3 = the right (small, high-frequency) motor, byte 4 = the
-    left (large) one, bytes 5..7 = the colour.
-    """
-    if report_id != DS4_OUT_REPORT or len(data) < DS4_OUT_LEN:
-        return None, None
-    f = data[0]
-    motors = (data[4], data[3]) if f & DS4_F_MOTORS else None
-    rgb = (data[5], data[6], data[7]) if f & DS4_F_LIGHTBAR else None
-    return motors, rgb
-
-
-def parse_xinput(data: Sequence[int]) -> tuple[int, int] | None:
-    """An XInput output packet of the Xbox 360 profile -> (large, small), or None when it carries no motor speeds.
-
-    HIDMaestro hands over the IOCTL_XUSB_SET_STATE buffer as the caller sent it (UMDF2) or rebuilt in xinput's form (USB/IP):
-    - 5 bytes from xinput (XInputSetState): pad, LED, left (large) motor, right (small) motor, flags. Flags 0x02 = the motors are
-      set; a packet with only 0x01 sets the ring LED (the player number at connect, WGI's ``00 0D 00 00 01`` probe) and its
-      zero motor bytes must not stop the game's rumble.
-    - 4 bytes: a bare XINPUT_VIBRATION (two little-endian 16-bit speeds), their high bytes at 1 / 3.
-    - 8+ bytes (WGI: 9): the wired pad's own USB rumble packet ``00 08 00 large small 00 00 00`` (as Linux xpad builds it).
-    """
-    n = len(data)
-    if n == XINPUT_LEN:
-        return (data[2], data[3]) if data[4] & XINPUT_F_MOTORS else None
-    if n == XINPUT_RAW_LEN:
-        return data[1], data[3]
-    if n >= XUSB_WIRE_LEN and data[0] == 0 and data[1] == XUSB_WIRE_LEN:
-        return data[3], data[4]
-    return None
 
 
 class RawPad:

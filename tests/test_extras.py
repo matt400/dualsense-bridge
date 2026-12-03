@@ -8,6 +8,7 @@ import rx_events as ev
 import rx_latency as L
 import rx_lightbar as LB
 import rx_net
+import rx_padin  # noqa: E402
 import rx_settings as R
 from proto import (BODY, E_PAD_ON, E_WOL, EV_WARN, LAT_NONE, PAD_KEYS, SCFG_EVENTS, SCFG_WOL, T_BUILD3, T_EVENT, T_SCFG,
                    T_STATE2, Codec)
@@ -25,12 +26,12 @@ def st2(mask=0, lt=0, rt=0, lx=128, gyro=0, phone=900):
 
 
 def feed2(**kw):
-    rx_net.handle(T_STATE2, 0, st2(**kw), ARR)
+    rx_padin.handle(T_STATE2, 0, st2(**kw), ARR)
 
 
 # ---------- button -> game: buttons only, D-pad, triggers past the threshold ----------
 S.ignore_until[0] = 0
-rx_net.clear_slot(0, forget_id=True)
+rx_padin.clear_slot(0, forget_id=True)
 S.want[0].set()
 feed2()
 assert S.states[0].blat is None and S.states[0].lat is not None, "the first state after connecting is not a press"
@@ -74,9 +75,9 @@ assert L.buttons(0).n == L.BUTTON_KEEP, "ujemny odcinek PC (raport sprzed odbior
 L.clear(0)
 assert L.buttons(0) is not None, "the end of the 5 s window / silence does not clear the presses"
 S.alive[0] = True
-rx_net.clear_slot(0)
+rx_padin.clear_slot(0)
 assert L.buttons(0) is not None, "a state reset after silence keeps the presses of the same pad"
-rx_net.clear_slot(0, forget_id=True)
+rx_padin.clear_slot(0, forget_id=True)
 assert L.buttons(0) is None, "inny pad w slocie - od zera"
 ok("rx_latency.buttons: the last 100 presses without a time limit, reset on a pad change")
 

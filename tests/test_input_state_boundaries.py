@@ -5,6 +5,7 @@ import os, sys, threading, time
 sys.path.insert(0, os.path.dirname(__file__))
 from rxenv import *                                              # noqa
 import rx_console
+import rx_padin  # noqa: E402
 import rx_hotkeys as Hk
 import rx_master
 import rx_profiles as P
@@ -70,7 +71,7 @@ check(not game_mask() & PS and not keys(), "PS held across the test boundary - n
 
 # ---------- a pad connection still "as after connecting": PS held since power-on does not reach the game ----------
 neutral()
-Hk.reset(0); rx_master.reset(0); N._digital[0] = None
+Hk.reset(0); rx_master.reset(0); rx_padin._digital[0] = None
 state(0, mask=PS); state(0)
 check(not game_mask() & PS, "reset without keep (new pad): PS held since power-on gives no pulse")
 
