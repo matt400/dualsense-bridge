@@ -20,12 +20,13 @@ W.send_keys = lambda *vks: calls.append(("k",) + vks)
 W.foreground_exe = lambda: FG[0]
 FG = [None]
 import rx_buttons, rx_state as S, rx_mouse as M, rx_net as N, rx_hotkeys as H, rx_feedback as F
+import rx_padin  # noqa: E402
 store = rx_buttons.RemapStore(C.REMAP_PATH)
 S.init(store); M.init(C.NUM_PADS); H.init(C.NUM_PADS); F.init()
 import rx_master; rx_master.init(C.NUM_PADS); import rx_testmode; rx_testmode.init(C.NUM_PADS); C.SETTINGS_PATH = os.path.join(TMP, "settings.json")
 from proto import Codec, PAD_KEYS
 N.codec = Codec()
-N.clock.base = 0          # PC clock = perf_counter (tests compute pong2 / state2 times without a random offset)
+S.clock.base = 0          # PC clock = perf_counter (tests compute pong2 / state2 times without a random offset)
 ORIG_SEND_PEER = N.send_peer
 ORIG_SEND_REPEAT = N.send_repeat
 N.send_repeat = lambda pkt, n: [N.send_peer(pkt) for _ in range(n)]   # tests: copies right away (spacing: test_receiver_core)
@@ -35,7 +36,7 @@ BIT = {c: 1 << k for k, c in enumerate(PAD_KEYS)}
 
 def feed(t, i, *v):
     import time
-    data = N.codec.pack(t, i, *v); p = N.codec.parse(data); S.last_pkt = time.monotonic(); N.handle(p[0], p[1], data)
+    data = N.codec.pack(t, i, *v); p = N.codec.parse(data); S.last_pkt = time.monotonic(); rx_padin.handle(p[0], p[1], data)
 
 def state(i=0, mask=0, hat=(0, 0), lt=0, rt=0, sticks=(128, 128, 128, 128), gyro=(0, 0, 0), batt=80):
     from proto import T_STATE

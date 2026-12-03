@@ -1,7 +1,7 @@
 """Receiver: the live state of one pad (PadState), one object per slot in rx_state.states.
 
 A slotted dataclass instead of a dict: every field has a type that mypy checks, a misspelt field is an AttributeError at
-once (a dict would grow a new key silently), and the hot path (rx_net._on_state at up to ~1 kHz per pad, the report
+once (a dict would grow a new key silently), and the hot path (rx_padin._on_state at up to ~1 kHz per pad, the report
 builders) reads attributes instead of hashing string keys. No imports from other receiver modules, so rx_gstick, the
 report builders and rx_state can all use it without an import cycle.
 
@@ -13,7 +13,7 @@ from dataclasses import dataclass, fields
 from typing import Final
 
 Touch = tuple[tuple[int, int, int, int], tuple[int, int, int, int]]   # two fingers: (active, id, x, y)
-Latency = tuple[int, int, int, int]       # (arrival ns, phone us, bt us, net us) of a state2 packet, see rx_net._latency
+Latency = tuple[int, int, int, int]       # (arrival ns, phone us, bt us, net us) of a state2 packet, see rx_padin._latency
 Tilt = tuple[str, float, float, int]      # the tilt-to-stick output: (target, x, y, button mask), see rx_gstick.drive_state
 
 CENTER: Final = 128

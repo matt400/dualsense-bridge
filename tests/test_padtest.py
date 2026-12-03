@@ -5,6 +5,7 @@ sys.path.insert(0, os.path.dirname(__file__))
 from rxenv import *                                              # noqa
 import proto
 import rx_drift as D
+import rx_padin  # noqa: E402
 import rx_padcal
 import rx_profiles as P
 import rx_status as ST
@@ -184,7 +185,7 @@ assert g[:5] == (CAL_OK, CALF_STORED, (10, 20, 30), (10, 20, 30), 1_700_000_000)
 assert sum("skalibrowany" in e.text for e in ev.since(0)) == 1, "reply repeats - one log entry"
 feed(T_CALRES, 0, CAL_MOVED, 0, 0, 0, 0, 0, 0, 0, 0)
 assert any("ruszał" in e.text for e in ev.since(0))
-N.clear_slot(0, forget_id=True)
+rx_padin.clear_slot(0, forget_id=True)
 assert S.gyro_cal[0] is None, "another pad in the slot - calibration state from scratch"
 ok("gyro calibration: command only to a v9+ sender, 10 s limit, result in the slot state and the log (no repeats)")
 

@@ -323,6 +323,7 @@ def _shutdown(slot_threads: list[threading.Thread], fb_thread: threading.Thread)
     import rx_feedback
     import rx_haptics
     import rx_net
+    import rx_padin
     import rx_state as S
     import rx_winapi
 
@@ -339,7 +340,7 @@ def _shutdown(slot_threads: list[threading.Thread], fb_thread: threading.Thread)
     rx_haptics.stop_all()               # ends a running haptics stream (HAPT_END) before the socket closes
     for i in range(C.NUM_PADS):
         S.want[i].clear()
-        rx_net.clear_slot(i)
+        rx_padin.clear_slot(i)
         S.wake[i].set()
     deadline = time.monotonic() + 2.0
     for t in slot_threads:      # slot threads remove their virtual pads (HIDMaestro Dispose; thread end = removed)

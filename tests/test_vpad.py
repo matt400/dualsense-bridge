@@ -8,6 +8,7 @@ from rxenv import *                                              # noqa
 import rx_vpad, rx_events as ev, rx_feedback as F, rx_hm, rx_report as R, rx_settings
 import rx_hm_output  # noqa: E402
 import rx_state as S
+import rx_padin  # noqa: E402
 from rx_padstate import PadState
 
 from chk import check, fails                                  # noqa: E402  (shared helper, tests/chk.py)
@@ -264,12 +265,12 @@ check((b4[34] & 0x7F) == 7 and ((b4[36] >> 4) | (b4[37] << 4)) == R.DS4_TOUCH_MA
 check(b[36] & 0x80, "second finger inactive")
 check(b[52] == 0x15, f"battery: level 5, charging: {b[52]:#x}")
 import rx_net as N
-check(N.ds5_batt_byte(100, 1) == 0x2A, "full on the cable")
+check(rx_padin.ds5_batt_byte(100, 1) == 0x2A, "full on the cable")
 # the pad battery in 10 % steps (kernel: level * 10 + 5) comes back unchanged in the game: 35 % does not drop to 25 %, 75 % does not rise to 85 %
-check([N.ds5_batt_byte(p, 0) & 0x0F for p in range(5, 100, 10)] == list(range(10)), "level = pct // 10 for every pad step")
-check([N.ds5_batt_byte(p, 0) * 10 + 5 for p in (35, 75)] == [35, 75], "35 % and 75 % without distortion")
-check(N.ds5_batt_byte(100, 0) == 10 and N.ds5_batt_byte(0, 0) == 0, "100 % = poziom 10, 0 % = poziom 0")
-check(N.ds5_batt_byte(55, 1) == 0x15 and N.ds5_batt_byte(255, 0) == 0x2A, "charging; unknown level (pad on USB) = full")
+check([rx_padin.ds5_batt_byte(p, 0) & 0x0F for p in range(5, 100, 10)] == list(range(10)), "level = pct // 10 for every pad step")
+check([rx_padin.ds5_batt_byte(p, 0) * 10 + 5 for p in (35, 75)] == [35, 75], "35 % and 75 % without distortion")
+check(rx_padin.ds5_batt_byte(100, 0) == 10 and rx_padin.ds5_batt_byte(0, 0) == 0, "100 % = poziom 10, 0 % = poziom 0")
+check(rx_padin.ds5_batt_byte(55, 1) == 0x15 and rx_padin.ds5_batt_byte(255, 0) == 0x2A, "charging; unknown level (pad on USB) = full")
 b = R.build_ds5_report(s, 1, True)
 check(b[9] == 0x01 and b[32] & 0x80, "mouse mode: no touchpad click and no touch in the game")
 

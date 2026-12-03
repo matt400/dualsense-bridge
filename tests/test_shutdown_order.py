@@ -8,6 +8,7 @@ import receiver_controller as RC
 import rx_console, rx_dsu, rx_haptics, rx_winapi
 import rx_feedback as F
 import rx_net as N
+import rx_padin  # noqa: E402
 import rx_state as S
 
 from chk import check, fails                                  # noqa: E402  (shared helper, tests/chk.py)
@@ -39,7 +40,7 @@ class Timer:
 
 F.release_triggers = rec("release_triggers")
 rx_haptics.stop_all = rec("haptics.stop_all")
-N.clear_slot = rec("clear_slot")
+rx_padin.clear_slot = rec("clear_slot")
 N.close = rec("net.close")
 rx_console.is_on = lambda: False
 rx_console.close = rec("console.close")

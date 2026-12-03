@@ -9,7 +9,7 @@ from typing import Any, Final, Literal
 
 import rx_access
 import rx_padcal
-from proto import SeqFilter
+from proto import EpochClock, SeqFilter
 from rx_buttons import apply_remap, apply_sticks, input_pressed, profile_size
 from rx_padstate import PadState
 from rx_config import C
@@ -24,6 +24,7 @@ stop = threading.Event()
 restart: bool | Literal["admin"] = False    # True = after a clean shutdown start the receiver again (saving settings in the window);
 # "admin" = the same as administrator (UAC - HIDMaestro)
 seen = SeqFilter(1.0)                      # dropping late / duplicated packets
+clock = EpochClock()     # the PC clock in pong2, in v3 tokens and in the latency measurement (a random offset per process)
 MACS: Final = [bytes([0, 2, 3, 4, 5, 6 + s]) for s in range(5)]
 SENDER_TIMEOUT: Final = 3.0                       # silence longer than this (3 pings) = the sender is offline
 
