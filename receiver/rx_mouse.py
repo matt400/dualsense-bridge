@@ -172,8 +172,18 @@ def mouse_rel(i: int, dx: int, dy: int, flags: int) -> None:
 
 
 def _rewind(i: int, now: float) -> None:
-    """Undo the cursor movement of the last click_rewind_ms (the steps in reverse order and with the opposite sign)."""
-    h, limit = hist[i], now - rx_settings.cur.mouse.click_rewind_ms / MS_PER_S
+    """Undo the cursor movement of the last click_rewind_ms (the steps in reverse order and with the opposite sign).
+
+    0 ms = the rewind is off: nothing is undone. Without the early return a step from the same clock reading as the click
+    (t == now >= limit) was still undone - on Windows time.monotonic() can tick in ~16 ms steps, so with the rewind "off" a
+    move just before the click was taken back.
+    """
+    h, rewind_ms = hist[i], rx_settings.cur.mouse.click_rewind_ms
+    if rewind_ms <= 0:
+        h.clear()
+        mrem[i] = [0.0, 0.0]
+        return
+    limit = now - rewind_ms / MS_PER_S
     while h:
         t, sx, sy = h.pop()
         if t >= limit:
