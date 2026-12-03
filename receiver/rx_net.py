@@ -517,12 +517,12 @@ def _on_state(t: int, i: int, data: bytes, arr: int, now: float) -> None:
 
     Shortcuts run only on a button change, the latency measurement only when state2 carries one.
     """
-    v = BODY[t].unpack_from(data, 4)
-    lat = _latency(v[STATE_FIELDS:], arr) if t == T_STATE2 else None
-    v = v[:STATE_FIELDS]
+    full = BODY[t].unpack_from(data, 4)
+    v = full[:STATE_FIELDS]
     if v == S.last_v[i]:
         return      # a repeat (heartbeat) - nothing changed
     S.last_v[i] = v
+    lat = _latency(full[STATE_FIELDS:], arr) if t == T_STATE2 else None
     now_us = int(now * 1_000_000)
     lx, ly, lt, rx, ry, rt, hat_x, hat_y, buttons, batt_pct, batt_flags = v[:STATE_HEAD]
     mask = buttons & MASK_ALL
@@ -539,15 +539,8 @@ def _on_state(t: int, i: int, data: bytes, arr: int, now: float) -> None:
     _pressed[i] = btn
     if dig != _digital[i]:              # shortcuts / master / console mode only on a button change,
         _digital[i] = dig               # not on every gyro and stick sample (250 Hz)
-        testmode.sync(i)                # the Test view opened / closed - the slot's shortcuts start from a clean state
-        # the master's Options + Create: leaving the test (also from the pad under test) -
-        if testmode.on_state(i, (mask, hx, hy, lt, rt)):
-            blocked = False                                 # the inputs have already been swallowed
-        elif not blocked and testmode.shortcuts_on():      # the Test view: no pad's shortcuts work
-            hotkeys.on_state(i, mask, hx, hy)          # PS shortcuts first (a new PS press), then the master,
-            master.on_state(i, mask, hx, hy, lt, rt)   # which may mark that PS as used in a combination
-            rx_console.on_state(i, mask, hx, hy, lt, rt)
-            rx_minimize.on_state(i, mask, hx, hy, lt, rt)
+        if _on_buttons(i, mask, hx, hy, lt, rt, blocked):
+            blocked = False
     with S.lock:
         s = S.states[i]
         s.raw = (mask, hx, hy, lt, rt)
@@ -568,6 +561,24 @@ def _on_state(t: int, i: int, data: bytes, arr: int, now: float) -> None:
     S.notify(i)
     if s.gyro_vel:
         S.gyro_wake.set()
+
+
+def _on_buttons(i: int, mask: int, hx: int, hy: int, lt: int, rt: int, blocked: bool) -> bool:
+    """A button / D-pad / trigger change: the Test view exit, then the shortcuts, the master, console mode and minimise.
+
+    Returns:
+        True when the change ended the Test view (the master's Options + Create, also from the pad under test): the inputs
+        have already been swallowed and the slot is no longer blocked.
+    """
+    testmode.sync(i)                    # the Test view opened / closed - the slot's shortcuts start from a clean state
+    if testmode.on_state(i, (mask, hx, hy, lt, rt)):
+        return True
+    if not blocked and testmode.shortcuts_on():        # the Test view: no pad's shortcuts work
+        hotkeys.on_state(i, mask, hx, hy)          # PS shortcuts first (a new PS press), then the master,
+        master.on_state(i, mask, hx, hy, lt, rt)   # which may mark that PS as used in a combination
+        rx_console.on_state(i, mask, hx, hy, lt, rt)
+        rx_minimize.on_state(i, mask, hx, hy, lt, rt)
+    return False
 
 
 def _on_touch(i: int, data: bytes) -> None:
@@ -601,30 +612,15 @@ def _on_click(i: int, data: bytes) -> None:
     S.states[i].rtp = down          # the Test view: the click is visible in the mouse mode and under the lock too
     testmode.touched(i)
     if S.states[i].blocked:
-        S.swallow[i] = False
-        if S.mouse_mode[i]:
-            if not testmode.capturing(i):      # the Test view: the touchpad mouse still operates the window,
-                mouse.mouse_button(i, down)    # only the "Test touchpad" capture freezes it
-        else:
-            # the live state also under the lock (the game gets a neutral report anyway): a click held before the test
-            # and released during it stayed "pressed" in the state - after the test the game saw a pressed touchpad
-            # until it was clicked once more (the sender's repeats are rejected by the comparison with tp_down)
-            with S.lock:
-                S.states[i].tp = bool(down)
+        _click_blocked(i, down)
         return
     shortcuts = testmode.shortcuts_on()           # the Test view: a click stays a click, no shortcuts
     if down and shortcuts:
         rx_console.on_touch_click(i)
         rx_minimize.on_touch_click(i)   # a double click with the console mode on = minimise / restore the game
-    if down and shortcuts and S.states[i].raw[0] & PS_BIT:   # PS + touchpad click = a mode change (raw PS)
-        S.swallow[i] = True
-        hotkeys.mark_used(i)
-        if not master.check(i, "mouse"):
+        if S.states[i].raw[0] & PS_BIT:     # PS + touchpad click = a mode change (raw PS)
+            _toggle_mouse_mode(i)
             return
-        mouse.set_mode(i, not S.mouse_mode[i])
-        F.pulse(i, "mouse" if S.mouse_mode[i] else "ds4")
-        print(f"Controller {i}: touchpad -> {'MOUSE' if S.mouse_mode[i] else 'DS4 touch'} mode")
-        return
     if not down and S.swallow[i]:
         S.swallow[i] = False
         return
@@ -636,6 +632,31 @@ def _on_click(i: int, data: bytes) -> None:
             S.states[i].tp = bool(down)
             S.states[i].ver += 1
         S.notify(i)
+
+
+def _click_blocked(i: int, down: int) -> None:
+    """A touchpad click while the slot is blocked (Test view): only the mouse works, the game state is kept up to date."""
+    S.swallow[i] = False
+    if S.mouse_mode[i]:
+        if not testmode.capturing(i):      # the Test view: the touchpad mouse still operates the window,
+            mouse.mouse_button(i, down)    # only the "Test touchpad" capture freezes it
+        return
+    # the live state also under the lock (the game gets a neutral report anyway): a click held before the test
+    # and released during it stayed "pressed" in the state - after the test the game saw a pressed touchpad
+    # until it was clicked once more (the sender's repeats are rejected by the comparison with tp_down)
+    with S.lock:
+        S.states[i].tp = bool(down)
+
+
+def _toggle_mouse_mode(i: int) -> None:
+    """PS + touchpad click: switch the touchpad between the mouse and the game's touchpad (the release is swallowed)."""
+    S.swallow[i] = True
+    hotkeys.mark_used(i)
+    if not master.check(i, "mouse"):
+        return
+    mouse.set_mode(i, not S.mouse_mode[i])
+    F.pulse(i, "mouse" if S.mouse_mode[i] else "ds4")
+    print(f"Controller {i}: touchpad -> {'MOUSE' if S.mouse_mode[i] else 'DS4 touch'} mode")
 
 
 def _on_mouse(i: int, data: bytes) -> None:

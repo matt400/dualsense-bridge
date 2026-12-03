@@ -264,9 +264,6 @@ class PadCard(QFrame):
         i = self.slot
         alive, want = bool(S.alive[i]), S.want[i].is_set()
         self._show_since(now)
-        shown = alive and self.isVisible()     # the window in the tray: no latency median computing
-        if shown:
-            self._update_latency(now)
         pct, flags = S.batt_info[i]
         low = ST.is_low(i, ST.low_pct())
         master = rx_master.is_master(i)
@@ -274,18 +271,30 @@ class PadCard(QFrame):
         no_vpad = rx_vpad.errors[i] if alive and not S.plugged[i] and i < len(rx_vpad.errors) else ""
         key = (alive, want, pct, flags, S.plugged[i], kind, S.mouse_mode[i], S.profile_changes(i), S.active[i],
                master, S.pad_id[i], S.sender_info[i], ST.low_pct(), no_vpad)
-        if key == self._key:
-            return low                        # nothing changed - do not touch the widgets
-        self._key = key
-        self._lat = None
+        if key != self._key:                  # something changed - otherwise the widgets are not touched
+            self._key = key
+            self._lat = None                  # the latency rows are shown again below
+            self._show_header(alive, want, master)
+            self._show_status(alive, want)
+            self._show_battery(pct, bool(flags & 1), low)
+            set_prop(self, "low", low)
+            self._show_mode(kind)
+            self._show_note(alive, no_vpad)
+        if alive and self.isVisible():        # the window in the tray: no latency median computing
+            self._update_latency(now)
+        return low
+
+    def _show_header(self, alive: bool, want: bool, master: bool) -> None:
+        """The crown (master), power-off and rumble-test buttons of the card's header."""
         self.crown.setIcon(icon("crown", dim=not master))
         self.crown.setToolTip(_("Pad master - kliknij, aby zdjąć") if master else _("Kliknij: ten pad zostaje masterem"))
         self.crown.setEnabled(master or alive or want)
-        self.off.setEnabled(alive)
-        self.off.setVisible(alive)
-        self.rumble.setEnabled(alive)
-        self.rumble.setVisible(alive)
-        set_prop(self, "low", low)
+        for b in (self.off, self.rumble):
+            b.setEnabled(alive)
+            b.setVisible(alive)
+
+    def _show_status(self, alive: bool, want: bool) -> None:
+        """Connected / no signal / not connected: the status line, the dot and the card's dimmed look."""
         set_prop(self, "off", not (alive or want))
         self.body.setVisible(alive)
         self.status.setText(_("●  połączony") if alive else _("●  brak sygnału") if want else _("○  niepodłączony"))
@@ -294,9 +303,10 @@ class PadCard(QFrame):
         self.dot.setVisible(alive or want)
         set_prop(self.dot, "level", "ok" if alive else "warn")
         self.dot.setToolTip(self.status.text().strip("●○ "))
-        self._show_battery(pct, bool(flags & 1), low)
-        self._show_mode(kind)
-        text, level, tip = ST.rumble_status(i)
+
+    def _show_note(self, alive: bool, no_vpad: str) -> None:
+        """The warning line (no virtual pad, rumble problems) and the rumble-test tooltip."""
+        text, level, tip = ST.rumble_status(self.slot)
         note, note_level, note_tip = text, level, tip
         if no_vpad:                           # no virtual pad at all outweighs any rumble note: the game sees nothing
             note, note_level = _("Brak wirtualnego pada - gra go nie widzi"), "bad"
@@ -308,9 +318,6 @@ class PadCard(QFrame):
         set_prop(self.warn, "level", note_level)
         self.rumble.setToolTip(_("Test wibracji") + " - " + (text if text else _("Krótka wibracja i mignięcie lightbara - "
                                                                                  "sprawdza, czy wibracja dochodzi do pada")))
-        if shown:
-            self._update_latency(now)
-        return low
 
     def _show_battery(self, pct: int, charging: bool, low: bool) -> None:
         """The battery bar and percentage ("b/d" when the pad reports no level)."""

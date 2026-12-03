@@ -274,7 +274,6 @@ class Engine:
         self.out: tuple[float, float, bool] | None = None
         self.sent: tuple[float, float, bool] | None = None
         self.force = False               # send the next output regardless of the delta threshold (a target change etc.)
-        self.send = False
         self.event = EV_NONE
         self._ref: tuple[float, float, float] | None = None   # reference sample for stillness detection
         self._since = 0.0
@@ -346,7 +345,6 @@ class Engine:
                     or max(abs(x - sent[0]), abs(y - sent[1])) >= self.cfg.delta / 100)
         if send:
             self.sent, self.force = out, False
-        self.send = send
         return send
 
     def _calibrate(self, now: float, ax: float, ay: float, az: float, gdps: float, alive: bool) -> bool:
@@ -447,31 +445,20 @@ class Engine:
             self._rest = None            # detect the orientation again when the feature or the pad comes back
             return self._neutral(ST_OFF)
         if not FREEFALL_G2 < ax * ax + ay * ay + az * az < IMPACT_G2:   # free fall / impact: the accelerometer doesn't measure tilt
-            self.send = False            # - no change
-            return False
+            return False                 # - no change
         tilt = self._tilt(cfg, ax, ay, az)
         if tilt is None:
             return self._neutral(ST_SAFE)
         vx, vy = tilt
-        if not held:
-            send = self._neutral(ST_HOLD)
-            self.raw = (vx, vy)          # the preview shows the tilt also with the clutch released
-            self._ref = None             # after the clutch is pressed the auto-sleep countdown starts over
-            return send
-        if self._still(now, ax, ay, az, gdps, cfg.idle_s):
-            return self._neutral(ST_IDLE)
         raw_r = math.hypot(vx, vy)
-        dz = cfg.deadzone
-        if not self.armed:
-            if raw_r >= max(dz, REARM_DEG):
-                send = self._neutral(ST_SAFE)
-                self.raw = (vx, vy)
-                return send
-            self.armed = True
+        idle = self._idle(now, (ax, ay, az, gdps), held, (vx, vy), raw_r)
+        if idle is not None:
+            return idle
         self.state = ST_RUN
         self.raw = (vx, vy)
         fx, fy = self._smooth(vx, vy, raw_r, dt, cfg)
         fr = math.hypot(fx, fy)
+        dz = cfg.deadzone
         m = 0.0 if self.dead or fr <= dz else min(1.0, (fr - dz) / (cfg.outer - dz))
         mc = curve(m, cfg.curve)
         self.xy = (fx / fr * mc, fy / fr * mc) if m > 0 else (0.0, 0.0)
@@ -479,6 +466,28 @@ class Engine:
         self._zones(m, cfg)
         self.out = (self.xy[0], self.xy[1], self.sprint) if cfg.target != "none" and cfg.enabled else None
         return self._decide()
+
+    def _idle(self, now: float, sample: tuple[float, float, float, float], held: bool, tilt: tuple[float, float],
+              raw_r: float) -> bool | None:
+        """The states in which the tilt does not drive: clutch released, auto-sleep, not re-armed after a release.
+
+        sample = (ax, ay, az, gdps), tilt = (vx, vy) [°], raw_r its magnitude. Returns None when the engine runs, else what
+        step() returns (whether the neutral output has to be sent).
+        """
+        if not held:
+            send = self._neutral(ST_HOLD)
+            self.raw = tilt              # the preview shows the tilt also with the clutch released
+            self._ref = None             # after the clutch is pressed the auto-sleep countdown starts over
+            return send
+        if self._still(now, *sample, self.cfg.idle_s):
+            return self._neutral(ST_IDLE)
+        if not self.armed:
+            if raw_r >= max(self.cfg.deadzone, REARM_DEG):     # re-arm only from about the centre: no jump after a release
+                send = self._neutral(ST_SAFE)
+                self.raw = tilt
+                return send
+            self.armed = True
+        return None
 
     def _zones(self, m: float, cfg: Config) -> None:
         """Deflection zone (with edge hysteresis), the crossing event and the sprint state."""
