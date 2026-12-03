@@ -87,7 +87,7 @@ Changes need the HMAC key on both sides and protocol v3; without them the sender
 ## Updating
 
 The **Update** button in the window (or in the tray icon menu) updates **both sides**:
-- receiver: `git pull` in the `dualsense-bridge` folder, plus `pip install` when `requirements.txt` changed;
+- receiver: `git pull` in the repository folder, plus `pip install` when `requirements.txt` changed;
 - sender: gets a command, runs `git pull` on the sender (as the folder owner, also from the root service)
   and restarts itself;
 - the window waits for the sender's result (up to 20 s, with a countdown), shows both results and restarts the receiver;
@@ -101,7 +101,7 @@ online". A bar with a notice appears below the header (the **Update** button is 
   background 20 s after start and every 30 min, without downloading code and without a login prompt; also a one-time
   tray notification);
 - the sender has a different version than the receiver - "The sender has a different version (…) than the receiver
-  (…)". This requires git clones on both sides (`git clone https://github.com/matt400/dualsense-bridge`, then on the
+  (…)". This requires git clones on both sides (`git clone https://github.com/matt400/controller-udp-bridge`, then on the
   sender `install-service.sh` from that folder) and Git for Windows.
 Settings and profiles (`console.json`, `settings.json`, `remap.json`, `sender.toml`, `slots.json`) are left untouched,
 and after downloading a new version the receiver still makes a backup of them (Settings → Backups) - in case the new
@@ -112,7 +112,7 @@ fork or an SSH clone: the sender service runs as root and doesn't have your SSH 
 `Could not read from remote repository`. In that case, once, on the sender, as a regular user (without `sudo` / `doas`):
 
 ```
-cd dualsense-bridge/sender
+cd controller-udp-bridge/sender
 ./setup-update-key.sh      # creates a read-only key in .git/ and prints what to paste on GitHub
 ./setup-update-key.sh      # after adding the key: checks access (prints "OK - the sender can reach ..." when it has access)
 ```

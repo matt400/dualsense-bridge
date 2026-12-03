@@ -15,7 +15,7 @@ KEY="$REPO/.git/dualsense-deploy-key"
 KNOWN="$REPO/.git/dualsense-known-hosts"
 
 if [ ! -d "$REPO/.git" ]; then
-	echo "$REPO is not a git clone - clone the repository first: git clone git@github.com:matt400/dualsense-bridge.git" >&2
+	echo "$REPO is not a git clone - clone the repository first: git clone git@github.com:matt400/controller-udp-bridge.git" >&2
 	exit 1
 fi
 if [ "$(id -u)" -ne "$(stat -c %u "$REPO")" ]; then
@@ -48,7 +48,7 @@ SLUG=${SLUG#ssh://git@github.com/}
 SLUG=${SLUG%.git}
 
 if [ ! -f "$KEY" ]; then
-	ssh-keygen -q -t ed25519 -N "" -C "dualsense-bridge sender@$(hostname)" -f "$KEY"
+	ssh-keygen -q -t ed25519 -N "" -C "controller-udp-bridge sender@$(hostname)" -f "$KEY"
 	chmod 600 "$KEY"
 	echo "Created key $KEY"
 fi
@@ -71,7 +71,7 @@ cat <<EOF
 
 Add this key on GitHub (one time):
   1. open https://github.com/$SLUG/settings/keys/new
-  2. Title: dualsense-bridge sender
+  2. Title: controller-udp-bridge sender
   3. Key: paste the line below
   4. do NOT tick "Allow write access" (read-only is enough)
   5. Add key, then run this script again - it will check the access

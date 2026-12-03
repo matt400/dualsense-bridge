@@ -25,7 +25,7 @@ T_UPDMSG_MAX = proto.BODY[T_UPDMSG].size
 INTERRUPTED = "update interrupted by an error"
 REPEAT_GUARD_S = 30.0          # the command arrives 3x (UDP) - further ones within this time are ignored
 TEXT = {proto.UPD_NO_CHANGE: "already up to date", UPD_DONE: "updated - restarting",
-        proto.UPD_NOT_GIT: "folder is not a git clone (git clone https://github.com/matt400/dualsense-bridge)",
+        proto.UPD_NOT_GIT: "folder is not a git clone (git clone https://github.com/matt400/controller-udp-bridge)",
         proto.UPD_NO_GIT: "git not installed (doas apk add git)", proto.UPD_FAILED: "git pull failed"}
 
 version = ("", 0, "")          # (commit, commit time, title) - set in init()

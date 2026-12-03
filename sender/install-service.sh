@@ -66,7 +66,7 @@ fi
 case $REPO in
 	*[!A-Za-z0-9/._+:-]*)
 		echo "The sender folder has a space or a special character: $DIR" >&2
-		echo "Move the repository to a folder with a plain name (e.g. ~/dualsense-bridge) and run the script again." >&2
+		echo "Move the repository to a folder with a plain name (e.g. ~/controller-udp-bridge) and run the script again." >&2
 		exit 1 ;;
 esac
 
