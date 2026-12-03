@@ -69,6 +69,10 @@ FG[0] = None; rx_games.poll_once(); S.set_game(None)
 ok("window watcher: game profile, list of recent games without browsers")
 
 # ---------- PS shortcuts ----------
+from fakeclock import FakeClock
+import rx_hotkeys
+clock = FakeClock()
+clock.install(rx_hotkeys)                # the PS hold / pulse timers fire in clock.advance(), the shortcut actions inline
 store.delete(base + "@elden.exe"); S.reload_profile(0)
 PS, SHARE = BIT[316], BIT[314]
 calls.clear()
@@ -77,30 +81,30 @@ state(0, mask=PS)
 assert not S.states[0].mask & PS, "PS must not reach the game at once"
 state(0, mask=0)
 assert S.states[0].mask & PS, "short PS -> a PS pulse for the game"
-time.sleep(0.15)
+clock.advance(0.15)
 assert not S.states[0].mask & PS, "the PS pulse has to end"
 # PS + Share = screenshot, Share does not reach the game
-state(0, mask=PS); state(0, mask=PS | SHARE); time.sleep(0.05)
+state(0, mask=PS); state(0, mask=PS | SHARE); clock.advance(0.05)
 assert ("k", 0x5B, 0x2C) in calls and not S.states[0].mask & SHARE
 state(0, mask=SHARE); assert not S.states[0].mask & (SHARE | PS), "share still held after the shortcut - suppressed"
-state(0, mask=0); time.sleep(0.12)
+state(0, mask=0); clock.advance(0.12)
 assert not S.states[0].mask & PS, "after a shortcut no PS pulse"
 # PS + d-pad: sensitivity and profile
 s0 = M.sens[0]
-state(0, mask=PS); state(0, mask=PS, hat=(0, -1)); time.sleep(0.05)
+state(0, mask=PS); state(0, mask=PS, hat=(0, -1)); clock.advance(0.05)
 assert M.sens[0] > s0 and S.states[0].hy == 0, "the d-pad in a shortcut does not reach the game"
-state(0, mask=PS, hat=(0, 0)); state(0, mask=PS, hat=(0, 1)); time.sleep(0.05)
+state(0, mask=PS, hat=(0, 0)); state(0, mask=PS, hat=(0, 1)); clock.advance(0.05)
 assert abs(M.sens[0] - s0) < 1e-3
-store.save(base + "@g2.exe", {}); state(0, mask=PS, hat=(0, 0)); state(0, mask=PS, hat=(1, 0)); time.sleep(0.05)
+store.save(base + "@g2.exe", {}); state(0, mask=PS, hat=(0, 0)); state(0, mask=PS, hat=(1, 0)); clock.advance(0.05)
 assert S.active[0] == base + "@g2.exe"
 state(0, mask=0); state(0, hat=(1, 0)); assert S.states[0].hx == 1, "the d-pad works normally after release"
 state(0)
 # long PS = Game Bar
-calls.clear(); state(0, mask=PS); time.sleep(C.PS_HOLD_S + 0.15); state(0, mask=0); time.sleep(0.12)
+calls.clear(); state(0, mask=PS); clock.advance(C.PS_HOLD_S + 0.15); state(0, mask=0); clock.advance(0.12)
 assert ("k", 0x5B, 0x47) in calls and not any(S.states[0].mask & PS for _ in [0])
 # PS + touchpad click: mode change, no PS pulse
 mm = S.mouse_mode[0]
-state(0, mask=PS); feed(T_CLICK, 0, 1); feed(T_CLICK, 0, 0); state(0, mask=0); time.sleep(0.02)
+state(0, mask=PS); feed(T_CLICK, 0, 1); feed(T_CLICK, 0, 0); state(0, mask=0); clock.advance(0.02)
 assert S.mouse_mode[0] != mm and not S.states[0].mask & PS
 # ps_modifier off: PS at once
 C.PS_MODIFIER = False; state(0, mask=PS); assert S.states[0].mask & PS; state(0); C.PS_MODIFIER = True

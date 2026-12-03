@@ -92,7 +92,7 @@ ruff check receiver sender tests                                 # lint only
 ```
 - Tests are plain scripts, no pytest. `run_tests.sh` finds them by name: `test_*_tx.py` = sender, `test_*_gui.py` = window,
   the rest = receiver; a test that needs both sides goes into `BOTH` in `run_tests.sh` (`test_e2e*`, `test_bt`).
-- Shared helpers: `chk.py` (check / raises / wait_for), `fakenet.py` (PacketSock: queued datagrams in, sends recorded), `rxenv.py`.
+- Shared helpers: `chk.py` (check / raises / wait_for), `fakenet.py` (PacketSock: queued datagrams in, sends recorded), `fakeclock.py` (`FakeClock`: time and `threading.Timer` that move only in `advance()` - use it instead of sleeps), `rxenv.py`.
 - Regressions from bug reviews go into topic-named tests (e.g. `test_atomic_writes.py`, `test_bt_scan_lifecycle_tx.py`), not numbered ones.
 - Manual only (can't be done in CI): a real pad, HIDMaestro (pads, driver), DisplaySwitch, pycaw, notifications.
 - `test_hm_il.py` checks the IL helpers on a real CoreCLR (pythonnet + .NET 10, apt on Linux); with `HM_DLL=.../HIDMaestro.Core.dll`

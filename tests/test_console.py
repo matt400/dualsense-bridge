@@ -34,7 +34,7 @@ class Clock:
 
 
 clock = Clock()
-rx_console.time = N.time = clock          # double-click window, auto-OFF, test end, pending auto-ON, the 1 s after a bye
+rx_console.time = N.time = rx_padin.time = clock   # double-click window, auto-OFF, test end, pending auto-ON, the 1 s after a bye (rx_padin)
 rx_console.TICK_S = 3600.0                # no periodic _tick from the worker: the test runs it with tick(c)
 
 
