@@ -11,7 +11,7 @@ from PySide6.QtTest import QTest
 from PySide6.QtWidgets import QApplication, QFrame, QLabel, QToolButton
 
 C.cfg["tray"] = False
-import rx_editor, rx_games, rx_qt
+import rx_editor, rx_games, rx_qt, rx_qt_style
 win = rx_qt.create_window(os.path.join(TMP, "ui.ini"))
 app = QApplication.instance()
 win.resize(1160, 720); win.show()
@@ -61,7 +61,7 @@ for k in range(20):
 win.slow_tick(); pump(20)
 assert c0.lat.text().endswith(" ms") and c0.lat_stats.text().startswith("usually ≤ ") and " · max " in c0.lat_stats.text() \
     and c0.lat_bar.isVisible(), (c0.lat.text(), c0.lat_stats.text())
-assert [col for _v, col in c0.lat_bar.parts] == [rx_qt.SEGMENT[k] for k in ("bt", "phone", "net", "pc")], c0.lat_bar.parts
+assert [col for _v, col in c0.lat_bar.parts] == [rx_qt_style.SEGMENT[k] for k in ("bt", "phone", "net", "pc")], c0.lat_bar.parts
 assert "Phone (kernel → send)" in c0.lat.toolTip() and "Network" in c0.lat.toolTip() and "average" in c0.lat.toolTip()
 assert not c0.btn_row.isVisible(), "no presses - no button -> game row"
 rx_latency.add_button(0, (t_ns - 3_000_000, 1000, 200, 500), t_ns - 2_000_000)
