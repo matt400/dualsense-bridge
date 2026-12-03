@@ -6,6 +6,7 @@ from dataclasses import replace
 sys.path.insert(0, os.path.dirname(__file__))
 from rxenv import *                                              # noqa
 import rx_vpad, rx_hm, rx_report, rx_settings, rx_xbox
+import rx_hm_output  # noqa: E402
 import rx_state as S
 from proto import PF_MOTION, PF_RUMBLE, PK_DS4, PK_DUALSENSE, PK_OTHER, PK_XBOX
 
@@ -52,23 +53,23 @@ check(sys.getallocatedblocks() - before < 20, f"hot path: building the Xbox stat
 # ---------- output parsing ----------
 out = [0] * 31
 out[0], out[3], out[4], out[5:8] = 0x03, 40, 200, [9, 8, 7]
-check(rx_hm.parse_ds4_output(0x05, out) == ((200, 40), (9, 8, 7)), "DS4 0x05: left (byte 4) = large, right (byte 3) = small, colour 5..7")
+check(rx_hm_output.parse_ds4_output(0x05, out) == ((200, 40), (9, 8, 7)), "DS4 0x05: left (byte 4) = large, right (byte 3) = small, colour 5..7")
 out[0] = 0x01
-check(rx_hm.parse_ds4_output(0x05, out) == ((200, 40), None), "motors only: the colour flag decides")
+check(rx_hm_output.parse_ds4_output(0x05, out) == ((200, 40), None), "motors only: the colour flag decides")
 out[0] = 0x02
-check(rx_hm.parse_ds4_output(0x05, out) == (None, (9, 8, 7)), "colour only")
-check(rx_hm.parse_ds4_output(0x11, out) == (None, None) and rx_hm.parse_ds4_output(0x05, out[:5]) == (None, None),
+check(rx_hm_output.parse_ds4_output(0x05, out) == (None, (9, 8, 7)), "colour only")
+check(rx_hm_output.parse_ds4_output(0x11, out) == (None, None) and rx_hm_output.parse_ds4_output(0x05, out[:5]) == (None, None),
       "another report or too short: nothing")
-check(rx_hm.parse_xinput([0, 0, 255, 30, 2]) == (255, 30), "xinput SET_STATE (flags 2): bytes 2 / 3 = large / small")
-check(rx_hm.parse_xinput([0, 0, 0, 0, 2]) == (0, 0), "xinput SET_STATE with the motors off: a stop")
-check(rx_hm.parse_xinput([0, 0x0D, 0, 0, 1]) is None, "WGI's LED probe (flags 1): no motors, the rumble keeps going")
-check(rx_hm.parse_xinput([0, 6, 0, 0, 1]) is None, "the player LED at connect (flags 1): no motors")
-check(rx_hm.parse_xinput([0, 6, 90, 40, 3]) == (90, 40), "LED and motors together (flags 3): the motors")
-check(rx_hm.parse_xinput([0x00, 0x80, 0xFF, 0x10]) == (0x80, 0x10), "bare XINPUT_VIBRATION: the high bytes of the two speeds")
-check(rx_hm.parse_xinput([0, 8, 0, 200, 50, 0, 0, 0, 0]) == (200, 50), "WGI's 9 bytes: the wired pad's USB rumble packet")
-check(rx_hm.parse_xinput([0, 8, 0, 200, 50, 0, 0, 0]) == (200, 50), "the wired pad's 8-byte USB rumble packet")
-check(rx_hm.parse_xinput([1, 2]) is None and rx_hm.parse_xinput([]) is None, "too short: None")
-check(rx_hm.parse_xinput([5, 1, 2, 3, 4, 5, 6, 7, 8]) is None, "another long packet (not 00 08): None")
+check(rx_hm_output.parse_xinput([0, 0, 255, 30, 2]) == (255, 30), "xinput SET_STATE (flags 2): bytes 2 / 3 = large / small")
+check(rx_hm_output.parse_xinput([0, 0, 0, 0, 2]) == (0, 0), "xinput SET_STATE with the motors off: a stop")
+check(rx_hm_output.parse_xinput([0, 0x0D, 0, 0, 1]) is None, "WGI's LED probe (flags 1): no motors, the rumble keeps going")
+check(rx_hm_output.parse_xinput([0, 6, 0, 0, 1]) is None, "the player LED at connect (flags 1): no motors")
+check(rx_hm_output.parse_xinput([0, 6, 90, 40, 3]) == (90, 40), "LED and motors together (flags 3): the motors")
+check(rx_hm_output.parse_xinput([0x00, 0x80, 0xFF, 0x10]) == (0x80, 0x10), "bare XINPUT_VIBRATION: the high bytes of the two speeds")
+check(rx_hm_output.parse_xinput([0, 8, 0, 200, 50, 0, 0, 0, 0]) == (200, 50), "WGI's 9 bytes: the wired pad's USB rumble packet")
+check(rx_hm_output.parse_xinput([0, 8, 0, 200, 50, 0, 0, 0]) == (200, 50), "the wired pad's 8-byte USB rumble packet")
+check(rx_hm_output.parse_xinput([1, 2]) is None and rx_hm_output.parse_xinput([]) is None, "too short: None")
+check(rx_hm_output.parse_xinput([5, 1, 2, 3, 4, 5, 6, 7, 8]) is None, "another long packet (not 00 08): None")
 
 
 # ---------- the pad classes over a fake controller ----------

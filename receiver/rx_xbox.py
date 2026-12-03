@@ -27,7 +27,7 @@ HM_BUTTONS: Final = {304: HM_A, 305: HM_B, 308: HM_X, 307: HM_Y, 310: HM_LB, 311
 # HMHat: 0 = centred, 1 = north ... 8 = north-west, clockwise
 HM_HAT: Final = {(0, 0): 0, (0, -1): 1, (1, -1): 2, (1, 0): 3, (1, 1): 4, (0, 1): 5, (-1, 1): 6, (-1, 0): 7, (-1, -1): 8}
 STATE: Final = struct.Struct("<6fIB")      # the native block the IL fill method reads
-STATE_BUTTONS, STATE_HAT = 24, 28          # offsets of the HMButton uint32 and the HMHat byte (rx_hm.state_delegates)
+STATE_BUTTONS, STATE_HAT = 24, 28          # offsets of the HMButton uint32 and the HMHat byte (rx_hm_il.state_delegates)
 STATE_LEN: Final = 32
 # 0..255 -> 0..1 with 128 at exactly 0.5 (XInput then reads a centred stick as 0) and both ends reaching 0 / 1
 STICK: Final = tuple(v / 256 if v < CENTER else 0.5 + (v - CENTER) / (2 * (255 - CENTER)) for v in range(256))

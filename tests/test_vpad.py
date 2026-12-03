@@ -6,6 +6,7 @@ from dataclasses import replace
 sys.path.insert(0, os.path.dirname(__file__))
 from rxenv import *                                              # noqa
 import rx_vpad, rx_events as ev, rx_feedback as F, rx_hm, rx_report as R, rx_settings
+import rx_hm_output  # noqa: E402
 import rx_state as S
 from rx_padstate import PadState
 
@@ -143,20 +144,20 @@ check(r[:6] == bytes((10, 20, 30, 40, 200, 0)) and r[7] & 0x20 and r[8] & 0x04, 
 data = bytearray(47)
 data[0], data[1], data[2], data[3] = 0x03, 0x04, 40, 200
 data[44:47] = bytes((1, 2, 3))
-motors, rgb, trig = rx_hm.parse_output(0x02, data)
+motors, rgb, trig = rx_hm_output.parse_output(0x02, data)
 check(motors == (200, 40) and rgb == (1, 2, 3) and trig is None, f"parse_output: left = big, right = small, colour: {motors} {rgb}")
-check(rx_hm.parse_output(0x02, bytearray(47)) == (None, None, None), "without validity flags nothing changes")
-check(rx_hm.parse_output(0x05, data) == (None, None, None), "another report ignored")
+check(rx_hm_output.parse_output(0x02, bytearray(47)) == (None, None, None), "without validity flags nothing changes")
+check(rx_hm_output.parse_output(0x05, data) == (None, None, None), "another report ignored")
 tdata = bytearray(47)
 tdata[0] = 0x08                                     # only the left trigger (L2)
 tdata[21:32] = bytes([0x25, 0x30, 0, 5] + [0] * 7)
 tdata[10:21] = bytes([0x21] + [9] * 10)             # no right flag - not read
-check(rx_hm.parse_output(0x02, tdata) == (None, None, (bytes(tdata[21:32]), None)),
+check(rx_hm_output.parse_output(0x02, tdata) == (None, None, (bytes(tdata[21:32]), None)),
       "parse_output: L2 effect with the 0x08 flag, R2 without the flag = None")
 tdata[0] = 0x0C
-check(rx_hm.parse_output(0x02, tdata)[2] == (bytes(tdata[21:32]), bytes(tdata[10:21])), "both triggers (0x04 = R2, 0x08 = L2)")
+check(rx_hm_output.parse_output(0x02, tdata)[2] == (bytes(tdata[21:32]), bytes(tdata[10:21])), "both triggers (0x04 = R2, 0x08 = L2)")
 class OutPkt:
-    Source, ReportId = rx_hm.HID_OUTPUT, rx_hm.OUT_REPORT
+    Source, ReportId = rx_hm.HID_OUTPUT, rx_hm_output.OUT_REPORT
     def __init__(self, raw):
         self.Data = bytes(raw)
 class OutEvent:

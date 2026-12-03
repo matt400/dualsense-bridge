@@ -6,6 +6,7 @@ sys.path.insert(0, os.path.dirname(__file__))
 from rxenv import *                                              # noqa
 import proto
 import rx_hm
+import rx_hm_output  # noqa: E402
 import rx_report
 from rx_buttons import BUTTON_CODES
 from proto import LEDS_MUTE, LEDS_PLAYER, MUTE_BIT, MUTE_ON, MUTE_PULSE, T_FB, T_LEDS, Codec
@@ -14,15 +15,15 @@ from chk import check, fails                                  # noqa: E402  (sha
 
 # ---------- parse_leds: the bytes of hid-playstation's struct dualsense_output_report_common ----------
 data = bytearray(47)
-check(rx_hm.parse_leds(0x02, data) is None, "without validity flags no LED changes")
+check(rx_hm_output.parse_leds(0x02, data) is None, "without validity flags no LED changes")
 data[1], data[8], data[43] = 0x01, 2, 0x15
-check(rx_hm.parse_leds(0x02, data) == (2, None), "flag 0x01 = mute LED (byte 8), player LEDs without a flag = None")
+check(rx_hm_output.parse_leds(0x02, data) == (2, None), "flag 0x01 = mute LED (byte 8), player LEDs without a flag = None")
 data[1] = 0x10
-check(rx_hm.parse_leds(0x02, data) == (None, 0x15), "flaga 0x10 = diody gracza (bajt 43)")
+check(rx_hm_output.parse_leds(0x02, data) == (None, 0x15), "flaga 0x10 = diody gracza (bajt 43)")
 data[1] = 0x11 | 0x04
-check(rx_hm.parse_leds(0x02, data) == (2, 0x15), "both flags (together with the lightbar colour)")
-check(rx_hm.parse_leds(0x05, data) is None and rx_hm.parse_leds(0x02, data[:46]) is None, "another report / too short: ignored")
-check(rx_hm.parse_output(0x02, bytearray([0, 0x11]) + bytearray(45)) == (None, None, None), "the LEDs do not pose as motors, colour or triggers")
+check(rx_hm_output.parse_leds(0x02, data) == (2, 0x15), "both flags (together with the lightbar colour)")
+check(rx_hm_output.parse_leds(0x05, data) is None and rx_hm_output.parse_leds(0x02, data[:46]) is None, "another report / too short: ignored")
+check(rx_hm_output.parse_output(0x02, bytearray([0, 0x11]) + bytearray(45)) == (None, None, None), "the LEDs do not pose as motors, colour or triggers")
 
 # ---------- F.game: LEDs are stored, merged, wake the thread only on a change ----------
 F.reset(0)
