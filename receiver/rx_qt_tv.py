@@ -72,6 +72,19 @@ def move_focus(root: QWidget, forward: bool, scope: QWidget | None = None) -> QW
     return None
 
 
+def _focused_in(root: QWidget, scope: QWidget | None) -> QWidget | None:
+    """The focused widget when it is in root's window (and inside scope, an open drawer), else None.
+
+    Focus outside the drawer = None: cross must not click something underneath it.
+    """
+    fw = QApplication.focusWidget()
+    if fw is None or fw.window() is not root:
+        return None
+    if scope is not None and not scope.isAncestorOf(fw):
+        return None
+    return fw
+
+
 class PadNav:
     """Called from MainWindow.live_tick (30 Hz): press edges -> actions in the window."""
 
@@ -140,16 +153,12 @@ class PadNav:
         """
         popup = QApplication.activePopupWidget()
         if popup is not None:                                   # an expanded list: arrows, cross selects, circle collapses
-            w = popup.focusWidget() or popup
             key = ARROW.get(name) or {"cross": Qt.Key.Key_Return, "circle": Qt.Key.Key_Escape}.get(name)
             if key is not None:
-                _key(w, key)
+                _key(popup.focusWidget() or popup, key)
             return
-        fw = QApplication.focusWidget()
-        fw = fw if fw is not None and fw.window() is root else None
         scope = self.scope(root)
-        if scope is not None and fw is not None and not scope.isAncestorOf(fw):
-            fw = None                                           # focus is outside the drawer - cross does not click underneath it
+        fw = _focused_in(root, scope)
         if name in DIRS:
             self._direction(root, fw, name, scope)
         elif name == "cross":

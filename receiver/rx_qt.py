@@ -660,27 +660,38 @@ class MainWindow(UpdateFlow, ScreenPlacement):
             set_prop(self.sender, "level", "bad")
             return
         src = S.peer[0] if S.peer else ""
+        commit = build[0] if build else ""
         mine = rx_update.version()[0]
+        stale = bool(commit and mine and commit != mine)
+        self._sender_stale = (commit, mine) if stale else None   # the description in the update banner (not only colour)
         text = _("●  Nadajnik online")                 # the address is in the tooltip - the text fits at 1000 px
         if batt:
             text += f" ({batt[0]}%)"
-        if build and build[0]:
-            text += f"  ·  {build[0]}"
-        stale = bool(build and build[0] and mine and build[0] != mine)
-        self._sender_stale = (build[0], mine) if build and stale else None   # the description in the update banner (not only colour)
-        tip = (_("Nadajnik: wersja {s}, receiver: {r} - kliknij Aktualizuj").format(
-                   s=rx_update.describe(*build), r=rx_update.describe(*rx_update.version()[:2])) if build and stale else
-               _("Nadajnik: wersja {s}").format(s=rx_update.describe(*build)) if build and build[0] else
-               _("Nadajnik nie podaje wersji (starsza wersja albo nie klon git)"))
-        if batt:
-            tip = _("Bateria nadajnika: {pct}%").format(pct=batt[0]) + (_(" (ładuje się)") if batt[1] else "") + "\n" + tip
-            fill = LEVEL[ST.battery_level(batt[0], False, ST.low_pct())]      # the fill follows the level, not "charging"
-            self.sender.set_battery(batt[0], fill, batt[1])
-        else:
-            self.sender.set_battery(None)
+        if commit:
+            text += f"  ·  {commit}"
+        tip = self._sender_battery(batt) + self._sender_version_tip(build, stale)
         self.sender.setText(text)
         self.sender.setToolTip((_("Adres nadajnika: {ip}").format(ip=src) + "\n" if src else "") + tip)
         set_prop(self.sender, "level", "warn" if stale else "ok")
+
+    def _sender_battery(self, batt: tuple[int, bool] | None) -> str:
+        """Show the sender device's battery as the pill's fill; return its tooltip line ("" without a battery)."""
+        if not batt:
+            self.sender.set_battery(None)
+            return ""
+        fill = LEVEL[ST.battery_level(batt[0], False, ST.low_pct())]      # the fill follows the level, not "charging"
+        self.sender.set_battery(batt[0], fill, batt[1])
+        return _("Bateria nadajnika: {pct}%").format(pct=batt[0]) + (_(" (ładuje się)") if batt[1] else "") + "\n"
+
+    @staticmethod
+    def _sender_version_tip(build: tuple[Any, ...] | None, stale: bool) -> str:
+        """The tooltip line about the sender's version: which one it runs and, when it differs, a hint to update."""
+        if not build or not build[0]:
+            return _("Nadajnik nie podaje wersji (starsza wersja albo nie klon git)")
+        if stale:
+            return _("Nadajnik: wersja {s}, receiver: {r} - kliknij Aktualizuj").format(
+                s=rx_update.describe(*build), r=rx_update.describe(*rx_update.version()[:2]))
+        return _("Nadajnik: wersja {s}").format(s=rx_update.describe(*build))
 
     def restart(self, admin: bool = False) -> None:
         """A restart (the button, the tray, saved settings).

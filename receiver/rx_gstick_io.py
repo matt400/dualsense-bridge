@@ -193,7 +193,7 @@ class Runner:
 
     # ---------- thread ----------
     def _push(self, i: int, e: Engine) -> None:
-        """Passes the engine output to the sink (call when e.send)."""
+        """Passes the engine output to the sink (call when e.step returned True)."""
         out = e.out
         if out is None:
             if self._driving[i]:

@@ -109,7 +109,8 @@ class ConsoleSettings(SafetyTabs, VpadTab, HapticsTab, LightWolTabs, QDialog):
         self.tabs = SideTabs()
         self.tabs.addTab(page(self._console_tab()), icon("tv"), _("Tryb konsoli"))
         self.tabs.addTab(page(self._mouse_tab()), icon("mouse"), _("Mysz"))
-        self.tabs.addTab(page(self._master_tab()), icon("crown"), _("Master"))
+        self.master_page = page(self._master_tab())
+        self.tabs.addTab(self.master_page, icon("crown"), _("Master"))
         self.tabs.addTab(page(self._light_tab()), icon("lightbar"), _("Lightbar"))
         self.tabs.addTab(page(self._haptics_tab()), icon("rumble"), _("Haptyka i głośnik"))
         self.wol_page = page(self._wol_tab())
@@ -603,16 +604,8 @@ class ConsoleSettings(SafetyTabs, VpadTab, HapticsTab, LightWolTabs, QDialog):
         Settings.json (in effect at once) and, when the console mode or the language changed, console.json plus a restart
         request.
         """
-        try:
-            new = self.collect_settings()
-        except ValueError as e:
-            self.tabs.setCurrentIndex(self.tabs.indexOf(self.wol_page))
-            self._status(str(e), "bad")
-            return
-        used = [b for b in new.master.actions.values() if b]
-        if len(used) != len(set(used)):
-            self.tabs.setCurrentIndex(2)
-            self._status(_("Ten sam przycisk przypisano do dwóch akcji mastera."), "bad")
+        new = self._validated()
+        if new is None:
             return
         try:
             rx_settings.save(new, C.SETTINGS_PATH)
@@ -621,18 +614,7 @@ class ConsoleSettings(SafetyTabs, VpadTab, HapticsTab, LightWolTabs, QDialog):
             return
         lang_changed = new.ui.lang != rx_settings.cur.ui.lang
         rx_settings.apply(new)
-        owner = self.parent()
-        if hasattr(owner, "set_screen_choice"):
-            # both setters re-place the window and raise it, so call them only for what actually changed
-            screen = self.screen_box.currentData() or ""
-            mode = self.win_mode.currentData()
-            full = mode == "full"
-            if screen != owner.screen_choice():
-                owner.set_screen_choice(screen)
-            if not full and (mode != owner.window_mode() or self._chosen_size() != owner.window_size()):
-                owner.set_window_mode(mode, self._chosen_size())
-            if full != owner.fullscreen():
-                owner.set_fullscreen(full)
+        self._place_window()
         self.applied.emit()
         cfg = self.collect()
         running = rx_console.ctl.cfg if rx_console.ctl else None
@@ -647,6 +629,37 @@ class ConsoleSettings(SafetyTabs, VpadTab, HapticsTab, LightWolTabs, QDialog):
             return
         self._stop_capture()
         self.saved.emit()
+
+    def _validated(self) -> rx_settings.Settings | None:
+        """Collect the settings from the tabs; None (with the tab and the reason shown) when something is invalid."""
+        try:
+            new = self.collect_settings()
+        except ValueError as e:
+            self.tabs.setCurrentIndex(self.tabs.indexOf(self.wol_page))
+            self._status(str(e), "bad")
+            return None
+        used = [b for b in new.master.actions.values() if b]
+        if len(used) != len(set(used)):
+            self.tabs.setCurrentIndex(self.tabs.indexOf(self.master_page))
+            self._status(_("Ten sam przycisk przypisano do dwóch akcji mastera."), "bad")
+            return None
+        return new
+
+    def _place_window(self) -> None:
+        """Apply the Window tab to the main window: the screen, windowed / full screen and the window size."""
+        owner = self.parent()
+        if not hasattr(owner, "set_screen_choice"):
+            return
+        # both setters re-place the window and raise it, so call them only for what actually changed
+        screen = self.screen_box.currentData() or ""
+        mode = self.win_mode.currentData()
+        full = mode == "full"
+        if screen != owner.screen_choice():
+            owner.set_screen_choice(screen)
+        if not full and (mode != owner.window_mode() or self._chosen_size() != owner.window_size()):
+            owner.set_window_mode(mode, self._chosen_size())
+        if full != owner.fullscreen():
+            owner.set_fullscreen(full)
 
     def _status(self, text: str, level: str = "") -> None:
         """Show a status message with a level style."""
