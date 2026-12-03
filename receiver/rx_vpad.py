@@ -69,8 +69,8 @@ class Out:
         with S.lock:
             s = S.states[src]
             self.build(S.output(src), self.counter, S.mouse_mode[src], self.ba)     # Test view: neutral
-            lat, s["lat"] = s["lat"], None
-            blat, s["blat"] = s["blat"], None
+            lat, s.lat = s.lat, None
+            blat, s.blat = s.blat, None
         self.counter += 1
         self.pad.submit()
         self.last = time.perf_counter()
@@ -407,7 +407,7 @@ def _publish(idx: int, pad: Any, kind: str) -> Out:
     """
     o = Out(pad)
     with S.lock:       # a change from before plugging waited for the pad creation (wait_turn, PnP: up to several s) - that is not
-        S.states[idx]["lat"] = S.states[idx]["blat"] = None     # latency, just a spike of the max and mean after connecting
+        S.states[idx].lat = S.states[idx].blat = None     # latency, just a spike of the max and mean after connecting
     kinds[idx] = kind
     outs[idx] = o          # before the flag: whoever sees S.plugged (the window, tests) also finds the pad
     S.plugged[idx] = True

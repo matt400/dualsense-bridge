@@ -74,46 +74,46 @@ PS, SHARE = BIT[316], BIT[314]
 calls.clear()
 state(0)                         # pad already connected (PS in the first state after connecting is the pad power-on, not a shortcut)
 state(0, mask=PS)
-assert not S.states[0]["mask"] & PS, "PS must not reach the game at once"
+assert not S.states[0].mask & PS, "PS must not reach the game at once"
 state(0, mask=0)
-assert S.states[0]["mask"] & PS, "short PS -> a PS pulse for the game"
+assert S.states[0].mask & PS, "short PS -> a PS pulse for the game"
 time.sleep(0.15)
-assert not S.states[0]["mask"] & PS, "the PS pulse has to end"
+assert not S.states[0].mask & PS, "the PS pulse has to end"
 # PS + Share = screenshot, Share does not reach the game
 state(0, mask=PS); state(0, mask=PS | SHARE); time.sleep(0.05)
-assert ("k", 0x5B, 0x2C) in calls and not S.states[0]["mask"] & SHARE
-state(0, mask=SHARE); assert not S.states[0]["mask"] & (SHARE | PS), "share still held after the shortcut - suppressed"
+assert ("k", 0x5B, 0x2C) in calls and not S.states[0].mask & SHARE
+state(0, mask=SHARE); assert not S.states[0].mask & (SHARE | PS), "share still held after the shortcut - suppressed"
 state(0, mask=0); time.sleep(0.12)
-assert not S.states[0]["mask"] & PS, "after a shortcut no PS pulse"
+assert not S.states[0].mask & PS, "after a shortcut no PS pulse"
 # PS + d-pad: sensitivity and profile
 s0 = M.sens[0]
 state(0, mask=PS); state(0, mask=PS, hat=(0, -1)); time.sleep(0.05)
-assert M.sens[0] > s0 and S.states[0]["hy"] == 0, "the d-pad in a shortcut does not reach the game"
+assert M.sens[0] > s0 and S.states[0].hy == 0, "the d-pad in a shortcut does not reach the game"
 state(0, mask=PS, hat=(0, 0)); state(0, mask=PS, hat=(0, 1)); time.sleep(0.05)
 assert abs(M.sens[0] - s0) < 1e-3
 store.save(base + "@g2.exe", {}); state(0, mask=PS, hat=(0, 0)); state(0, mask=PS, hat=(1, 0)); time.sleep(0.05)
 assert S.active[0] == base + "@g2.exe"
-state(0, mask=0); state(0, hat=(1, 0)); assert S.states[0]["hx"] == 1, "the d-pad works normally after release"
+state(0, mask=0); state(0, hat=(1, 0)); assert S.states[0].hx == 1, "the d-pad works normally after release"
 state(0)
 # long PS = Game Bar
 calls.clear(); state(0, mask=PS); time.sleep(C.PS_HOLD_S + 0.15); state(0, mask=0); time.sleep(0.12)
-assert ("k", 0x5B, 0x47) in calls and not any(S.states[0]["mask"] & PS for _ in [0])
+assert ("k", 0x5B, 0x47) in calls and not any(S.states[0].mask & PS for _ in [0])
 # PS + touchpad click: mode change, no PS pulse
 mm = S.mouse_mode[0]
 state(0, mask=PS); feed(T_CLICK, 0, 1); feed(T_CLICK, 0, 0); state(0, mask=0); time.sleep(0.02)
-assert S.mouse_mode[0] != mm and not S.states[0]["mask"] & PS
+assert S.mouse_mode[0] != mm and not S.states[0].mask & PS
 # ps_modifier off: PS at once
-C.PS_MODIFIER = False; state(0, mask=PS); assert S.states[0]["mask"] & PS; state(0); C.PS_MODIFIER = True
+C.PS_MODIFIER = False; state(0, mask=PS); assert S.states[0].mask & PS; state(0); C.PS_MODIFIER = True
 ok("PS shortcuts: pulse, screenshot, sensitivity, profile, Game Bar, mode switching, turning the modifier off")
 
 # ---------- gyro ----------
 store.save(base, {"gyro": {"mode": "stick", "hold": "r1", "sens": 1.0}}); S.override[0] = None; S.reload_profile(0)
 state(0, gyro=(0, -1024 * 75, 0))                                      # 75°/s yaw, no R1
-assert S.states[0]["rx"] == 128 and not S.states[0]["gyro_on"]
+assert S.states[0].rx == 128 and not S.states[0].gyro_on
 state(0, mask=BIT[311], gyro=(0, -1024 * 75, 0))                       # with R1: half deflection to the right
-assert 185 < S.states[0]["rx"] < 196 and S.states[0]["gyro_on"], S.states[0]["rx"]
+assert 185 < S.states[0].rx < 196 and S.states[0].gyro_on, S.states[0].rx
 state(0, mask=BIT[311], gyro=(0, -1024 * 75, 0), sticks=(128, 128, 255, 128))
-assert S.states[0]["rx"] == 255, "the sum with the stick limited to the circle"
+assert S.states[0].rx == 255, "the sum with the stick limited to the circle"
 store.save(base, {"gyro": {"mode": "mouse", "sens": 1.0}}); S.reload_profile(0)
 import rx_gyro
 calls.clear()
@@ -170,10 +170,10 @@ ok("PC colour (Steam) outside a game skipped - own colour; in a game the game co
 import rx_report, rx_dsu
 state(0, mask=BIT[304]); rep = rx_report.build_report(S.states[0], 1, False); assert len(rep) == 63 and rep[4] & 0x20
 pkt = rx_dsu.build_data_packet(0, S.states[0], 1); assert len(pkt) == 100 and pkt[37] == 0x40
-S.states[0]["touch"] = ((1, 3, 1919, 1079), (0, 0, 0, 0)); S.mouse_mode[0] = False
+S.states[0].touch = ((1, 3, 1919, 1079), (0, 0, 0, 0)); S.mouse_mode[0] = False
 pkt = rx_dsu.build_data_packet(0, S.states[0], 2)
 assert rx_dsu.DSU_TOUCH.unpack_from(pkt, len(pkt) - 80 + 36)[:4] == (1, 3, 1919, rx_report.DS4_TOUCH_MAX_Y), pkt.hex()
-S.states[0]["touch"] = ((0, 0, 0, 0), (0, 0, 0, 0))
+S.states[0].touch = ((0, 0, 0, 0), (0, 0, 0, 0))
 ok("raport DS4 / DSU; DSU gets the touch in the DS4 scale")
 import socket as _socket
 _sk = _socket.socket(_socket.AF_INET, _socket.SOCK_DGRAM); _sk.bind(("127.0.0.1", 0))

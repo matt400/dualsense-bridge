@@ -78,7 +78,7 @@ def reset(i: int, keep: bool = False) -> None:
     h = slots[i] = Slot()
     if keep and S.states:
         h.fresh = False
-        h.prev = frozenset(pressed_inputs(*S.states[i]["raw"]))
+        h.prev = frozenset(pressed_inputs(*S.states[i].raw))
         h.mod = MOD in h.prev
 
 

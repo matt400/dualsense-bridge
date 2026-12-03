@@ -101,8 +101,8 @@ fill, submit = rx_hm.state_delegates(clr, HMController, keys)
 print("OK  SubmitRawReport / SubmitTouch / SubmitState delegates bind; Xbox 360 axis keys", [str(k) for k in keys])
 
 from rx_buttons import BIT  # noqa: E402
-s = dict(rx_state.NEUTRAL_OUT)
-s.update(lx=0, ly=255, rx=128, ry=64, lt=255, rt=0, hx=1, hy=-1, mask=BIT[304] | BIT[307] | BIT[316])   # cross, triangle, PS
+from rx_padstate import PadState  # noqa: E402
+s = PadState(lx=0, ly=255, rx=128, ry=64, lt=255, rt=0, hx=1, hy=-1, mask=BIT[304] | BIT[307] | BIT[316])   # cross, triangle, PS
 block = rx_xbox.build_state(s, 0, False)
 bview = (ctypes.c_char * len(block)).from_buffer(block)
 axes = Dictionary[HMAxis, Single]()

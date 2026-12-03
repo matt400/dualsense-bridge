@@ -128,7 +128,7 @@ click(); clock.advance(0.05); click()
 check(turned(c), "PS double click -> ON")
 check(calls == [("display", "tv"), ("tv", 2560, 1440, 200), ("audio", "LG TV"), ("toast", "Tryb konsoli włączony", "")],
       f"ON: screen, TV resolution and scale, TV sound, toast: {calls}")
-check(S.states[0]["raw"][0] == 0, "pad state still tracked (buttons reach the game)")
+check(S.states[0].raw[0] == 0, "pad state still tracked (buttons reach the game)")
 calls.clear()
 click(); clock.advance(0.05); click()
 check(turned(c, False), "second double click -> OFF")

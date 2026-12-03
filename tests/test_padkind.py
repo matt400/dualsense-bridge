@@ -26,9 +26,8 @@ def wait(cond, t=3.0):
 
 # ---------- the Xbox 360 state (HIDMaestro's SubmitState block) ----------
 def xstate(**kw):
-    s = {"mask": 0, "hx": 0, "hy": 0, "lt": 0, "rt": 0, "lx": 128, "ly": 128, "rx": 128, "ry": 128}
-    s.update(kw)
-    return rx_xbox.STATE.unpack_from(rx_xbox.build_state(s, 0, False))
+    from rx_padstate import PadState
+    return rx_xbox.STATE.unpack_from(rx_xbox.build_state(PadState(**kw), 0, False))
 
 v = xstate()
 check(v[:6] == (0.5, 0.5, 0.5, 0.5, 0.0, 0.0) and v[6:] == (0, 0), "a centred pad = a neutral state (sticks 0.5, triggers 0)")
@@ -117,7 +116,7 @@ feed(T_PADKIND, 0, PK_XBOX, PF_RUMBLE, 0x045E, 0x0B13)
 check(wait(lambda: rx_vpad.kinds[0] == "x360"), f"the padkind packet re-plugs the slot as an Xbox 360 pad ({rx_vpad.kinds[0]})")
 check(any(e[0] == "ds5" and e[2] == "unplug" for e in log), "the DualSense was unplugged first")
 x = rx_vpad.outs[0].pad if rx_vpad.outs[0] is not None else None
-S.states[0]["lx"], S.states[0]["rt"] = 255, 99
+S.states[0].lx, S.states[0].rt = 255, 99
 S.notify(0)
 
 

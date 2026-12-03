@@ -13,19 +13,19 @@ def check(name, cond):
 C.PS_HOLD_ACTION = "none"
 state(0)                         # pad already connected (PS in the first state after connecting is the pad power-on, not a shortcut)
 state(0, mask=PS); time.sleep(C.PS_HOLD_S + 0.1); state(0, mask=0)
-check("a long PS with ps_hold_action=none reaches the game", S.states[0]["mask"] & PS)
+check("a long PS with ps_hold_action=none reaches the game", S.states[0].mask & PS)
 time.sleep(0.15); state(0); C.PS_HOLD_ACTION = "gamebar"
 
 # B3: two quick PS presses - the second pulse must not be cut by the first one's timer
 state(0, mask=PS); state(0, mask=0); time.sleep(0.05)
 state(0, mask=PS); state(0, mask=0); time.sleep(0.05)       # 0.1 s after the first: the first one's timer has already expired
-check("the second quick PS pulse lasts the full 80 ms", S.states[0]["mask"] & PS)
+check("the second quick PS pulse lasts the full 80 ms", S.states[0].mask & PS)
 time.sleep(0.15); state(0)
 
 # B2: releasing PS and pressing X in the same packet - no "PS without X" report
 seen = []
 orig = S.notify
-S.notify = lambda i: (seen.append(S.states[i]["mask"]), orig(i))
+S.notify = lambda i: (seen.append(S.states[i].mask), orig(i))
 state(0, mask=PS); seen.clear(); state(0, mask=BIT[304])
 S.notify = orig
 check("no transient report with the old state", all(m & BIT[304] for m in seen if m & PS))

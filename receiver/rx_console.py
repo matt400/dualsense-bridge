@@ -394,7 +394,7 @@ class Console:
         and released during the test would still count as held and swallow the first click after the test. The state is
         taken from the pad's current inputs instead, and the click series starts over.
         """
-        mask, hx, hy, lt, rt = S.states[i]["raw"]
+        mask, hx, hy, lt, rt = S.states[i].raw
         if self._trigger:
             self._down[i] = False           # judge the current value as a fresh press, not against the old press's peak
             self._peak[i] = 0
@@ -422,7 +422,7 @@ class Console:
 
     def arm_capture(self, cb: Callable[[str], None]) -> None:
         """The next newly pressed button (not the one held now) goes to cb(name) - from the network thread."""
-        self._cap_prev = [pressed_inputs(*s["raw"]) for s in S.states]
+        self._cap_prev = [pressed_inputs(*s.raw) for s in S.states]
         self._capture = cb
 
     def cancel_capture(self) -> None:

@@ -62,10 +62,10 @@ assert ap.sl["outer"].value() == 70 and P.access(0) == {}, "saved only a moment 
 pump(450)
 assert P.access(0)["right"]["outer"] == 0.7 and "on" not in P.access(0), "slider saved, mode still off"
 state(0, sticks=(128, 128, 220, 128))
-assert S.states[0]["rx"] == 220, "mode off = the game gets the stick unchanged"
+assert S.states[0].rx == 220, "mode off = the game gets the stick unchanged"
 assert panel.scope.reach == {}, "no range ring until turned on"
 ap.on.setChecked(True); pump()
-assert P.access(0)["on"] is True and S.states[0]["rx"] == 255, "on: 70% deflection = full in game"
+assert P.access(0)["on"] is True and S.states[0].rx == 255, "on: 70% deflection = full in game"
 assert panel.scope.reach == {"right": 0.7} and ap.clear_btn.isVisible()
 ap.which.setCurrentIndex(1); ap.which.activated.emit(1)
 assert ap.stick == "left" and ap.sl["outer"].value() == 100, "sliders show the chosen stick"
@@ -81,9 +81,9 @@ ap.choice.set_data("right")
 QTest.mouseClick(ap.start, Qt.MouseButton.LeftButton); pump()
 assert ap.wiz is not None and cmds() == [(CMD_RAW_STICKS, D.RAW_S)] * 3 and ap.bar.isVisible() and ap.start.text() == "Przerwij"
 assert "mierzę dryf" in ap.msg.text()
-assert S.states[0]["blocked"], "wizard locks the game output (circling the stick does not move the game)"
+assert S.states[0].blocked, "wizard locks the game output (circling the stick does not move the game)"
 run_wizard(ap, 0.62)
-assert not S.states[0]["blocked"], "after the wizard the game gets the pad back"
+assert not S.states[0].blocked, "after the wizard the game gets the pad back"
 assert ap.wiz is None and not ap.bar.isVisible() and ap.start.text() == "Dostosuj do ręki"
 cfg = P.access(0)
 assert cfg["on"] is True and 0.55 <= cfg["right"]["outer"] <= 0.6 and cfg["right"]["dz"] >= D.MIN_DZ, cfg
@@ -115,9 +115,9 @@ ok("wizard: a failure keeps the settings, Abort cleans up, both sticks = 5 steps
 
 # switching the tab aborts the wizard and gives the pad back to the game; a pending slider change is saved
 QTest.mouseClick(ap.start, Qt.MouseButton.LeftButton); pump()
-assert ap.wiz is not None and S.states[0]["blocked"]
+assert ap.wiz is not None and S.states[0].blocked
 win.tabs.setCurrentWidget(win.gyro_page); pump()
-assert ap.wiz is None and not S.states[0]["blocked"] and S.probe[0] is None, "another tab aborts the wizard"
+assert ap.wiz is None and not S.states[0].blocked and S.probe[0] is None, "another tab aborts the wizard"
 win.tabs.setCurrentWidget(win.access_scroll); pump()
 ap.sl["outer"].slider.setValue(45)
 win.tabs.setCurrentWidget(win.gyro_page); pump(10)
@@ -134,6 +134,6 @@ assert ap.slot == 0 and ap.on.isChecked() and ap.sl["outer"].value() == proposal
 ap.clear_btn.click(); ap.clear_btn.click(); pump()
 assert P.access(0) == {} and not ap.on.isChecked() and not ap.clear_btn.isVisible() and panel.scope.reach == {}
 state(0, sticks=(128, 128, 220, 128))
-assert S.states[0]["rx"] == 220, "after clearing the game gets the stick unchanged again"
+assert S.states[0].rx == 220, "after clearing the game gets the stick unchanged again"
 win.seg.buttons["out"].click(); pump()
 ok("clearing and switching: settings per pad, Clear restores normal stick behaviour")

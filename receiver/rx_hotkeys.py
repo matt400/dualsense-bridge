@@ -67,7 +67,7 @@ def reset(i: int, keep: bool = False) -> None:
     """Reset a slot (disconnect / boundary): ends all shortcuts in progress.
 
     keep: the pad stays connected (Test view boundary, output block) - the state is built from the inputs held right now
-    (S.states[i]["raw"]), not as after a pad connects. A PS held across the boundary reaches neither the game nor
+    (S.states[i].raw), not as after a pad connects. A PS held across the boundary reaches neither the game nor
     Game Bar, but it is a shortcut with a new button; a fresh PS after the boundary is an ordinary PS for the game. A reset
     "as after connecting" would take the first PS after leaving the test for one held since the pad was switched on (the game would
     not get it), and a PS held across the boundary + Share would give Share in the game instead of a screenshot.
@@ -76,7 +76,7 @@ def reset(i: int, keep: bool = False) -> None:
         timer.cancel()
     h = slots[i] = Slot()
     if keep and S.states:
-        mask, hx, hy = S.states[i]["raw"][:3]
+        mask, hx, hy = S.states[i].raw[:3]
         h.fresh = False
         h.prev_mask, h.prev_hat = mask, (hx, hy)
         if mask & PS_BIT:              # PS + Share / D-pad held = a shortcut in progress - goes to the game only after release
@@ -174,9 +174,9 @@ def _refresh(i: int) -> None:
     """Recompute a slot's output after the shortcut state changed (the PS pulse)."""
     with S.lock:
         s = S.states[i]
-        s["fwd"] = forward(i, *s["raw"][:3])
+        s.fwd = forward(i, *s.raw[:3])
         S.recompute(s, S.remap_maps[i])
-        s["ver"] += 1
+        s.ver += 1
     S.notify(i)
 
 

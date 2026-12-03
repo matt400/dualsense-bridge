@@ -41,8 +41,8 @@ async def main():
     info = asyncio.create_task(ctl.info_loop())
     hb = asyncio.create_task(streams.heartbeat())       # as in the real sender: without it the receiver resets the slot after 0.5 s
     await asyncio.sleep(1.3)
-    print("   state:", S.alive[0], S.pad_id[0], S.states[0]["lx"])
-    assert S.alive[0] and S.pad_id[0] == "aa:bb:cc:dd:ee:ff" and S.states[0]["lx"] == 255
+    print("   state:", S.alive[0], S.pad_id[0], S.states[0].lx)
+    assert S.alive[0] and S.pad_id[0] == "aa:bb:cc:dd:ee:ff" and S.states[0].lx == 255
     assert S.info[0] is not None and S.info[0][0] is not None and S.info[0][0] < 50, S.info[0]
     assert sender_wol.cfg.mac == "aa:bb:cc:dd:ee:ff" and sender_wol.cfg.button == 2 and sender_events.enabled, sender_wol.cfg
     assert os.path.exists(TC.WOL_FILE), "the sender stored the settings from the receiver"

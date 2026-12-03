@@ -88,18 +88,18 @@ ok_, msg = P.set_access(0, {"on": True, "right": {"outer": 0.5}})
 assert ok_ and json.load(open(rx_padcal.path()))["pads"] == {PAD: {"access": {"on": True, "right": {
     "curve": 1.0, "dz": 0.0, "outer": 0.5, "steady": 0.0}}}}, open(rx_padcal.path()).read()
 state(0, sticks=(128, 128, 192, 128))
-assert S.states[0]["rx"] == 255, "once on, 50% deflection = full in game"
-assert S.states[0]["rawst"] == (128, 128, 192, 128), "raw stick (Test, drift measurement) unchanged"
+assert S.states[0].rx == 255, "once on, 50% deflection = full in game"
+assert S.states[0].rawst == (128, 128, 192, 128), "raw stick (Test, drift measurement) unchanged"
 assert store.get(PAD)["tuning"] == {} and "access" not in store.get(PAD), "profile in remap.json unchanged"
 P.set_access(0, {"on": False, "right": {"outer": 0.5}})
-assert S.states[0]["rx"] == 192, "mode off = the game gets the stick unchanged, settings stay stored"
+assert S.states[0].rx == 192, "mode off = the game gets the stick unchanged, settings stay stored"
 assert P.access(0)["right"]["outer"] == 0.5 and "on" not in P.access(0)
 P.set_access(0, {"on": True, "right": {"outer": 0.5}})
 
 store.save(PAD, {"sticks": {"left": {"src": "right"}, "right": {"src": "left"}}})
 S.reload_profile(0)
 state(0, sticks=(128, 128, 192, 128))
-assert S.states[0]["lx"] == 255 and S.states[0]["rx"] == 128, "stick swap in the profile: the range follows the physical stick"
+assert S.states[0].lx == 255 and S.states[0].rx == 128, "stick swap in the profile: the range follows the physical stick"
 store.save(f"{PAD}@game.exe", {"buttons": {"cross": "circle"}})
 assert "access" in S.effective_profile(0, f"{PAD}@game.exe"), "game profile too"
 assert "access" not in S.effective_profile(0, PAD, drift=False), "no correction (profile change counter) - no accessibility mode"
@@ -111,9 +111,9 @@ S.reload_profile(0)
 P.set_drift(0, {"right": 0.05})
 assert S.remap_maps[0]["tuning"]["right"]["dz"] == 0.1, "5% drift with 50% range = 10% on the game side"
 state(0, sticks=(128, 128, 134, 128))
-assert (S.states[0]["rx"], S.states[0]["ry"]) == (128, 128), "4.7% drift under the dead zone - the game sees the centre"
+assert (S.states[0].rx, S.states[0].ry) == (128, 128), "4.7% drift under the dead zone - the game sees the centre"
 state(0, sticks=(128, 128, 192, 128))
-assert S.states[0]["rx"] == 255
+assert S.states[0].rx == 255
 P.set_drift(0, {"right": 0})
 
 rx_padcal.reload()

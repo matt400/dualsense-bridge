@@ -1,7 +1,7 @@
 """Receiver: gyro -> analog stick, the runtime part - a 250 Hz thread, the sink to the virtual pad, per-pad (MAC) storage.
 
   Store        gyrostick.json next to remap.json: {"version": 1, "pads": {"<mac or slotN>": {...Config...}}}
-  StateSink    sink: writes the engine output into the slot state (s["gs"]); rx_state.recompute applies it after the remap
+  StateSink    sink: writes the engine output into the slot state (s.gs); rx_state.recompute applies it after the remap
   Runner       one Engine per slot; the thread reads acc from rx_state, steps the engine and calls the sink only on a change
   runner       the instance used by the window (rx_qt_gstick) and receiver_controller (starts the thread)
 
@@ -100,12 +100,12 @@ class StateSink(Sink):
     def _set(slot: int, gs: tuple[str, float, float, int] | None) -> None:
         with S.lock:
             s = S.states[slot]
-            if s["gs"] == gs:
+            if s.gs == gs:
                 return
-            s["gs"] = gs
+            s.gs = gs
             S.recompute(s, S.remap_maps[slot])
-            s["ts"] = time.monotonic_ns() // 1000
-            s["ver"] += 1
+            s.ts = time.monotonic_ns() // 1000
+            s.ver += 1
         S.notify(slot)
 
 
@@ -215,7 +215,7 @@ class Runner:
         cfg = e.cfg
         with S.lock:
             s = S.states[i]
-            acc, gyro, raw, gs = s["acc"], s["gyro"], s["raw"], s["gs"]
+            acc, gyro, raw, gs = s.acc, s.gyro, s.raw, s.gs
         if gs is None and self._driving[i]:         # the slot state was reset (a gap in the data): put our output back
             e.force = True
             self._driving[i] = False

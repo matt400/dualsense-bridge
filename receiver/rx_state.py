@@ -5,18 +5,18 @@ import threading
 import time
 import traceback
 from collections.abc import Callable
-from typing import Any, Final, Literal, TypeAlias
+from typing import Any, Final, Literal
 
 import rx_access
 import rx_padcal
 from proto import SeqFilter
 from rx_buttons import apply_remap, apply_sticks, input_pressed, profile_size
+from rx_padstate import PadState
 from rx_config import C
 from rx_gstick import drive_state
 from rx_buttons import RemapStore
 from rx_shape import Profile, gyro_mouse_velocity, gyro_rates, gyro_stick, merge_triggers, shape_stick, shape_trigger
 
-PadState: TypeAlias = dict[str, Any]       # the live state of one pad, see new_state()
 
 lock = threading.Lock()
 profile_lock = threading.RLock()            # profile choice (game / editor / shortcuts / ident) from several threads
@@ -46,7 +46,8 @@ link_loss: float | None = None  # packet loss from the sender in the last second
 
 # Per-pad state, one entry per slot. The lists are empty until init() builds them with C.NUM_PADS entries (a few listeners
 # that can fire earlier check `if S.states`).
-states: list[PadState] = []             # the live state, see new_state()
+states: list[PadState] = []             # the live state (rx_padstate)
+_neutral: list[PadState] = []           # per slot: the neutral state a blocked slot gives the game (output())
 wake: list[threading.Event] = []        # wakes the slot thread after a state change
 want: list[threading.Event] = []        # set = the virtual pad should exist
 plugged: list[bool] = []                # the virtual pad is plugged in
@@ -74,37 +75,18 @@ pad_kind: list[tuple[int, int] | None] = []   # (family PK_*, features PF_*) fro
 
 def new_state() -> PadState:
     """Return a neutral pad state: sticks centred, nothing pressed, no motion or touch."""
-    return {
-        "lx": 128, "ly": 128, "rx": 128, "ry": 128, "lt": 0, "rt": 0,   # sticks/lt/rt/hx/hy/mask: AFTER remapping
-        "hx": 0, "hy": 0, "mask": 0,
-        "mute": False,                       # the mute button (MUTE_BIT of the mask): not remappable, only in a DualSense report
-        "raw": (0, 0, 0, 0, 0),                                         # (mask, hatx, haty, l2, r2) raw
-        "fwd": (0, 0, 0),                    # (mask, hatx, haty) passed to the remap - without inputs consumed by shortcuts
-        "rawst": (128, 128, 128, 128),                                   # (lx, ly, rx, ry) raw
-        "ast": (128, 128, 128, 128),         # the raw sticks after the accessibility mode (rx_access) - its damping needs the last one
-        "acc": (0, 0, 0), "gyro": (0, 0, 0),
-        "touch": ((0, 0, 0, 0), (0, 0, 0, 0)), "tp": False,
-        "rtp": 0,                            # live touchpad click (0/1/2), also in mouse mode - the Test view
-        "blocked": False,                    # Test view: the game gets a neutral state, the mouse and shortcuts do not work
-        "batt_dsu": 5, "batt_ds4": 0x1B, "batt_ds5": 0x2A,
-        "ver": 0,
-        "ts": 0,                                                         # when (us) the last state change arrived
-        "gyro_on": False,                    # gyro active (stick or mouse mode and the "hold" condition is met)
-        "gyro_vel": None,                    # cursor velocity from the gyro [px/s] in mouse mode, None = off
-        "gs": None,                          # stick driven by pad tilt (rx_gstick_io): (target, x, y, button mask) or None
-        "lat": None,                         # latency measurement of the last change (rx_net -> rx_vpad -> rx_latency)
-        "blat": None,                        # the same, only for a button / D-pad / trigger change (button -> game)
-    }
+    return PadState()
 
 
 def init(store_: RemapStore) -> None:
     """Create the per-slot lists for C.NUM_PADS pads and bind the remap store."""
     global states, wake, want, plugged, last_seen, connected_at, alive, ignore_until, mouse_mode
     global tp_down, swallow, last_v, last_touch, batt_info, pad_id, remap_maps, store
-    global override, active, info, pps, sender_info, probe, gyro_cal, pad_kind
+    global override, active, info, pps, sender_info, probe, gyro_cal, pad_kind, _neutral
     n = C.NUM_PADS
     store = store_
     states = [new_state() for _ in range(n)]
+    _neutral = [new_state() for _ in range(n)]
     wake = [threading.Event() for _ in range(n)]     # wakes the pad thread after a state change
     want = [threading.Event() for _ in range(n)]     # set = the virtual pad should exist
     plugged = [False] * n                            # the slot's virtual pad is plugged in (HIDMaestro)
@@ -195,29 +177,29 @@ def recompute(s: PadState, prof: Profile) -> None:
     -> gyro.
     """
     tun, g = prof["tuning"], prof["gyro"]
-    lt, rt = s["raw"][3:5]
-    fwd_mask, fwd_hx, fwd_hy = s["fwd"]
-    s["mask"], s["hx"], s["hy"], lt, rt = apply_remap(prof["buttons"], fwd_mask, fwd_hx, fwd_hy, lt, rt)
-    s["lt"], s["rt"] = shape_trigger(lt, tun.get("l2")), shape_trigger(rt, tun.get("r2"))
-    st = s["rawst"]
+    lt, rt = s.raw[3:5]
+    fwd_mask, fwd_hx, fwd_hy = s.fwd
+    s.mask, s.hx, s.hy, lt, rt = apply_remap(prof["buttons"], fwd_mask, fwd_hx, fwd_hy, lt, rt)
+    s.lt, s.rt = shape_trigger(lt, tun.get("l2")), shape_trigger(rt, tun.get("r2"))
+    st = s.rawst
     if acc := prof.get("access"):           # only while the pad's accessibility mode is on (rx_padcal.apply_corrections)
-        st = rx_access.apply(acc, st, s["ast"])
-    s["ast"] = st
+        st = rx_access.apply(acc, st, s.ast)
+    s.ast = st
     lx, ly, rx, ry = apply_sticks(prof["sticks"], *st)
     lx, ly = shape_stick(lx, ly, tun.get("left"))
     rx, ry = shape_stick(rx, ry, tun.get("right"))
-    s["gyro_on"] = (bool(g) and g["mode"] != "off" and not s["blocked"]
-                    and (g["hold"] == "always" or input_pressed(g["hold"], *s["raw"])))
-    s["gyro_vel"] = None
-    if s["gyro_on"]:
-        rates = gyro_rates(s["gyro"], g, C.GYRO_RES)
+    s.gyro_on = (bool(g) and g["mode"] != "off" and not s.blocked
+                    and (g["hold"] == "always" or input_pressed(g["hold"], *s.raw)))
+    s.gyro_vel = None
+    if s.gyro_on:
+        rates = gyro_rates(s.gyro, g, C.GYRO_RES)
         if g["mode"] == "stick":
             rx, ry = gyro_stick(rx, ry, rates, g)
         else:
-            s["gyro_vel"] = gyro_mouse_velocity(rates, g)
-    s["lx"], s["ly"], s["rx"], s["ry"] = lx, ly, rx, ry
-    if s["gs"] is not None:          # pad tilt takes over the chosen input (after the remap and shaping)
-        drive_state(s, s["gs"])
+            s.gyro_vel = gyro_mouse_velocity(rates, g)
+    s.lx, s.ly, s.rx, s.ry = lx, ly, rx, ry
+    if s.gs is not None:          # pad tilt takes over the chosen input (after the remap and shaping)
+        drive_state(s, s.gs)
 
 
 def set_remap(i: int, prof: Profile) -> None:
@@ -226,9 +208,9 @@ def set_remap(i: int, prof: Profile) -> None:
         remap_maps[i] = prof
         s = states[i]
         recompute(s, prof)
-        s["ver"] += 1
+        s.ver += 1
     notify(i)
-    if s["gyro_vel"]:
+    if s.gyro_vel:
         gyro_wake.set()
     if on_remap is not None:
         on_remap()
@@ -295,19 +277,19 @@ def profile_changes(i: int) -> int:
     return n
 
 
-NEUTRAL_OUT = {**new_state(), "ver": None}
+NEUTRAL_OUT: Final = PadState()   # a neutral state (the first report of a new virtual pad); never mutated
 
 
 def output(i: int) -> PadState:
-    """Return the state of a slot for the game (virtual pad report, DSU); call under lock.
+    """Return the state of a slot for the game (virtual pad report, DSU); call under lock and use it before releasing the lock.
 
     A blocked slot (Test view) = a neutral state: released buttons, sticks centred, no motion and touch; battery and
-    sample time as they really are.
+    sample time as they really are. It is a per-slot object that is reused (no allocation per report).
     """
     s = states[i]
-    if not s["blocked"]:
+    if not s.blocked:
         return s
-    return {**NEUTRAL_OUT, "batt_dsu": s["batt_dsu"], "batt_ds4": s["batt_ds4"], "batt_ds5": s["batt_ds5"], "ts": s["ts"], "ver": s["ver"]}
+    return s.neutral_of(_neutral[i])
 
 
 def set_blocked(i: int, on: bool) -> bool:
@@ -318,14 +300,14 @@ def set_blocked(i: int, on: bool) -> bool:
     """
     with lock:
         s = states[i]
-        if s["blocked"] == on:
+        if s.blocked == on:
             return False
-        s["blocked"] = on
+        s.blocked = on
         recompute(s, remap_maps[i])
-        s["lat"] = s["blat"] = None
-        s["ver"] += 1
+        s.lat = s.blat = None
+        s.ver += 1
     notify(i)
-    if s["gyro_vel"]:
+    if s.gyro_vel:
         gyro_wake.set()
     return True
 
@@ -384,8 +366,9 @@ def set_game(exe: str | None) -> list[int]:
 def reset_state(i: int) -> None:
     """A neutral pad state (released buttons, centred sticks); the version counter and the block flag are kept."""
     with lock:
-        ver, blocked = states[i]["ver"] + 1, states[i]["blocked"]
-        states[i].update(new_state())
-        states[i]["ver"], states[i]["blocked"] = ver, blocked
-        states[i]["ts"] = time.monotonic_ns() // 1000
+        s = states[i]
+        ver, blocked = s.ver + 1, s.blocked
+        s.reset()
+        s.ver, s.blocked = ver, blocked
+        s.ts = time.monotonic_ns() // 1000
     notify(i)

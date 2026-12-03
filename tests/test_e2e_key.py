@@ -48,7 +48,7 @@ async def main():
     print("OK   v3 from the start: both clocks known after the first ping")
     c.send_ident(); c.pad[0] = 255; c.send_state(True)
     await asyncio.sleep(0.4)
-    assert S.alive[0] and S.pad_id[0] == "aa:bb:cc:dd:ee:01" and S.states[0]["lx"] == 255, (S.alive[0], S.pad_id[0])
+    assert S.alive[0] and S.pad_id[0] == "aa:bb:cc:dd:ee:01" and S.states[0].lx == 255, (S.alive[0], S.pad_id[0])
     assert sniffed[-1][0] >> 4 == VER3
     print("OK   pad state and identifier on v3")
     N.send_cmd(0, CMD_POWER_OFF)
@@ -61,12 +61,12 @@ async def main():
     await asyncio.sleep(0.1)
     c.pad[0] = 200; c.send_state(True)
     await asyncio.sleep(4.2)
-    assert S.states[0]["lx"] == 200
+    assert S.states[0].lx == 200
     stale = N.codec.stale
     atk = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
     atk.sendto(recorded, ("127.0.0.1", port))
     await asyncio.sleep(0.3)
-    assert S.states[0]["lx"] == 200 and N.codec.stale == stale + 1, (S.states[0]["lx"], N.codec.stale)
+    assert S.states[0].lx == 200 and N.codec.stale == stale + 1, (S.states[0].lx, N.codec.stale)
     print("OK   a recorded packet sent again a few seconds later is rejected (freshness token)")
     pinger.cancel(); hb.cancel()
 

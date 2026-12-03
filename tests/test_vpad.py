@@ -7,6 +7,7 @@ sys.path.insert(0, os.path.dirname(__file__))
 from rxenv import *                                              # noqa
 import rx_vpad, rx_events as ev, rx_feedback as F, rx_hm, rx_report as R, rx_settings
 import rx_state as S
+from rx_padstate import PadState
 
 from chk import check, fails                                  # noqa: E402  (shared helper, tests/chk.py)
 
@@ -129,7 +130,8 @@ vpad()
 S.want[0].set(); S.wake[0].set()
 check(wait(lambda: S.plugged[0]) and rx_vpad.kinds[0] == "ds5", "HIDMaestro loaded: DualSense")
 with S.lock:
-    S.states[0].update(lx=10, ly=20, rx=30, ry=40, lt=200, rt=0, mask=BIT[304])
+    s0 = S.states[0]
+    s0.lx, s0.ly, s0.rx, s0.ry, s0.lt, s0.rt, s0.mask = 10, 20, 30, 40, 200, 0, BIT[304]
 S.notify(0)
 p = hm.pads[-1]
 check(wait(lambda: p.reports and p.reports[-1][0] == 10), "the report goes through the pad's submit() (pad buffer, no copy)")
@@ -247,8 +249,7 @@ check(rx_hm.find_dll(d) == os.path.join(d, rx_hm.DLL), "hm_dll may point to a fo
 
 
 # ---------- raport DualSense ----------
-s = S.new_state()
-s.update(lx=1, ly=2, rx=3, ry=4, lt=5, rt=255, hx=1, hy=0, mask=BIT[304] | BIT[310] | R.PS_BIT,
+s = PadState(lx=1, ly=2, rx=3, ry=4, lt=5, rt=255, hx=1, hy=0, mask=BIT[304] | BIT[310] | R.PS_BIT,
          gyro=(0, 0, 0), acc=(1, 2, 3), touch=((1, 7, 1919, 1079), (0, 0, 0, 0)), tp=True, batt_ds5=0x10 | 5)
 b = R.build_ds5_report(s, 300, False)
 check(len(b) == 63 and b[:7] == bytes((1, 2, 3, 4, 5, 255, 300 & 0xFF)), f"sticks, triggers, counter: {b[:7].hex()}")

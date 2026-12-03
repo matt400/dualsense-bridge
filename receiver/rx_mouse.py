@@ -92,8 +92,8 @@ def set_mode(i: int, on: bool) -> bool:
     S.mouse_mode[i] = on
     reset(i)
     with S.lock:
-        S.states[i]["tp"] = False
-        S.states[i]["ver"] += 1
+        S.states[i].tp = False
+        S.states[i].ver += 1
     S.notify(i)
     return True
 

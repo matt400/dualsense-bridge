@@ -23,10 +23,10 @@ state(1, mask=PS)                                   # first state after connecti
 time.sleep(C.PS_HOLD_S + 0.15)
 check(not any(c[0] == "k" for c in calls), "PS held since connecting does not open Game Bar")
 state(1, mask=0); time.sleep(0.02)
-check(not S.states[1]["mask"] & PS, "releasing PS from the pad power-on does not send PS to the game")
+check(not S.states[1].mask & PS, "releasing PS from the pad power-on does not send PS to the game")
 time.sleep(0.1)
 state(1, mask=PS); state(1, mask=0)
-check(S.states[1]["mask"] & PS, "the next short PS works normally (a pulse for the game)")
+check(S.states[1].mask & PS, "the next short PS works normally (a pulse for the game)")
 time.sleep(0.15); state(1)
 
 sys.exit(1 if fails else 0)

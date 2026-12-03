@@ -447,7 +447,7 @@ def clear_slot(i: int, forget_id: bool = False) -> None:
     master.reset(i)
     rx_latency.clear(i)                # the previous pad's latency measurements do not mix with the next one's
     with S.lock:
-        S.states[i]["lat"] = S.states[i]["blat"] = None
+        S.states[i].lat = S.states[i].blat = None
     if forget_id:                      # the pad physically left - the next one in this slot will send its own ident
         rx_latency.reset_buttons(i)    # the last presses (no time limit) belonged to that pad
         S.sender_info[i] = None
@@ -513,7 +513,7 @@ def _mark_alive(i: int, now: float) -> None:
 def _on_state(t: int, i: int, data: bytes, arr: int, now: float) -> None:
     """A state / state2 packet (the hot path, up to ~1 kHz per pad): sticks, triggers, buttons, battery and motion.
 
-    now = time.monotonic() at the packet's arrival; the sample time (us, s["ts"]) is derived from it.
+    now = time.monotonic() at the packet's arrival; the sample time (us, s.ts) is derived from it.
 
     Shortcuts run only on a button change, the latency measurement only when state2 carries one.
     """
@@ -532,7 +532,7 @@ def _on_state(t: int, i: int, data: bytes, arr: int, now: float) -> None:
     hx, hy = clamp(hat_x, -1, 1), clamp(hat_y, -1, 1)
     dig = (mask, hx, hy, lt >> 5, rt >> 5)   # triggers to 1/8 precision (the trigger hysteresis in the console mode)
     btn = (mask, hx, hy, lt >= TRIG_ON, rt >= TRIG_ON)
-    blocked = S.states[i]["blocked"]    # the Test view: the game gets a neutral state, shortcuts and the master do not work
+    blocked = S.states[i].blocked    # the Test view: the game gets a neutral state, shortcuts and the master do not work
     measured = not blocked or testmode.latency_probe    # the self-test measures the path with the output still blocked
     pressed = (lat is not None and measured and _pressed[i] is not None   # the first state after connecting
                and btn != _pressed[i])                                       # is not a press
@@ -550,23 +550,23 @@ def _on_state(t: int, i: int, data: bytes, arr: int, now: float) -> None:
             rx_minimize.on_state(i, mask, hx, hy, lt, rt)
     with S.lock:
         s = S.states[i]
-        s["raw"] = (mask, hx, hy, lt, rt)
-        s["mute"] = mute
-        s["fwd"] = hotkeys.forward(i, mask, hx, hy)
-        s["rawst"] = (lx, ly, rx, ry)
+        s.raw = (mask, hx, hy, lt, rt)
+        s.mute = mute
+        s.fwd = hotkeys.forward(i, mask, hx, hy)
+        s.rawst = (lx, ly, rx, ry)
         if (p := S.probe[i]) is not None and len(p) < MAX_PROBE:   # drift measurement (rx_drift)
-            p.append(s["rawst"])
-        s["acc"], s["gyro"] = v[STATE_ACC], v[STATE_GYRO]      # before recompute - the gyro affects the right stick / the mouse
+            p.append(s.rawst)
+        s.acc, s.gyro = v[STATE_ACC], v[STATE_GYRO]      # before recompute - the gyro affects the right stick / the mouse
         S.recompute(s, S.remap_maps[i])
-        s["batt_dsu"], s["batt_ds4"], s["batt_ds5"] = batt_dsu, batt_ds4, batt_ds5
-        s["ts"] = now_us         # the arrival time of the sample - better for DSU than the packet build time (jitter)
-        if s["lat"] is None and measured:   # measuring the oldest change waiting for a report (rx_vpad - HIDMaestro)
-            s["lat"] = lat
-        if pressed and s["blat"] is None:   # separately: the oldest waiting button / trigger change
-            s["blat"] = lat
-        s["ver"] += 1
+        s.batt_dsu, s.batt_ds4, s.batt_ds5 = batt_dsu, batt_ds4, batt_ds5
+        s.ts = now_us         # the arrival time of the sample - better for DSU than the packet build time (jitter)
+        if s.lat is None and measured:   # measuring the oldest change waiting for a report (rx_vpad - HIDMaestro)
+            s.lat = lat
+        if pressed and s.blat is None:   # separately: the oldest waiting button / trigger change
+            s.blat = lat
+        s.ver += 1
     S.notify(i)
-    if s["gyro_vel"]:
+    if s.gyro_vel:
         S.gyro_wake.set()
 
 
@@ -581,9 +581,9 @@ def _on_touch(i: int, data: bytes) -> None:
              (v[4] & 1, v[5], min(v[6], TOUCH_MAX_X), min(v[7], TOUCH_MAX_Y)))
     with S.lock:
         s = S.states[i]
-        s["touch"] = touch
+        s.touch = touch
         if not S.mouse_mode[i]:   # in the mouse mode the touch is only remembered
-            s["ver"] += 1
+            s.ver += 1
     if not S.mouse_mode[i]:
         S.notify(i)
     elif testmode.capturing(i):
@@ -598,9 +598,9 @@ def _on_click(i: int, data: bytes) -> None:
     if down == S.tp_down[i]:
         return
     S.tp_down[i] = down
-    S.states[i]["rtp"] = down          # the Test view: the click is visible in the mouse mode and under the lock too
+    S.states[i].rtp = down          # the Test view: the click is visible in the mouse mode and under the lock too
     testmode.touched(i)
-    if S.states[i]["blocked"]:
+    if S.states[i].blocked:
         S.swallow[i] = False
         if S.mouse_mode[i]:
             if not testmode.capturing(i):      # the Test view: the touchpad mouse still operates the window,
@@ -610,13 +610,13 @@ def _on_click(i: int, data: bytes) -> None:
             # and released during it stayed "pressed" in the state - after the test the game saw a pressed touchpad
             # until it was clicked once more (the sender's repeats are rejected by the comparison with tp_down)
             with S.lock:
-                S.states[i]["tp"] = bool(down)
+                S.states[i].tp = bool(down)
         return
     shortcuts = testmode.shortcuts_on()           # the Test view: a click stays a click, no shortcuts
     if down and shortcuts:
         rx_console.on_touch_click(i)
         rx_minimize.on_touch_click(i)   # a double click with the console mode on = minimise / restore the game
-    if down and shortcuts and S.states[i]["raw"][0] & PS_BIT:   # PS + touchpad click = a mode change (raw PS)
+    if down and shortcuts and S.states[i].raw[0] & PS_BIT:   # PS + touchpad click = a mode change (raw PS)
         S.swallow[i] = True
         hotkeys.mark_used(i)
         if not master.check(i, "mouse"):
@@ -633,8 +633,8 @@ def _on_click(i: int, data: bytes) -> None:
             mouse.mouse_button(i, down)
     else:
         with S.lock:
-            S.states[i]["tp"] = bool(down)
-            S.states[i]["ver"] += 1
+            S.states[i].tp = bool(down)
+            S.states[i].ver += 1
         S.notify(i)
 
 

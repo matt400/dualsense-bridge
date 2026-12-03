@@ -93,25 +93,25 @@ check(pkts and pkts[0][1] == 3 and pkts[0][0][0] & 0x0F == T_FB and len(pkts[0][
       and pkts[0][0][1] == 1 and pkts[0][0][4:7] == bytes([LEDS_MUTE, MUTE_ON, 0]), f"leds packet: fb type, length 3, idx 1: {pkts[:1]}")
 check(Codec().parse(pkts[0][0])[0] == T_LEDS if not N.codec.key else True, "recognized as T_LEDS")
 
-# ---------- the mute button: state packet -> s["mute"] -> bit 2 of buttons[2] in the DualSense report ----------
+# ---------- the mute button: state packet -> s.mute -> bit 2 of buttons[2] in the DualSense report ----------
 state(0)
-check(S.states[0]["mute"] is False, "start: mute puszczony")
+check(S.states[0].mute is False, "start: mute puszczony")
 state(0, mask=MUTE_BIT)
-check(S.states[0]["mute"] is True and S.states[0]["mask"] == 0 and S.states[0]["raw"][0] == 0,
-      "mute bit from the sender: s['mute'] = True, and the button mask (remap, shortcuts, master) does not see it")
+check(S.states[0].mute is True and S.states[0].mask == 0 and S.states[0].raw[0] == 0,
+      "mute bit from the sender: s.mute = True, and the button mask (remap, shortcuts, master) does not see it")
 rep = rx_report.build_ds5_report(S.output(0), 0, False)
 check(rep[9] & 0x04 == 0x04 and rep[9] & 0x03 == 0, f"raport DualSense: buttons[2] bit 2 = mute ({rep[9]:#x})")
 state(0, mask=BIT[BUTTON_CODES["cross"]] | MUTE_BIT)
 rep = rx_report.build_ds5_report(S.output(0), 0, False)
 check(rep[9] == 0x04 and rep[7] & 0xF0, f"mute together with a button: the mute bit in buttons[2], the button in buttons[0] ({rep[7]:#x} {rep[9]:#x})")
 state(0)
-check(S.states[0]["mute"] is False and rx_report.build_ds5_report(S.output(0), 0, False)[9] & 0x04 == 0, "puszczony mute znika z raportu")
+check(S.states[0].mute is False and rx_report.build_ds5_report(S.output(0), 0, False)[9] & 0x04 == 0, "puszczony mute znika z raportu")
 check(rx_report.build_ds5_report(S.NEUTRAL_OUT, 0, False)[9] == 0, "neutral report (Test view, new pad) without mute")
 state(0, mask=MUTE_BIT)
 with_mute = bytes(rx_report.build_report(S.output(0), 5, False))
 state(0)
 check(with_mute[:7] == bytes(rx_report.build_report(S.output(0), 5, False))[:7], "DS4 has no mute button: sticks and buttons unchanged")
 state(0, mask=0x7FF)
-check(S.states[0]["mask"] != 0 and S.states[0]["mute"] is False, "all plain buttons without mute: mute is a separate bit above them")
+check(S.states[0].mask != 0 and S.states[0].mute is False, "all plain buttons without mute: mute is a separate bit above them")
 
 sys.exit(1 if fails else 0)

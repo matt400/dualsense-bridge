@@ -62,7 +62,7 @@ def on_touch_click(i: int) -> None:
 
     Not with PS held (PS + click toggles the mouse mode) and not in the mouse mode (there it is a mouse click).
     """
-    if has_touchpad(i) and not S.mouse_mode[i] and not S.states[i]["raw"][0] & PS_BIT:
+    if has_touchpad(i) and not S.mouse_mode[i] and not S.states[i].raw[0] & PS_BIT:
         _press(i)
 
 

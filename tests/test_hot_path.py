@@ -93,14 +93,14 @@ check(zlib.crc32(pk[:8] + bytes(4) + pk[12:]) & 0xFFFFFFFF == crc and isinstance
 
 # ---------- reports: the sensor timestamp from the sample time, not from the report build time ----------
 s = new_state()
-s["ts"] = 1_234_567_891
+s.ts = 1_234_567_891
 b5 = R.build_ds5_report(s, 1, False)
 b4 = R.build_report(s, 1, False)
 check(struct.unpack_from("<I", b5, 27)[0] == (1_234_567_891 * 3) & 0xFFFFFFFF, "DualSense: timestamp = ts[us] * 3 (jednostka 1/3 us)")
 check(struct.unpack_from("<H", b4, 9)[0] == (1_234_567_891 * 3 // 16) & 0xFFFF, "DS4: timestamp = ts[us] * 3/16 (jednostka 5,33 us)")
 check(R.build_ds5_report(s, 1, False) == b5 and R.build_report(s, 1, False) == b4,
       "the same state = the same report (the build time has no effect - less jitter when reports are merged)")
-s["ts"] += 1000
+s.ts += 1000
 check(struct.unpack_from("<I", R.build_ds5_report(s, 2, False), 27)[0] - struct.unpack_from("<I", b5, 27)[0] == 3000,
       "1 ms between samples = 3000 units")
 
@@ -112,17 +112,17 @@ import rxenv
 rxenv.N.handle = rx_net.handle
 state(0, mask=B.BIT[304], sticks=(10, 20, 30, 40))
 rx_net.handle = orig_handle
-check(S.last_seen[0] == 123.5 and S.states[0]["ts"] == 123_500_000,
-      f"last_seen i ts z jednego now: {S.last_seen[0]}, {S.states[0]['ts']}")
+check(S.last_seen[0] == 123.5 and S.states[0].ts == 123_500_000,
+      f"last_seen i ts z jednego now: {S.last_seen[0]}, {S.states[0].ts}")
 state(0, mask=0, sticks=(11, 20, 30, 40))                                              # no now: handle reads the clock by itself
-check(S.states[0]["ts"] > 0 and S.last_seen[0] != 123.5, "a call without now (tests, other modules) still works")
+check(S.states[0].ts > 0 and S.last_seen[0] != 123.5, "a call without now (tests, other modules) still works")
 
 # ---------- the battery codes of a state packet come from one memoised call ----------
 same = all(rx_net.batt_bytes(pct, fl) == (*rx_net.batt_codes(pct, fl), rx_net.ds5_batt_byte(pct, fl))
            for pct in range(256) for fl in (0, 1, 2, 3))
 check(same, "batt_bytes = batt_codes + ds5_batt_byte for every percentage and flag")
 state(0, batt=37)
-check((S.states[0]["batt_dsu"], S.states[0]["batt_ds4"], S.states[0]["batt_ds5"]) == rx_net.batt_bytes(37, 0),
+check((S.states[0].batt_dsu, S.states[0].batt_ds4, S.states[0].batt_ds5) == rx_net.batt_bytes(37, 0),
       "a state packet stores the memoised battery codes")
 
 # ---------- the DSU packet counter is a 32-bit field: it wraps instead of overflowing struct.pack ----------
