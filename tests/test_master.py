@@ -9,6 +9,13 @@ from rx_console import Console, ConsoleConfig
 from rx_settings import MasterConfig, MouseConfig, Settings
 
 from chk import check, fails, wait_for, ok
+from fakeclock import FakeClock
+import rx_hotkeys, rx_mouse, rx_padin
+
+# time moves only in clock.advance(): the PS / combo / claim timers fire there, actions run inline (no sleeps, no races)
+clock = FakeClock()
+clock.install(rx_master, rx_hotkeys)
+clock.install(rx_mouse, rx_padin, rx_console, threads=False)   # rx_console: its worker thread stays real
 
 
 PS, SHARE, CROSS, TRI, OPT, R3 = 316, 314, 304, 307, 315, 318
@@ -73,34 +80,34 @@ rx_console._audio = rx_console._toast = lambda *a: None
 c = Console(ConsoleConfig(toggle_button="r2", auto_on_master=False)); c.start(); rx_console.ctl = c
 wait_for(lambda: calls); calls.clear(); pulses.clear()
 for i in (1, 1):
-    state(1, rt=255); time.sleep(0.03); state(1); time.sleep(0.03)
-time.sleep(0.3)
+    state(1, rt=255); clock.advance(0.03); state(1); clock.advance(0.03)
+clock.advance(0.3)
 check(not c.on and (1, "denied") in pulses, f"pad 1 (not master): double R2 switches nothing, a red flash: {pulses}")
 import rx_events
 check(sum("tylko pad master" in e.text or "master pad only" in e.text for e in rx_events.since(0)) == 1,
       "not master: the refusal is in the window log (once, despite two clicks close together)")
-state(0, rt=255); time.sleep(0.03); state(0); time.sleep(0.03); state(0, rt=255); time.sleep(0.03); state(0)
+state(0, rt=255); clock.advance(0.03); state(0); clock.advance(0.03); state(0, rt=255); clock.advance(0.03); state(0)
 check(wait_for(lambda: c.on), "master: double R2 switches console mode")
 c.close(restart=True); rx_console.ctl = None
 
 pulses.clear()
-state(1, mask=BIT[PS]); time.sleep(0.03); state(1); time.sleep(0.03)
+state(1, mask=BIT[PS]); clock.advance(0.03); state(1); clock.advance(0.03)
 check(not S.states[1].mask & BIT[PS] and (1, "denied") in pulses, "not master: PS does not reach the game")
-state(0, mask=BIT[PS]); time.sleep(0.02); state(0)
+state(0, mask=BIT[PS]); clock.advance(0.02); state(0)
 check(wait_for(lambda: S.states[0].mask & BIT[PS], 0.5), "master: a short PS reaches the game (pulse)")
-time.sleep(0.2)
+clock.advance(0.2)
 rxenv.calls.clear()
-state(1, mask=BIT[PS]); state(1, mask=BIT[PS] | BIT[SHARE]); time.sleep(0.1); state(1, mask=BIT[PS]); state(1)
-time.sleep(0.1)
+state(1, mask=BIT[PS]); state(1, mask=BIT[PS] | BIT[SHARE]); clock.advance(0.1); state(1, mask=BIT[PS]); state(1)
+clock.advance(0.1)
 check(not any(x[0] == "k" for x in rxenv.calls), f"not master: PS + Share without a screenshot: {rxenv.calls}")
 check(not S.states[1].mask & BIT[SHARE], "Share used in a shortcut does not reach the game")
 mode = S.mouse_mode[1]
-state(1, mask=BIT[PS]); feed(T_CLICK, 1, 1); feed(T_CLICK, 1, 0); state(1); time.sleep(0.05)
+state(1, mask=BIT[PS]); feed(T_CLICK, 1, 1); feed(T_CLICK, 1, 0); state(1); clock.advance(0.05)
 check(S.mouse_mode[1] == mode and not S.states[1].tp, "not master: PS + touchpad click does not change the mouse mode")
 settings(pad=A, only_master=("console",))
-state(1, mask=BIT[PS]); time.sleep(0.02); state(1)
+state(1, mask=BIT[PS]); clock.advance(0.02); state(1)
 check(wait_for(lambda: S.states[1].mask & BIT[PS], 0.5), "PS not restricted -> works on every pad")
-time.sleep(0.2)
+clock.advance(0.2)
 ok("enforcement: console mode, PS to the game, PS + Share, PS + touchpad")
 
 # ---------- akcje PS + przycisk ----------
@@ -110,7 +117,7 @@ rxenv.calls.clear(); actions.clear()
 state(0, mask=BIT[PS]); state(0, mask=BIT[PS] | BIT[OPT])
 check(wait_for(lambda: ("k", W.VK_ESCAPE) in rxenv.calls), "PS + Options -> Esc (pauza)")
 check(not S.states[0].mask & BIT[OPT], "Options from the combo does not reach the game")
-state(0, mask=BIT[OPT]); time.sleep(0.2)
+state(0, mask=BIT[OPT]); clock.advance(0.2)
 check(not S.states[0].mask & BIT[OPT], "puszczony PS, trzymany Options dalej zablokowany do puszczenia")
 check(not S.states[0].mask & BIT[PS], "PS used in a combo does not reach the game on release")
 state(0); state(0, mask=BIT[OPT])
@@ -118,22 +125,22 @@ check(S.states[0].mask & BIT[OPT], "after release Options works normally again")
 state(0)
 
 S.game = "ittakestwo.exe"
-state(0, mask=BIT[PS]); state(0, mask=BIT[PS] | BIT[TRI]); time.sleep(0.05); state(0, mask=BIT[PS]); time.sleep(0.3)
+state(0, mask=BIT[PS]); state(0, mask=BIT[PS] | BIT[TRI]); clock.advance(0.05); state(0, mask=BIT[PS]); clock.advance(0.3)
 check("close" not in actions, "closing the game: released too early -> nothing")
-state(0, mask=BIT[PS] | BIT[TRI])
-check(wait_for(lambda: "close" in actions), "closing the game: held -> WM_CLOSE")
+state(0, mask=BIT[PS] | BIT[TRI]); clock.advance(0.2)
+check("close" in actions, "closing the game: held -> WM_CLOSE")
 state(0)
 S.game = "explorer.exe"; actions.clear()
-state(0, mask=BIT[PS]); state(0, mask=BIT[PS] | BIT[TRI]); time.sleep(0.4); state(0)
+state(0, mask=BIT[PS]); state(0, mask=BIT[PS] | BIT[TRI]); clock.advance(0.4); state(0)
 check("close" not in actions, "the desktop (explorer) is not closed")
 S.game = None
 pulses.clear(); actions.clear()
-state(1, mask=BIT[PS]); state(1, mask=BIT[PS] | BIT[CROSS]); time.sleep(0.4); state(1)
+state(1, mask=BIT[PS]); state(1, mask=BIT[PS] | BIT[CROSS]); clock.advance(0.4); state(1)
 check("shutdown" not in actions and (1, "denied") in pulses, "not master: PS + button does nothing")
 import rx_console
 rx_console.power_off = lambda why: actions.append(("console off", why)) or True
-state(0, mask=BIT[PS]); state(0, mask=BIT[PS] | BIT[CROSS])
-check(wait_for(lambda: "shutdown" in actions), "master: PS + cross held -> PC shutdown")
+state(0, mask=BIT[PS]); state(0, mask=BIT[PS] | BIT[CROSS]); clock.advance(0.2)
+check("shutdown" in actions, "master: PS + cross held -> PC shutdown")
 check(actions[-2:] == [("console off", "wyłączanie komputera"), "shutdown"], f"console mode OFF first, then the shutdown: {actions}")
 state(0)
 ok("master actions: pause, closing the game with a hold, shutdown; combo buttons do not reach the game")
@@ -142,12 +149,13 @@ ok("master actions: pause, closing the game with a hold, shutdown; combo buttons
 rx_master.CLAIM_S = 0.2
 settings(pad=A, claim_hold=True)
 pulses.clear()
-state(1, mask=BIT[PS]); state(1, mask=BIT[PS] | BIT[R3]); time.sleep(0.1); state(1)
-time.sleep(0.2)
+state(1, mask=BIT[PS]); state(1, mask=BIT[PS] | BIT[R3]); clock.advance(0.1); state(1)
+clock.advance(0.2)
 check(rx_settings.cur.master.pad == A, "a short PS + R3 does not take over")
 state(1, mask=BIT[PS]); state(1, mask=BIT[PS] | BIT[R3])
 check(not S.states[1].mask & BIT[R3], "R3 from the combo does not reach the game")
-check(wait_for(lambda: rx_settings.cur.master.pad == B), "PS + R3 held CLAIM_S -> pad B is the master")
+clock.advance(0.25)
+check(rx_settings.cur.master.pad == B, "PS + R3 held CLAIM_S -> pad B is the master")
 state(1)
 def _saved_master():
     try:
@@ -155,12 +163,12 @@ def _saved_master():
     except (OSError, ValueError, KeyError):
         return None                  # file being written (rx_settings.cur changes before the write)
 check(wait_for(lambda: (1, "master") in pulses and _saved_master() == B), "gold flash and save to settings.json")
-state(0, mask=BIT[PS]); state(0, mask=BIT[PS] | BIT[R3]); time.sleep(0.05); state(0, mask=BIT[PS]); time.sleep(0.3); state(0)
+state(0, mask=BIT[PS]); state(0, mask=BIT[PS] | BIT[R3]); clock.advance(0.05); state(0, mask=BIT[PS]); clock.advance(0.3); state(0)
 check(rx_settings.cur.master.pad == B, "R3 released too early does not take over the master")
 settings(pad=B, claim_hold=False)
 state(0, mask=BIT[PS]); state(0, mask=BIT[PS] | BIT[R3])
 check(S.states[0].mask & BIT[R3], "claim_hold off -> R3 is a plain button")
-time.sleep(0.35); state(0)
+clock.advance(0.35); state(0)
 check(rx_settings.cur.master.pad == B, "claim_hold off -> holding does nothing")
 ok("master takeover: PS + R3, save, can be disabled")
 
@@ -169,7 +177,7 @@ rx_settings.apply(Settings(MouseConfig(sens=1.0, click_freeze_ms=100, click_rewi
 check(M.sens == [1.0] * C.NUM_PADS, "the sensitivity slider sets every pad")
 S.mouse_mode[0] = True; M.reset(0); rxenv.calls.clear()
 feed(T_MOUSE, 0, 50, 0, 0)                       # dawny ruch - poza oknem cofania
-time.sleep(0.12)
+clock.advance(0.12)
 feed(T_MOUSE, 0, 3, 1, 0); feed(T_MOUSE, 0, 2, -1, 0)     # finger pressing down right before the click
 rxenv.calls.clear()
 feed(T_CLICK, 0, 1)
@@ -179,7 +187,7 @@ check(rxenv.calls[-1] == ("m", M.LDOWN, 0, 0, 0), "then the left button down")
 rxenv.calls.clear()
 feed(T_MOUSE, 0, 4, 4, 0)
 check(not rxenv.calls, "w czasie freeze ruch pomijany")
-time.sleep(0.11)
+clock.advance(0.11)
 feed(T_MOUSE, 0, 10, 5, 0)
 check(not rxenv.calls, "click held: a small move below the drag threshold does not move the cursor")
 feed(T_MOUSE, 0, 20, 0, 0)
@@ -188,11 +196,11 @@ rxenv.calls.clear()
 feed(T_CLICK, 0, 0)
 feed(T_MOUSE, 0, 5, 5, 0)
 check(rxenv.calls == [("m", M.LUP, 0, 0, 0)], f"puszczenie: LUP i freeze: {rxenv.calls}")
-time.sleep(0.11); rxenv.calls.clear()
+clock.advance(0.11); rxenv.calls.clear()
 feed(T_MOUSE, 0, 5, 5, 0)
 check(rxenv.calls == [("m", M.MOVE, 5, 5, 0)], "after the freeze a normal move")
 rx_settings.apply(Settings(MouseConfig(sens=1.0, click_freeze_ms=0, click_rewind_ms=0, drag_threshold=0), MasterConfig()))
-M.reset(0); feed(T_MOUSE, 0, 3, 0, 0); rxenv.calls.clear()
+M.reset(0); feed(T_MOUSE, 0, 3, 0, 0); clock.advance(0.02); rxenv.calls.clear()
 feed(T_CLICK, 0, 1); feed(T_MOUSE, 0, 2, 0, 0); feed(T_CLICK, 0, 0)
 check(rxenv.calls == [("m", M.LDOWN, 0, 0, 0), ("m", M.MOVE, 2, 0, 0), ("m", M.LUP, 0, 0, 0)],
       f"0 = fixes off (the old behaviour): {rxenv.calls}")
@@ -201,7 +209,7 @@ ok("mouse: undoing the movement from before the click, freeze, drag threshold, c
 # ---------- the first state after connecting: held inputs are not presses ----------
 settings(pad=A, actions={"pause": "options", "close_game": "", "sleep": "", "shutdown": ""})
 rx_master.reset(0); rxenv.calls.clear()
-state(0, mask=BIT[PS] | BIT[OPT]); time.sleep(0.05)
+state(0, mask=BIT[PS] | BIT[OPT]); clock.advance(0.05)
 check(not any(x[:2] == ("k", W.VK_ESCAPE) for x in rxenv.calls), "a pad connected with PS + Options held does not pause")
 state(0)
 ok("the first state after connecting triggers no action")
