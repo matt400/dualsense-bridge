@@ -330,6 +330,21 @@ try:
             check(False, "no pythonnet: error")
         except rx_hm.HMError as e:
             check(not e.need_dotnet and "pythonnet" in str(e), f"no pythonnet: a message about pythonnet: {e}")
+    # a RuntimeError from pythonnet.load is a failed runtime start, not "already loaded" (load() returns quietly then): it surfaces
+    rx_hm.net_runtimes = lambda: [RT("10.0.12")]
+    rx_hm._clr_ready = False
+    def failing_load(*a, **kw):
+        raise RuntimeError("Failed to initialize Python.Runtime.dll")
+    real_pn = sys.modules.get("pythonnet")
+    sys.modules["pythonnet"] = _t.SimpleNamespace(load=failing_load)
+    try:
+        raises(rx_hm.HMError, lambda: rx_hm._load_clr("x.dll"), "pythonnet.load RuntimeError -> HMError, not swallowed")
+        check(not rx_hm._clr_ready, "a failed load does not mark the CLR as ready")
+    finally:
+        if real_pn is None:
+            sys.modules.pop("pythonnet", None)
+        else:
+            sys.modules["pythonnet"] = real_pn
 finally:
     rx_hm.net_runtimes, rx_hm._clr_ready, subprocess.run, rx_hm.os.name = real_rt, real_clr, real_run, real_os
 

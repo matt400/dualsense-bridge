@@ -289,10 +289,10 @@ def _load_clr(path: str) -> Any:
             from pythonnet import load
         except ImportError:
             raise HMError("pythonnet not installed (pip install pythonnet)") from None
+        # load() returns quietly when a runtime is already up (e.g. a second backend after a settings change); a RuntimeError
+        # from it is a real failure ("Failed to initialize Python.Runtime.dll", no valid runtime) and is reported like the rest
         try:
             load("coreclr", runtime_spec=rt)
-        except RuntimeError:
-            pass                                # the runtime is already loaded (e.g. a second backend after a settings change)
         except Exception as e:
             raise HMError(f".NET runtime: {e}") from e
         _clr_ready = True
