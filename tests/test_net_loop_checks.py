@@ -28,7 +28,7 @@ real, other = ("10.0.0.1", 5000), ("10.0.0.9", 6000)
 old_key = C.KEY
 try:
     C.KEY = b"k" * 16
-    S.peer = None; N._peer_t[0] = float("-inf")
+    S.peer = None; N._times.peer = float("-inf")
     t = time.monotonic()
     N._adopt_peer(real, t)
     N._adopt_peer(other, t + 0.1, from_ping=True)
@@ -36,7 +36,7 @@ try:
     N._adopt_peer(other, t + S.SENDER_TIMEOUT + 0.5, from_ping=True)
     check(S.peer == other, "key: after the sender went quiet a ping may move the peer")
     C.KEY = None
-    S.peer = real; N._peer_t[0] = time.monotonic()
+    S.peer = real; N._times.peer = time.monotonic()
     N._adopt_peer(other, time.monotonic() + 0.1, from_ping=True)
     check(S.peer == other, "no key: the old behaviour (a ping moves the peer)")
 finally:

@@ -9,6 +9,7 @@ import socket
 import threading
 import time
 from collections.abc import Callable, Sequence
+from dataclasses import dataclass
 from typing import Any, Final
 
 import rx_bt
@@ -141,9 +142,20 @@ _warned_idx: set[int] = set()
 _digital: list[tuple[int, ...] | None] = [None] * MAX_PADS
 # (mask, d-pad, L2 >= TRIG_ON, R2 >= TRIG_ON) per slot - a change = a "button -> game" sample
 _pressed: list[tuple[int, ...] | None] = [None] * MAX_PADS
-_key_warned: list[float] = [float("-inf")]   # when we last warned about a different HMAC key
-_auth_warned: dict[str, float] = {"legacy": float("-inf"), "stale": float("-inf")}
-_first_ping: list[float | None] = [None]     # when (monotonic) this process got the sender's first ping
+
+
+@dataclass(slots=True)
+class _LinkTimes:
+    """Monotonic times the receive loop keeps between packets (one instance: `_times`)."""
+
+    key_warned: float = float("-inf")       # the last "different HMAC key" warning
+    legacy_warned: float = float("-inf")    # the last "signed v2 packets" warning
+    stale_warned: float = float("-inf")     # the last "stale packets (a replayed recording)" warning
+    first_ping: float | None = None         # the sender's first ping seen by this process
+    peer: float = float("-inf")             # the last fresh, non-ping packet from S.peer (_adopt_peer)
+
+
+_times = _LinkTimes()
 CLOCK_SYNC_S: Final = 1.0       # for this long after the first ping the sender may still stamp packets with the previous process's clock
 
 
@@ -162,8 +174,8 @@ def note_ping(t0: int, arr: int) -> None:
     is accepted, unless the sender was silent for > 1 s (a restart = a new clock).
     """
     global _sender_clock
-    if _first_ping[0] is None:
-        _first_ping[0] = time.monotonic()
+    if _times.first_ping is None:
+        _times.first_ping = time.monotonic()
     sc = _sender_clock
     if sc is None or arr - sc[1] > NS_PER_S or t0 >= sc[0] + (arr - sc[1]) - 500_000_000:
         _sender_clock = (t0, arr)
@@ -195,9 +207,6 @@ def close() -> None:
         in_sock.close()
 
 
-_peer_t: list[float] = [float("-inf")]   # when (monotonic) a fresh, non-ping packet last came from S.peer
-
-
 def _adopt_peer(addr: tuple[str, int], now: float, from_ping: bool = False) -> None:
     """Remember `addr` as the sender's address (feedback, pongs and commands go there).
 
@@ -209,10 +218,10 @@ def _adopt_peer(addr: tuple[str, int], now: float, from_ping: bool = False) -> N
     """
     cur = S.peer
     if from_ping:
-        if C.KEY and cur is not None and cur != addr and now - _peer_t[0] <= S.SENDER_TIMEOUT:
+        if C.KEY and cur is not None and cur != addr and now - _times.peer <= S.SENDER_TIMEOUT:
             return
     else:
-        _peer_t[0] = now
+        _times.peer = now
     S.peer = addr
 
 
@@ -798,21 +807,21 @@ def check_key(now: float) -> None:
     A warning in the log, at most every KEY_WARN_S: with a key mismatch the pads do nothing, and otherwise the only hint
     would be in the sender's log.
     """
-    if now - codec.mismatch_t < 1.0 and now - _key_warned[0] >= KEY_WARN_S:
-        _key_warned[0] = now
+    if now - codec.mismatch_t < 1.0 and now - _times.key_warned >= KEY_WARN_S:
+        _times.key_warned = now
         print("Rejecting sender packets: HMAC key differs between sender and receiver (--key / key in config)")
         ev.warn(_("Odrzucono pakiety nadajnika: inny klucz HMAC (key) w nadajniku i w receiverze - ustaw ten sam "
                   "albo usuń go z obu"))
-    if now - codec.legacy_t < 1.0 and now - _auth_warned["legacy"] >= KEY_WARN_S:
-        _auth_warned["legacy"] = now
+    if now - codec.legacy_t < 1.0 and now - _times.legacy_warned >= KEY_WARN_S:
+        _times.legacy_warned = now
         print("Rejecting signed v2 packets: a sender version from before protocol v3, or a replayed recording")
         ev.warn(_("Odrzucono podpisane pakiety starego formatu (v2): nadajnik w starej wersji albo powtórzone nagranie "
                   "- zaktualizuj nadajnik"))
-    if (now - codec.stale_t < 1.0 and now - _auth_warned["stale"] >= KEY_WARN_S
-            and _first_ping[0] is not None and codec.stale_t - _first_ping[0] > CLOCK_SYNC_S):
+    if (now - codec.stale_t < 1.0 and now - _times.stale_warned >= KEY_WARN_S
+            and _times.first_ping is not None and codec.stale_t - _times.first_ping > CLOCK_SYNC_S):
         # without the ping condition: a quick receiver restart (< 3 s) gave a false alarm - until the first pong2 from the
         # new process the sender stamps v3 packets with the old one's clock (another random offset), and that is not a recording
-        _auth_warned["stale"] = now
+        _times.stale_warned = now
         print(f"Rejected sender packets with an expired freshness token ({codec.stale} total): replay or clock problem")
         ev.warn(_("Odrzucono przeterminowane pakiety nadajnika (powtórzone nagranie albo problem z zegarem)"))
 

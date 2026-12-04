@@ -42,22 +42,22 @@ warned = []
 orig_warn = ev.warn
 ev.warn = lambda text, *a, **k: warned.append(text)
 try:
-    N._first_ping[0] = None
-    N._auth_warned["stale"] = float("-inf")
+    N._times.first_ping = None
+    N._times.stale_warned = float("-inf")
     now = 1000.0
     codec.stale_t = now - 0.2                            # a v3 packet with the old clock, before a ping came
     N.check_key(now)
     check(not warned, "packets with the previous process's clock before the first ping - no warning")
-    N._first_ping[0] = now                               # the first ping of the new process
+    N._times.first_ping = now                               # the first ping of the new process
     codec.stale_t = now + 0.3                            # the sender has not got a pong2 yet
     N.check_key(now + 0.4)
     check(not warned, "right after the first ping (the sender syncs its clock) - no warning")
     codec.stale_t = now + 5.0                            # po synchronizacji: prawdziwe nagranie
     N.check_key(now + 5.1)
     check(len(warned) == 1, "an expired packet after the clock sync - a warning as before")
-    N._first_ping[0] = None
+    N._times.first_ping = None
     N.note_ping(123, 456)
-    check(N._first_ping[0] is not None, "the first ping remembered")
+    check(N._times.first_ping is not None, "the first ping remembered")
 finally:
     ev.warn = orig_warn
 

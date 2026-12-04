@@ -61,7 +61,7 @@ N.check_key(time.monotonic())
 N.check_key(time.monotonic())
 new = ev.since(0)[n0:]
 check(len(new) == 1 and "klucz HMAC" in new[0].text and new[0].level == "warn", "one warning in the log (not every 100 ms)")
-N._key_warned[0] = float("-inf")
+N._times.key_warned = float("-inf")
 N.codec = Codec()
 N.check_key(time.monotonic())
 check(len(ev.since(0)) == n0 + 1, "no rejected packets - no warning")

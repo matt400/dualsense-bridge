@@ -46,7 +46,7 @@ pkt = tx.pack(T_STATE, 0, *ST)
 check(codec.parse(pkt)[0] == T_STATE and codec.parse(pkt) is None, "v3 state accepted once, an exact repeat rejected")
 check(codec.parse(signed_v2(T_STATE, 0, *ST)) is None and codec.legacy_t > 0,
       "a signed v2 rejected and noted (an old sender version or a recording of one)")
-rx_net._first_ping[0] -= 5        # the recording arrives after the clock sync (right after start - no entry, test_loss_indicator_restart)
+rx_net._times.first_ping -= 5        # the recording arrives after the clock sync (right after start - no entry, test_loss_indicator_restart)
 stale = Codec(b"sekret", token=lambda: (rx_net.clock.ms32() - FRESH_PAST_MS - 1000) & 0xFFFFFFFF)
 check(codec.parse(stale.pack(T_STATE, 0, *ST)) is None and codec.stale == 1, "przeterminowany znacznik odrzucony")
 rx_net.codec = codec
