@@ -139,10 +139,16 @@ EN: Final[dict[str, str]] = {
     "Receiver i nadajnik mają różne klucze - pady nie działają. Sparuj je ponownie.":
         "The receiver and the sender have different keys - the pads do not work. Pair them again.",
     "(Nadajnik offline - sparujesz, gdy się połączy.)": "(The sender is offline - you can pair once it connects.)",
-    "Folder receivera należy do zwykłego użytkownika: dowolny program uruchomiony bez uprawnień może podmienić kod, "
-    "który receiver wykonuje jako administrator. Użyj „Zabezpiecz folder”.":
-        "The receiver folder belongs to a regular user: any program running without privileges can replace code that "
-        "the receiver runs as administrator. Use \u201cSecure folder\u201d.",
+    "Folder receivera może zmienić zwykły użytkownik (jest jego właścicielem albo ma prawo zapisu): dowolny program "
+    "uruchomiony bez uprawnień może podmienić kod, który receiver wykonuje jako administrator. Aktualizacja jest "
+    "wstrzymana. Użyj „Zabezpiecz folder”.":
+        "A regular user can change the receiver folder (they own it or may write to it): any program running without "
+        "privileges can replace code that the receiver runs as administrator. Updates are paused. Use "
+        "\u201cSecure folder\u201d.",
+    "Aktualizacja wstrzymana: folder receivera może zmienić zwykły użytkownik, a git działa jako administrator. "
+    "Użyj Ustawienia → Bezpieczeństwo → „Zabezpiecz folder”.":
+        "Update paused: a regular user can change the receiver folder, and git runs as administrator. Use "
+        "Settings \u2192 Security \u2192 \u201cSecure folder\u201d.",
     "Folder zabezpieczony - zapis tylko dla administratorów": "Folder secured - only administrators can write to it",
     "Kopiuj nowy klucz": "Copy a new key",
     "Losowy klucz HMAC do schowka - wpisz go jako key w receiver.toml i w sender.toml":

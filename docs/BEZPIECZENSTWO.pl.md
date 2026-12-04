@@ -67,8 +67,11 @@ wersji nie jest już używany i można go usunąć.
   zmienić. Ustawienia → Bezpieczeństwo → **Zabezpiecz folder** oddaje folder Administratorom (zwykli użytkownicy
   tylko czytają); receiver dalej zapisuje ustawienia i się aktualizuje. Gdy receiver działa z klona gita, obejmuje to
   całe repozytorium razem z `.git`: aktualizacja uruchamia tam git jako administrator, więc `.git` zapisywalny dla
-  Ciebie (hooki, konfiguracja) uruchomiłby kod jako administrator przy następnym sprawdzeniu aktualizacji. Python zainstalowany „tylko dla tego
-  użytkownika” ma ten sam problem - zainstaluj go dla wszystkich użytkowników.
+  Ciebie (hooki, konfiguracja) uruchomiłby kod jako administrator przy następnym sprawdzeniu aktualizacji. Sprawdzany jest
+  właściciel **i** uprawnienia: folder utworzony przez administratora w `C:\` należy do Administratorów, ale dziedziczy z
+  dysku „Użytkownicy uwierzytelnieni: Modyfikacja”, więc też jest narażony. Dopóki folder jest narażony, receiver w ogóle
+  nie uruchamia gita (brak sprawdzania aktualizacji, przycisk Aktualizuj wyjaśnia dlaczego), aż go zabezpieczysz. Python
+  zainstalowany „tylko dla tego użytkownika” ma ten sam problem - zainstaluj go dla wszystkich użytkowników.
 - **Folder nadajnika.** Usługa działa jako root, a kod leży w folderze użytkownika. `sudo ./install-service.sh
   --own-root ...` oddaje repozytorium rootowi (przycisk Aktualizuj dalej działa; `setup-update-key.sh` uruchamiaj
   potem przez `sudo`/`doas`).

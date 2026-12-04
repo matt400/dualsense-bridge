@@ -1,5 +1,6 @@
 """Receiver: security settings check - warnings in the log at startup and the Settings -> Security card.
 
+  code_exposed() an elevated receiver whose code (or .git) a regular user can change - the updater refuses git then
   issues()       list of problems (Issue): no HMAC key, DSU server reachable from the network, receiver or Python folder
                  writable without administrator rights (the receiver runs as administrator - an ordinary program could
                  replace code that the autostart task launches with the highest privileges)
@@ -67,11 +68,24 @@ def _winapi() -> ModuleType | None:
     return rx_winapi
 
 
+def code_exposed() -> bool:
+    """Tell whether an elevated receiver runs code that a regular user can change (owner or write permission).
+
+    True only when it is known: an elevated receiver on Windows and a protected path that is owned by someone else or
+    writable by ordinary users (rx_winapi.code_exposed). Not elevated, not Windows or unknown -> False (nothing to protect
+    from: the receiver itself has no more rights than the user).
+    """
+    w = _winapi()
+    if w is None or not w.is_admin():
+        return False
+    return any(w.code_exposed(path) is True for path in protected_paths())
+
+
 def issues() -> list[Issue]:
     """Collect the current security problems.
 
-    Key and DSU checks work everywhere; the folder and Python ownership checks run only on Windows when the receiver is
-    elevated (admin_owned() returns None when it cannot tell, which is not reported).
+    Key and DSU checks work everywhere; the folder and Python checks (owner and write permissions) run only on Windows when
+    the receiver is elevated (an unknown answer is not reported).
     """
     out: list[Issue] = []
     if not C.KEY:
@@ -84,11 +98,12 @@ def issues() -> list[Issue]:
                                   "komputerze.")))
     w = _winapi()
     if w is not None and w.is_admin():
-        if any(w.admin_owned(path) is False for path in protected_paths()):
-            out.append(Issue("folder", _("Folder receivera należy do zwykłego użytkownika: dowolny program uruchomiony "
-                                         "bez uprawnień może podmienić kod, który receiver wykonuje jako "
-                                         "administrator. Użyj „Zabezpiecz folder”.")))
-        if w.admin_owned(python_dir()) is False:
+        if code_exposed():
+            out.append(Issue("folder", _("Folder receivera może zmienić zwykły użytkownik (jest jego właścicielem albo ma "
+                                         "prawo zapisu): dowolny program uruchomiony bez uprawnień może podmienić kod, "
+                                         "który receiver wykonuje jako administrator. Aktualizacja jest wstrzymana. "
+                                         "Użyj „Zabezpiecz folder”.")))
+        if w.code_exposed(python_dir()) is True:
             out.append(Issue("python", _("Python jest zainstalowany tylko dla tego użytkownika ({dir}) - jego pliki "
                                          "też można podmienić bez uprawnień. Zainstaluj Pythona dla wszystkich "
                                          "użytkowników (Program Files).").format(dir=python_dir())))

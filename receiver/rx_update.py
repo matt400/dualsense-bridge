@@ -1,14 +1,16 @@
 r"""Receiver: update from GitHub (git pull) - the "Update" button in the window, the tray menu or update.bat.
 
 update() -> Result:
-  1. the repository folder (the parent of receiver/) must be a git clone - a downloaded ZIP has no history
+  1. the repository folder (the parent of receiver/) must be a git clone - a downloaded ZIP has no history; an elevated
+     receiver refuses git while a regular user can change the folder or its .git (rx_security.code_exposed)
   2. git pull --ff-only: only a fast-forward to the GitHub version; local changes in code files or own commits
      -> git's message, nothing is overwritten or merged. Without login windows (QUIET_ENV) and with a time limit - a pull
      from a background process could otherwise wait for an invisible Git Credential Manager window, the button stuck on
      "Updating..."
   2a. code downloaded earlier but not started (a failed restart, a git pull from the console): the pull finds nothing new, but
      the running receiver is older than HEAD -> a restart as well (not "You have the latest version" with the old code running on)
-  3. receiver/requirements.txt changed -> pip install -r (new libraries)
+  3. receiver/requirements.txt changed -> pip install -r (new libraries; the file is a lock with hashes generated from
+     requirements.in, installed with --require-hashes and wheels only)
 The user's settings (console.json, settings.json, remap.json, receiver_ui.ini) are in .gitignore - a pull does not touch them.
 After the new code is downloaded (before the restart) a copy of the settings files (rx_backup.files) is made in receiver/backups/
 (rx_backup, the last 5, restore in the window: Settings -> Backups) - the new version may fix them at startup.
@@ -32,6 +34,7 @@ sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."
 import gitupdate
 import rx_backup
 import rx_events as ev
+import rx_security
 from proto import UPD_DONE, UPD_FAILED, UPD_NO_CHANGE, UPD_NO_GIT, UPD_NONE, UPD_NOT_GIT, UPD_RUNNING
 from rx_i18n import _
 
@@ -155,6 +158,8 @@ def check_available(root: str = ROOT, git: str | None = None) -> Available | Non
     git = git or gitupdate.find_git()
     if git is None or not os.path.isdir(os.path.join(root, ".git")):
         return None
+    if rx_security.code_exposed():
+        return None                            # git as administrator in a user-writable .git = their hooks / config run elevated
     if not _git_lock.acquire(blocking=False):
         return None                            # an update is running - we will check next time
     try:
@@ -223,6 +228,11 @@ def update(root: str = ROOT, git: str | None = None, pip: bool = True, progress:
     git = git or gitupdate.find_git()
     if git is None:
         return Result(False, False, _("Nie znaleziono git - zainstaluj Git for Windows (git-scm.com)"))
+    if rx_security.code_exposed():
+        # fetch / pull run hooks (reference-transaction, post-merge) and config commands (core.sshCommand, ...) from .git:
+        # with a user-writable .git that is the user's code running as administrator
+        return Result(False, False, _("Aktualizacja wstrzymana: folder receivera może zmienić zwykły użytkownik, a git działa "
+                                      "jako administrator. Użyj Ustawienia → Bezpieczeństwo → „Zabezpiecz folder”."))
     report(PCT_PULL)
     with _git_lock:                            # not during a background check of GitHub
         state, msg, old, new, files = gitupdate.git_pull(root, git, env=QUIET_ENV, timeout=PULL_TIMEOUT_S)
@@ -273,11 +283,22 @@ def _last_lines(text: str, n: int = 3) -> str:
     return " / ".join(lines[-n:])
 
 
+def pip_install_cmd(root: str) -> list[str]:
+    """Return the pip command that installs the receiver's locked dependencies (hash-checked wheels only)."""
+    return [sys.executable, "-m", "pip", "install", "--require-hashes", "--only-binary", ":all:",
+            "-r", os.path.join(root, *REQUIREMENTS.split("/"))]
+
+
 def _install_requirements(root: str) -> str:
-    """Run pip install -r requirements.txt with the receiver's Python; return a message (success, or what to run by hand)."""
+    """Run pip install -r requirements.txt with the receiver's Python; return a message (success, or what to run by hand).
+
+    pip runs as administrator, so it installs only what the lock file names: exact versions whose SHA-256 must match
+    (--require-hashes, also if someone dropped the hashes from the file) and wheels only (--only-binary): an sdist would run its
+    build script as administrator.
+    """
     print("Update: requirements.txt changed - pip install -r (can take a few minutes)")
     try:
-        p = _run([sys.executable, "-m", "pip", "install", "-r", os.path.join(root, *REQUIREMENTS.split("/"))], root, PIP_TIMEOUT_S)
+        p = _run(pip_install_cmd(root), root, PIP_TIMEOUT_S)
     except (OSError, subprocess.TimeoutExpired) as e:
         return _("pip nie zadziałał ({msg}) - uruchom: pip install -r receiver\\requirements.txt").format(msg=e)
     if p.returncode:
