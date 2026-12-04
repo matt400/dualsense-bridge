@@ -786,6 +786,7 @@ EN: Final[dict[str, str]] = {
     "Master: {pad}": "Master: {pad}",
     "{pad}: {feature} - tylko pad master (Ustawienia → Master)": "{pad}: {feature} - master pad only (Settings → Master)",
     "{pad}: {feature} - wymaga sparowania z nadajnikiem": "{pad}: {feature} - needs pairing with the sender",
+    "Przejęcie mastera (PS + R3)": "Taking the master over (PS + R3)",
     "brak": "none",
     "Tryb konsoli: {what} - błąd: {err}": "Console mode: {what} - error: {err}",
     "Tryb konsoli: przełączenie pominięte - na pierwszym planie {exe}": "Console mode: switch skipped - {exe} in the foreground",
