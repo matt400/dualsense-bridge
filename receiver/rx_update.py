@@ -8,7 +8,8 @@ update() -> Result:
      "Updating..."
   2a. code downloaded earlier but not started (a failed restart, a git pull from the console): the pull finds nothing new, but
      the running receiver is older than HEAD -> a restart as well (not "You have the latest version" with the old code running on)
-  3. receiver/requirements.txt changed -> pip install -r (new libraries)
+  3. receiver/requirements.txt changed -> pip install -r (new libraries; the file is a lock with hashes generated from
+     requirements.in, installed with --require-hashes and wheels only)
 The user's settings (console.json, settings.json, remap.json, receiver_ui.ini) are in .gitignore - a pull does not touch them.
 After the new code is downloaded (before the restart) a copy of the settings files (rx_backup.files) is made in receiver/backups/
 (rx_backup, the last 5, restore in the window: Settings -> Backups) - the new version may fix them at startup.
@@ -273,11 +274,22 @@ def _last_lines(text: str, n: int = 3) -> str:
     return " / ".join(lines[-n:])
 
 
+def pip_install_cmd(root: str) -> list[str]:
+    """Return the pip command that installs the receiver's locked dependencies (hash-checked wheels only)."""
+    return [sys.executable, "-m", "pip", "install", "--require-hashes", "--only-binary", ":all:",
+            "-r", os.path.join(root, *REQUIREMENTS.split("/"))]
+
+
 def _install_requirements(root: str) -> str:
-    """Run pip install -r requirements.txt with the receiver's Python; return a message (success, or what to run by hand)."""
+    """Run pip install -r requirements.txt with the receiver's Python; return a message (success, or what to run by hand).
+
+    pip runs as administrator, so it installs only what the lock file names: exact versions whose SHA-256 must match
+    (--require-hashes, also if someone dropped the hashes from the file) and wheels only (--only-binary): an sdist would run its
+    build script as administrator.
+    """
     print("Update: requirements.txt changed - pip install -r (can take a few minutes)")
     try:
-        p = _run([sys.executable, "-m", "pip", "install", "-r", os.path.join(root, *REQUIREMENTS.split("/"))], root, PIP_TIMEOUT_S)
+        p = _run(pip_install_cmd(root), root, PIP_TIMEOUT_S)
     except (OSError, subprocess.TimeoutExpired) as e:
         return _("pip nie zadziałał ({msg}) - uruchom: pip install -r receiver\\requirements.txt").format(msg=e)
     if p.returncode:

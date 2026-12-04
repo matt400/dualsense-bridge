@@ -1,0 +1,6 @@
+# Receiver dependencies (loose). The installed set is requirements.txt: exact versions with SHA-256 hashes, generated from
+# this file - regenerate it with the command in its header (uv), which keeps the hashes in sync.
+pythonnet>=3.0.5     # virtual pads through HIDMaestro (.NET 10, HIDMaestro.Core.dll in receiver\hidmaestro)
+PySide6-Essentials>=6.6
+pycaw>=20260927      # console mode: listing and switching audio devices
+winotify>=1.1        # console mode: notifications (toast)
