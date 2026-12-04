@@ -89,6 +89,7 @@ def _startup_events(rx_winapi: ModuleType) -> None:
         # next logon it starts like that on its own, without a UAC prompt
         if not rx_winapi.is_admin():
             return
+        rx_autostart.harden()                       # an older task: add -E -s before it starts as administrator again
         cmd = rx_config.autostart_command()
         if rx_autostart.elevate(*cmd):
             ev.info(_("Autostart ustawiony na uprawnienia administratora (HIDMaestro)"))
@@ -169,7 +170,7 @@ def elevate() -> None:
         if rx_autostart.run_admin_task(rx_config.autostart_command()[1]):
             print("Started as administrator through the DualSenseBridgeAdmin task (no UAC)")
             sys.exit(0)
-    cmd = [sys.executable, os.path.abspath(sys.argv[0]), *sys.argv[1:]]
+    cmd = rx_winapi.python_cmd(sys.argv[0], *sys.argv[1:])
     if rx_winapi.relaunch_admin(cmd):
         sys.exit(0)
     print("Administrator rights declined (UAC) - running without them: HIDMaestro cannot create virtual pads")

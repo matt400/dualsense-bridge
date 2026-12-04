@@ -80,6 +80,15 @@ wersji nie jest już używany i można go usunąć.
   dysku „Użytkownicy uwierzytelnieni: Modyfikacja”, więc też jest narażony. Dopóki folder jest narażony, receiver w ogóle
   nie uruchamia gita (brak sprawdzania aktualizacji, przycisk Aktualizuj wyjaśnia dlaczego), aż go zabezpieczysz. Python
   zainstalowany „tylko dla tego użytkownika” ma ten sam problem - zainstaluj go dla wszystkich użytkowników.
+- **Co działa jako administrator.** Każdy Python uruchamiany przez receiver (restart, podniesienie uprawnień, zadania
+  autostartu i DualSenseBridgeAdmin, pip) dostaje `-E -s`: bez zmiennych `PYTHON*` i bez pakietów z Twojego profilu
+  (`%APPDATA%\Python`), które może zmienić każdy Twój program. Zadanie utworzone przez starszą wersję dostaje te flagi
+  przy następnym starcie jako administrator; receiver uruchomiony ręcznie jako administrator bez nich jest zgłaszany w
+  Ustawienia → Bezpieczeństwo. Narzędzia systemowe (schtasks, icacls, shutdown, DisplaySwitch) są uruchamiane z System32
+  pełną ścieżką, a aktualizacja jako administrator używa tylko Gita zainstalowanego dla wszystkich użytkowników (Program
+  Files), nigdy z `PATH` ani z Twojego profilu. .NET 10 nie jest instalowany przez receiver (winget leży w folderze, do
+  którego Twoje programy mogą pisać): Ustawienia → Pady kopiują polecenie instalacji do zwykłego terminala, potem
+  **Sprawdź teraz** go wykrywa.
 - **Folder nadajnika.** Usługa działa jako root, a kod leży w folderze użytkownika. `sudo ./install-service.sh
   --own-root ...` oddaje repozytorium rootowi (przycisk Aktualizuj dalej działa; `setup-update-key.sh` uruchamiaj
   potem przez `sudo`/`doas`).

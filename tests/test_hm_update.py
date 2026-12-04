@@ -310,18 +310,12 @@ try:
     rx_hm.net_runtimes = lambda: [RT("8.0.20")]
     check(rx_hm.need_dotnet(), "window: .NET 10 needs to be installed")
     cmds = []
-    def fake_run(cmd, **kw):
-        cmds.append(cmd)
-        rx_hm.net_runtimes = lambda: [RT("10.0.12")]
-        return _t.SimpleNamespace(returncode=0, stdout="Successfully installed", stderr="")
-    subprocess.run = fake_run
-    ok_, msg = rx_hm.install_dotnet()
-    check(ok_ and cmds[0][:4] == ["winget", "install", "--id", rx_hm.WINGET_NET] and "--silent" in cmds[0], f"winget: {cmds}")
-    check(not rx_hm.need_dotnet(), ".NET 10 present after the install")
-    rx_hm.net_runtimes = list
-    subprocess.run = lambda cmd, **kw: _t.SimpleNamespace(returncode=1, stdout="No package found", stderr="")
-    ok_, msg = rx_hm.install_dotnet()
-    check(not ok_ and "No package found" in msg, f"winget error: {msg}")
+    subprocess.run = lambda cmd, **kw: cmds.append(cmd)
+    check(not rx_hm.recheck_dotnet() and not cmds, "still missing: recheck says so and runs nothing (no winget as admin)")
+    check(rx_hm.DOTNET_CMD.startswith("winget install --id Microsoft.DotNet.Runtime.10") and rx_hm.DOTNET_URL.startswith("https://"),
+          "the window offers the command and the download page instead")
+    rx_hm.net_runtimes = lambda: [RT("10.0.12")]   # the user installed it meanwhile
+    check(rx_hm.recheck_dotnet() and not rx_hm.need_dotnet(), ".NET 10 found on the recheck")
     rx_hm.net_runtimes = lambda: None          # no pythonnet/clr_loader: unknown whether .NET is there
     check(not rx_hm.need_dotnet(), "no pythonnet: the window does not offer a .NET install")
     if importlib.util.find_spec("pythonnet") is None:

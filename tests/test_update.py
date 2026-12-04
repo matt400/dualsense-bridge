@@ -71,7 +71,7 @@ ok("local changes diverged from GitHub: git error, files untouched")
 
 r = U.update(tmp, pip=False)
 assert not r.ok and "ZIP" in r.text
-U.gitupdate.find_git, real = (lambda: None), U.gitupdate.find_git
+U.gitupdate.find_git, real = (lambda trusted_only=False: None), U.gitupdate.find_git
 r = U.update(work, pip=False)
 U.gitupdate.find_git = real
 assert not r.ok and "Git for Windows" in r.text

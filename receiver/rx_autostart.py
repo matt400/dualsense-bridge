@@ -12,6 +12,8 @@ for a long time. A "at logon" task starts without that delay, without a run time
                      receiver running as administrator) - a manual receiver start goes through it
   run_admin_task(args)  start the receiver as administrator without a UAC prompt (schtasks /run DualSenseBridgeAdmin) - only
                      when the task has the same arguments as this start
+  harden()           an autostart task from an older receiver gets PY_FLAGS (no user site-packages / PYTHON*
+                     variables in a Python that runs as administrator)
   elevate()          a task with the highest privileges (HIDMaestro creates pads only as administrator) - only an administrator
                      process can change it, so a receiver running as administrator does it; the task command
                      stays its own
@@ -27,6 +29,7 @@ from xml.sax.saxutils import escape, unescape
 from typing import Final
 
 import rx_winapi
+from rx_config import PY_FLAGS
 
 NAME: Final = "DualSenseBridge"
 ADMIN_NAME: Final = "DualSenseBridgeAdmin"     # start on demand as administrator (no UAC) - no trigger
@@ -83,8 +86,8 @@ def task_xml(exe: str, args: str, workdir: str, user: str, elevated: bool = Fals
 
 def _schtasks(*args: str) -> subprocess.CompletedProcess[str]:
     """Run schtasks.exe with the arguments, without a console window; returns the CompletedProcess."""
-    return subprocess.run(["schtasks", *args], capture_output=True, text=True, timeout=SCHTASKS_TIMEOUT_S,
-                          creationflags=rx_winapi.NO_WINDOW, check=False)
+    return subprocess.run([rx_winapi.system_exe("schtasks.exe"), *args], capture_output=True, text=True,
+                          timeout=SCHTASKS_TIMEOUT_S, creationflags=rx_winapi.NO_WINDOW, check=False)
 
 
 def _run_value() -> str | None:
@@ -122,8 +125,45 @@ def task_action(xml: str | None) -> tuple[str, str] | None:
     if m is None:
         return None
     exe, args = unescape(m[1], _XML_QUOTES).strip(), unescape(m[2] or "", _XML_QUOTES).strip()
-    script = split_command(args)[0] if args else exe
+    bare = strip_py_flags(args)
+    script = split_command(bare)[0] if bare else exe
     return (exe, args) if os.path.isfile(script) else None
+
+
+def strip_py_flags(args: str) -> str:
+    """The arguments without the leading interpreter flags (PY_FLAGS), however many of them are there."""
+    while True:
+        head, _sep, rest = args.partition(" ")
+        if head not in PY_FLAGS:
+            return args
+        args = rest.lstrip()
+
+
+def with_py_flags(args: str) -> str:
+    """The arguments with exactly PY_FLAGS in front (a task made by an older receiver had none)."""
+    return " ".join((*PY_FLAGS, strip_py_flags(args)))
+
+
+def harden() -> bool:
+    """Add PY_FLAGS to an existing autostart task made without them; True when it was rewritten.
+
+    The task runs the receiver as administrator at every logon; without the flags that Python would load the user's
+    site-packages and PYTHON* variables. Its own command is kept otherwise, and its privilege level too.
+    """
+    try:
+        r = _schtasks("/query", "/tn", NAME, "/xml")
+        if r.returncode != 0 or (action := task_action(r.stdout)) is None:
+            return False
+        exe, args = action
+        if args == with_py_flags(args):
+            return False
+        ok, err = create_task(exe, with_py_flags(args), elevated=HIGHEST in r.stdout)
+        if not ok:
+            print(f"Autostart: cannot add the safe interpreter flags ({err})")
+        return ok
+    except _TASK_ERRORS as e:
+        print(f"Autostart: hardening failed: {e!r}")
+        return False
 
 
 def split_command(cmd: str) -> tuple[str, str]:
@@ -190,7 +230,8 @@ def migrate() -> bool:
         cmd = _run_value()
         if not cmd:
             return False
-        ok, err = create_task(*split_command(cmd))
+        exe, args = split_command(cmd)
+        ok, err = create_task(exe, with_py_flags(args))
         if not ok:
             print(f"Autostart: cannot move to Task Scheduler ({err}) - Run key kept")
             return False
@@ -215,7 +256,7 @@ def elevate(exe: str, args: str) -> bool:
         if r.returncode != 0 or LEAST not in r.stdout:
             return False
         exe, args = task_action(r.stdout) or (exe, args)
-        ok, err = create_task(exe, args, elevated=True)
+        ok, err = create_task(exe, with_py_flags(args), elevated=True)
         if not ok:
             print(f"Autostart: cannot raise to highest privileges ({err})")
         return ok
