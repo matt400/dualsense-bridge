@@ -64,8 +64,8 @@ older version is no longer used and can be deleted.
 
 | Setting | Where | Default | Why |
 |---|---|---|---|
-| `allow` | receiver | "" | accept packets only from this IP (the sender) |
-| `dsu_bind` | receiver | `127.0.0.1` | the DSU server (gyro for emulators) only for this PC; `0.0.0.0` = an emulator on another device, but then anyone on the network sees the pads' motion and buttons |
+| `allow` | receiver | "" | accept packets only from this IP (the sender); a filter, not protection: a UDP source address is easy to fake on the local network, only the key authenticates |
+| `dsu_bind` | receiver | `127.0.0.1` | the DSU server (gyro for emulators) only for this PC; `0.0.0.0` = an emulator on another device, but then anyone on the network sees the pads' motion and buttons, and a request with a faked address makes the receiver stream to someone else (capped by `dsu_max_clients`) |
 | `dsu_max_clients` | receiver | 4 | at most this many DSU subscribers (each gets a stream of up to `dsu_hz` packets/s) |
 
 ## Files and permissions

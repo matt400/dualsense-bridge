@@ -747,6 +747,7 @@ EN: Final[dict[str, str]] = {
     "Pobieranie HIDMaestro: {err}": "HIDMaestro download: {err}",
     "automatycznie": "automatic",
     "Kopiuj polecenie instalacji .NET 10": "Copy the .NET 10 install command",
+    " (i {n} kolejnych od ostatniego zgłoszenia)": " (and {n} more since the last report)",
     "Receiver działa jako administrator, ale bez -E -s: Python wczytał pakiety z profilu użytkownika i zmienne PYTHON*, "
     "które może zmienić każdy program. Uruchom go ponownie przyciskiem w oknie albo z autostartu (te dodają -E -s same).":
         "The receiver runs as administrator but without -E -s: Python loaded packages from the user profile and PYTHON* "
