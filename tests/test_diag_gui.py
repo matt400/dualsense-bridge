@@ -2,7 +2,7 @@
 import sys, os, time
 sys.path.insert(0, os.path.dirname(__file__))
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
-from rxenv import *                                              # noqa
+from rxenv import *
 from PySide6.QtTest import QTest
 
 C.cfg["tray"] = False
@@ -29,7 +29,7 @@ assert x(win.sender) > win.width() // 2 and y(win.sender) < y(win.side), "the se
 btns = [win.diag_btn, win.bt_btn, win.keys_btn, win.log_btn, win.fs_btn, win.settings_btn, win.update_btn, win.restart_btn, win.quit_btn]
 ys = [y(b) for b in btns]
 assert ys == sorted(ys) and len(set(ys)) == len(ys), f"icons in one column, in a logical order: {ys}"
-assert all(abs(x(b) - x(btns[0])) < 3 for b in btns), "wszystkie ikony w jednej pionowej kolumnie"
+assert all(abs(x(b) - x(btns[0])) < 3 for b in btns), "all icons in one vertical column"
 ok("side menu: icon order and position, sender on the right")
 
 # ---------- switching to diagnostics ----------
@@ -76,13 +76,13 @@ b.confirmed.connect(lambda: fired.append(1))
 b.click(); pump()
 assert fired == [1], "a second click confirms"
 assert not b.text(), "the compact button has no label - it does not widen the menu"
-ok("kompaktowy przycisk: uzbrojenie i potwierdzenie")
+ok("compact button: arming and confirming")
 
 # ---------- TV mode (scaling) ----------
 w0 = win.side.width()
 win.apply_scale(1.5); pump()
 assert win.side.width() > w0 and win.side.isVisible(), "the menu grows in TV mode"
 win.apply_scale(1.0); pump()
-ok("skalowanie menu i diagnostyki")
+ok("menu and diagnostics scaling")
 
 print("DIAG GUI OK")

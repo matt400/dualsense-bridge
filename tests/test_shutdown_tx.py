@@ -7,7 +7,7 @@ import sender_config; sender_config.init(["127.0.0.1"])
 from sender_config import C
 rx = socket.socket(socket.AF_INET, socket.SOCK_DGRAM); rx.bind(("127.0.0.1", 0)); rx.settimeout(0.2)
 C.PORT = rx.getsockname()[1]
-import sender_controller as main_mod, sender_net as net, sender_supervisor as sup, sender_state as state, sender_streams as st
+import sender_controller as main_mod, sender_net as net, sender_supervisor as sup, sender_state as state
 from sender_ctrl import Ctrl
 from proto import Codec, T_BYE
 class Dev:

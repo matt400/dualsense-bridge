@@ -7,7 +7,7 @@ import sender_config; sender_config.init(["127.0.0.1"])
 import sender_btlink as BL
 from pathlib import Path
 
-from chk import check, fails                                  # noqa: E402  (shared helper, tests/chk.py)
+from chk import check, fails
 
 
 OP = BL.OPCODE_RSSI

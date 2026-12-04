@@ -8,7 +8,7 @@ import gitupdate
 import proto
 import sender_update as UPD
 
-from chk import check, fails                                  # noqa: E402  (shared helper, tests/chk.py)
+from chk import check, fails
 
 
 # ---------- sender_update.run(): no stuck "running" ----------

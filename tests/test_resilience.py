@@ -1,7 +1,7 @@
 """One unexpected exception in a background thread must not turn a feature off for good."""
 import sys, os, time, threading
 sys.path.insert(0, os.path.dirname(__file__))
-from rxenv import *                              # noqa
+from rxenv import *
 import rx_games, rx_gyro, rx_feedback as F
 threading.excepthook = lambda a: None            # do not clutter the output - the behaviour is what counts
 run = getattr(S, "run_forever", None)

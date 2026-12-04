@@ -5,16 +5,16 @@ plain text in window labels.
 import hmac
 import os, socket, struct, sys, time
 sys.path.insert(0, os.path.dirname(__file__))
-from rxenv import *                                              # noqa  (Windows stubs, TMP, store, sent)
+from rxenv import *
 import proto
 import rx_dsu
 import rx_events as ev
 import rx_hm_update as U
 import rx_net
 import rx_security
-from proto import BODY, FRESH_PAST_MS, T_PING, T_PONG2, T_STATE, Codec, EpochClock
+from proto import FRESH_PAST_MS, T_PING, T_STATE, Codec, EpochClock
 
-from chk import check, fails                                  # noqa: E402  (shared helper, tests/chk.py)
+from chk import check, fails
 
 
 ST = (128, 128, 0, 128, 128, 0, 0, 0, 0, 80, 0, 0, 0, 8192, 0, 0, 0)
@@ -48,7 +48,7 @@ check(codec.parse(signed_v2(T_STATE, 0, *ST)) is None and codec.legacy_t > 0,
       "a signed v2 rejected and noted (an old sender version or a recording of one)")
 rx_net._times.first_ping -= 5        # the recording arrives after the clock sync (right after start - no entry, test_loss_indicator_restart)
 stale = Codec(b"sekret", token=lambda: (rx_net.clock.ms32() - FRESH_PAST_MS - 1000) & 0xFFFFFFFF)
-check(codec.parse(stale.pack(T_STATE, 0, *ST)) is None and codec.stale == 1, "przeterminowany znacznik odrzucony")
+check(codec.parse(stale.pack(T_STATE, 0, *ST)) is None and codec.stale == 1, "an expired stamp is rejected")
 rx_net.codec = codec
 seq = max((e.seq for e in ev.since(0)), default=0)
 rx_net.check_key(time.monotonic())
@@ -111,7 +111,7 @@ codes = {i.code for i in rx_security.issues()}
 check("key" in codes and "dsu" not in codes, f"no key: problem 'key'; DSU local - no problem: {codes}")
 C.KEY, C.DSU_BIND = b"x", "0.0.0.0"
 codes = {i.code for i in rx_security.issues()}
-check(codes == {"dsu"}, f"DSU w sieci: problem 'dsu': {codes}")
+check(codes == {"dsu"}, f"DSU on the network: problem 'dsu': {codes}")
 C.KEY, C.DSU_BIND = b"", "127.0.0.1"
 check(rx_security.harden()[0] is False, "folder hardening outside Windows / without administrator: refusal, no exception")
 

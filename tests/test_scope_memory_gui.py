@@ -4,7 +4,7 @@ every value of the per-pad tabs makes it through settings.json and back.
 import os, sys
 sys.path.insert(0, os.path.dirname(__file__))
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
-from rxenv import *                                              # noqa
+from rxenv import *
 from PySide6.QtCore import QSettings
 from PySide6.QtWidgets import QApplication, QWidget
 

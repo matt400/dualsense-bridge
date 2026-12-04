@@ -3,12 +3,12 @@ packets uniquely from several threads (no lock) and builds the same bytes as hea
     python3 tests/test_thread_safety.py receiver"""
 import json, os, sys, threading
 sys.path.insert(0, os.path.dirname(__file__))
-from rxenv import *                                              # noqa
+from rxenv import *
 import proto
 import fileio
 from proto import T_STATE, SeqFilter
 
-from chk import check, fails                                  # noqa: E402  (shared helper, tests/chk.py)
+from chk import check, fails
 
 
 # ---------- write_file: two parallel writes of the same file do not share a temporary file ----------

@@ -105,7 +105,7 @@ async def raw():
     await asyncio.sleep(0.02)
     assert any(t == T_STATE and v[0] == 130 for t, _i, v in sent), "state with the real position sent at once"
     await asyncio.sleep(1.05)
-    assert c.stick_dz == C.STICK_DZ and c.pad[0] == 128, "po czasie strefa martwa wraca sama"
+    assert c.stick_dz == C.STICK_DZ and c.pad[0] == 128, "the deadzone comes back by itself after the timeout"
     sender_control.on_command(0, CMD_RAW_STICKS, 200)
     assert c._raw_timer.when() - asyncio.get_running_loop().time() <= proto.RAW_STICKS_MAX_S + 0.1, "time limit"
     sender_control.on_command(0, CMD_RAW_STICKS, 0)
@@ -134,7 +134,7 @@ async def gyro_cal():
     res = [v for t, _i, v in sent if t == T_CALRES]
     assert [v[0] for v in res] == [CAL_RUNNING, CAL_OK, CAL_OK, CAL_OK], res
     assert res[1] == res[2] == res[3], "result 3x with the same values (UDP; the receiver drops repeats)"
-    st, flags, *rest = res[-1]
+    _st, flags, *rest = res[-1]
     assert flags & CALF_STORED and tuple(rest[:3]) == tuple(rest[3:6]) == (1200, -800, 300) and rest[6] > 0, res[-1]
     states = [v for t, _i, v in sent if t == T_STATE]
     assert states[0][14:17] == (1200, -800, 300), "during calibration the motion keeps flowing (chart in the window)"

@@ -7,7 +7,7 @@ import sender_config; sender_config.init(["127.0.0.1"])
 import sender_btadapter as BA
 from pathlib import Path
 
-from chk import check, fails                                  # noqa: E402  (shared helper, tests/chk.py)
+from chk import check, fails
 
 
 # ---------- btadapter: USB by path components ----------

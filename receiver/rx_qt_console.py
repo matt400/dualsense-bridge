@@ -304,7 +304,7 @@ class ConsoleSettings(SafetyTabs, VpadTab, HapticsTab, LightWolTabs, QDialog):
         from rx_qt_screens import screens
         owner = self.parent()
         cur = owner.screen_choice() if hasattr(owner, "screen_choice") else ""
-        items: list[tuple] = [("", _("Tam, gdzie okno było ostatnio"))]       # (key, label[, icon])
+        items: list[tuple[Any, ...]] = [("", _("Tam, gdzie okno było ostatnio"))]       # (key, label[, icon])
         for n, (key, sc) in enumerate(screens(), 1):
             g = sc.geometry()
             model = " ".join(x for x in (sc.manufacturer(), sc.model()) if x).strip()
@@ -497,7 +497,7 @@ class ConsoleSettings(SafetyTabs, VpadTab, HapticsTab, LightWolTabs, QDialog):
 
     def _load_master(self, m: MasterConfig) -> None:
         """Fill the Master tab from a MasterConfig; the pad list holds the identified pads and the configured one."""
-        items: list[tuple] = [("", _("— brak mastera (każdy pad może wszystko) —"))]     # (key, label[, icon])
+        items: list[tuple[Any, ...]] = [("", _("— brak mastera (każdy pad może wszystko) —"))]     # (key, label[, icon])
         known = {""}
         for i in range(C.NUM_PADS):
             key = S.profile_key(i)

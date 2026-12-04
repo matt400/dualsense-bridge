@@ -1,14 +1,14 @@
 """End to end over UDP with an HMAC key: both sides speak protocol v3 from the start, the pad state and a PC command work, and a
 recorded packet sent again does nothing.
     python3 tests/test_e2e_key.py receiver sender"""
-import asyncio, os, socket, sys, threading, time
+import asyncio, os, socket, sys, threading
 sys.path.insert(0, os.path.dirname(__file__))
 TX = sys.argv[2]
-from rxenv import *                              # noqa  (receiver: argv[1])
+from rxenv import *
 sys.path.insert(1, TX)
 sys.path.insert(1, TX + "/../common")
 from proto import CMD_POWER_OFF, VER3
-# --- receiver z kluczem na losowym porcie ---
+# --- receiver with a key on a random port ---
 N.send_peer = ORIG_SEND_PEER
 N.send_repeat = ORIG_SEND_REPEAT
 C.IN_PORT, C.KEY = 0, b"wspolny klucz"

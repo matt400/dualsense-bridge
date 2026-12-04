@@ -4,9 +4,9 @@ leaving the test in TV mode by holding ○ and from the pad (Options + Create, n
 import sys, os, time
 sys.path.insert(0, os.path.dirname(__file__))
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
-from rxenv import *                                              # noqa
+from rxenv import *
 import proto
-from PySide6.QtCore import QPointF, Qt
+from PySide6.QtCore import Qt
 from PySide6.QtTest import QTest
 from PySide6.QtWidgets import QApplication, QWidget
 
@@ -97,7 +97,7 @@ win.grab().save(os.path.join(SHOTS, "test_view.png"))
 feed(T_CLICK, 0, 0)
 ok("live: buttons and triggers (values) on the drawing, 2 fingers and the touchpad click, gyro °/s and accelerometer g, sticks")
 
-# ---------- drift: measurement -> proposal -> Zastosuj ----------
+# ---------- drift: measurement -> proposal -> "Zastosuj" (apply) ----------
 sent.clear()
 QTest.mouseClick(panel.measure, Qt.MouseButton.LeftButton); pump()
 assert panel.run is not None and not panel.measure.isEnabled() and cmds() == [(CMD_RAW_STICKS, D.RAW_S)] * 3

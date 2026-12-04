@@ -70,7 +70,8 @@ def move_focus(root: QWidget, forward: bool, scope: QWidget | None = None) -> QW
                 p = p.parentWidget()
             if sa is not None:
                 sa.ensureWidgetVisible(w, 20, 40)
-            return w
+            found: QWidget = w
+            return found
     return None
 
 

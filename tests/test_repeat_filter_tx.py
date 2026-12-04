@@ -11,7 +11,7 @@ import cfgspec
 import sender_net as net
 from proto import BT_CONNECT, BT_LIST, CFG_SET, CMD_GYRO_CAL, CMD_POWER_OFF, T_BTCMD, T_CFGSET, T_CMD, Codec, SeqFilter
 
-from chk import check, fails                                  # noqa: E402  (shared helper, tests/chk.py)
+from chk import check, fails
 from fakenet import PacketSock
 
 

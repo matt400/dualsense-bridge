@@ -12,7 +12,7 @@ import sender_events as E
 import sender_net as net
 import sender_update
 import sender_wol as W
-from proto import (BODY, E_NO_RECEIVER, E_WOL, E_WOL_FAIL, EV_ERROR, EV_INFO, KEY_BIT, PAD_KEYS, SCFG_EVENTS, SCFG_WOL,
+from proto import (E_NO_RECEIVER, E_WOL, E_WOL_FAIL, EV_ERROR, EV_INFO, KEY_BIT, PAD_KEYS, SCFG_EVENTS, SCFG_WOL,
                    T_BUILD3, T_EVENT, T_SCFG, Codec, mac_bytes, magic_packet)
 from sender_ctrl import Ctrl
 
@@ -41,7 +41,7 @@ E.flush(emit, t0 + 42)
 assert len(out) == 1 and out[0][0] == T_EVENT and out[0][1] == 1 and out[0][3:6] == (EV_INFO, E_WOL, 42), out
 E.flush(emit, t0 + 42)
 assert len(out) == 2 and out[0][2] == out[1][2] and E.pending() == 0, "SENDS times with the same number, then gone"
-for k in range(E.KEEP + 5):
+for _k in range(E.KEEP + 5):
     E.error(E_WOL_FAIL, 0, "e" * 200)
 assert E.pending() == E.KEEP and len(E._queue[0][5]) == E.ARG_MAX, "queue limited, argument cut"
 E.set_enabled(False); assert E.pending() == 0
@@ -84,7 +84,7 @@ for raw in (5, ["x"], "tekst", None):                     # valid JSON, but not 
     W.load(); assert W.cfg == W.WolCfg(enabled=True), raw
 ok("scfg: write to wol.json only on a change, loaded after a restart, bad values -> defaults")
 
-# ---------- adresy: ARP, broadcast sieci ----------
+# ---------- addresses: ARP, network broadcast ----------
 arp = os.path.join(TMP, "arp")
 open(arp, "w").write("IP address       HW type     Flags       HW address            Mask     Device\n"
                      "192.168.1.4      0x1         0x2         11:22:33:44:55:66     *        eth0\n"
@@ -153,7 +153,7 @@ E.set_enabled(False); E._queue.clear()
 ok("Wake-on-LAN without a network (the same error everywhere) = an error, not a success; a partial error = sent")
 
 
-# ---------- kombinacja na padzie ----------
+# ---------- the combination on the pad ----------
 class FakeCtrl:
     def __init__(self):
         self.idx, self.mask, self.wol_timer, self.pulses = 0, 0, None, []

@@ -14,7 +14,7 @@ from proto import BT_DEV_MAX
 import sender_padtype
 import sender_supervisor as sup
 
-from chk import check, fails                                  # noqa: E402  (shared helper, tests/chk.py)
+from chk import check, fails
 
 MAIN = threading.get_ident()
 SLOW_S = 0.3

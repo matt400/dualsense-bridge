@@ -8,10 +8,10 @@ import proto
 import sender_events as events
 import sender_report as RP
 import sender_rumble as R
-from proto import BODY, T_EVENT, T_PING, T_STATE, T_STATE2, T_TRIG3, TFX_CLICK, TFX_RES, TRIG2_OFF, Codec, cstr
+from proto import BODY, T_PING, T_STATE, T_STATE2, T_TRIG3, TFX_CLICK, TFX_RES, TRIG2_OFF, Codec, cstr
 
 TMP = tempfile.mkdtemp()
-from chk import check, fails                                  # noqa: E402  (shared helper, tests/chk.py)
+from chk import check, fails
 
 
 class Dev:
@@ -84,7 +84,7 @@ async def main():
     r.close()
     r = R.Rumble(2, Dev(), "hidraw", hidraw=(path2, True))
     R.os.write = gone
-    check(r.set_triggers(TRIG2_OFF[:8] + (1, 100, 40, 0)) is False and r.methods == (), "a trigger effect write error counts the same")
+    check(r.set_triggers((*TRIG2_OFF[:8], 1, 100, 40, 0)) is False and r.methods == (), "a trigger effect write error counts the same")
     R.os.write = real
     r.close()
 

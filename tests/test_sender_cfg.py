@@ -2,13 +2,13 @@
     python3 tests/test_sender_cfg.py receiver"""
 import json, os, sys, time
 sys.path.insert(0, os.path.dirname(__file__))
-from rxenv import *                                              # noqa
+from rxenv import *
 import cfgspec
 import rx_sender_cfg as SC
 import rx_settings
 from proto import (BODY, HEADER_LEN, CFG_ALL, CFG_GET, CFG_RESET, CFG_SET, CFGF_LAST, CFGF_REMOTE, CFGR_NO_KEY, CFGR_OK, CFGR_UNKNOWN, T_CFGSET, T_CFGVAL,
                    Codec)
-from chk import check, fails                                  # noqa: E402
+from chk import check, fails
 
 # ---------- settings.json: sekcja "sender" ----------
 path = os.path.join(TMP, "sender_settings.json")
@@ -79,7 +79,7 @@ SC.set_value("max_pads", 3); SC.request_all(); SC.reset("max_pads")
 check(not wire, "no key: nothing sent")
 tx, N.codec = codecs()
 
-# ---------- cfgval trafia do tabeli ----------
+# ---------- cfgval lands in the table ----------
 S.sender_cfg.clear(); S.sender_cfg_result = None
 gen = S.sender_cfg_gen
 cfgval("max_pads", 3, 2, remote=True)
@@ -101,7 +101,7 @@ watch = SC.Watch()
 watch.online()
 watch.tick(100.0)
 check(requests()[0][:2] == (CFG_GET, CFG_ALL), "sender online: read of every setting")
-for k, spec in enumerate(cfgspec.SPECS):
+for _k, spec in enumerate(cfgspec.SPECS):
     base = spec.choices[0] if spec.kind == cfgspec.KIND_CHOICE else (spec.lo if spec.kind != cfgspec.KIND_BOOL else True)
     cfgval(spec.key, base, base)
 check(SC.complete(), "after replies for every setting the read is complete")
@@ -125,7 +125,7 @@ for n in range(SC.MAX_TRIES + 2):
     watch.tick(400.0 + n * 10)
 wire.clear()
 watch.tick(900.0)
-check(not wire, "po MAX_TRIES koniec ponawiania")
+check(not wire, "retries stop after MAX_TRIES")
 S.sender_cfg.clear(); S.sender_cfg_result = None
 watch.online(); watch.tick(1000.0); wire.clear()
 S.sender_cfg_result = CFGR_NO_KEY

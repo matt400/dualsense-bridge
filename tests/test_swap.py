@@ -2,15 +2,14 @@
     python3 tests/test_swap.py receiver"""
 import json, os, sys, time, types
 sys.path.insert(0, os.path.dirname(__file__))
-from rxenv import *                                              # noqa
+from rxenv import *
 import rxenv
 import rx_vpad, rx_feedback as F, rx_master, rx_settings, rx_swap
 import rx_state as S
-from dataclasses import replace
 from proto import T_IDENT
 from rx_settings import MasterConfig, MouseConfig, Settings
 
-from chk import check, fails, wait_for                                  # noqa: E402  (shared helper, tests/chk.py)
+from chk import check, fails, wait_for
 
 
 PS, SQUARE, CROSS, TRIANGLE = 316, 308, 304, 307
@@ -66,8 +65,8 @@ check(any(m & BIT[CROSS] for m in reports[1]), "virtual pad 1 got the state of p
 
 # ---------- game feedback: the virtual pad's rumble goes to the physical pad that drives it ----------
 F.game(0, large=200, small=10)                       # the game rumbles player 0 = (after the swap) physical pad 1
-check((F.fb[1].large, F.fb[1].small) == (200, 10) and F.fb[0].large == 0, f"rumble gracza 0 -> pad 1: {F.fb[0].large}/{F.fb[1].large}")
-from proto import PK_DS4  # noqa: E402
+check((F.fb[1].large, F.fb[1].small) == (200, 10) and F.fb[0].large == 0, f"player 0 rumble -> pad 1: {F.fb[0].large}/{F.fb[1].large}")
+from proto import PK_DS4
 ds4, _kind = rx_vpad._hm_pad(rxenv.FakeHM(), 1, PK_DS4)    # the same through a HIDMaestro pad's output callback
 ds4.on_fb((77, 5), None)
 check(F.fb[0].large == 77, "the output report of virtual pad 1 -> pad 0")
@@ -78,7 +77,7 @@ ok, msg = rx_swap.toggle()
 check(ok and not rx_swap.active() and rx_swap.route(0) == 0, "calling again restores the players")
 check((F.fb[0].large, F.fb[1].large) == (20, 10), "the feedback state of the virtual pads swapped back")
 F.game(0, large=99)
-check(F.fb[0].large == 99, "po powrocie rumble gracza 0 idzie na pad 0")
+check(F.fb[0].large == 99, "after swapping back, player 0 rumble goes to pad 0")
 
 # ---------- the swap ends when a pad disconnects or joins ----------
 rx_swap.toggle()
@@ -94,7 +93,7 @@ check(not rx_swap.active(), "a pad signal loss (virtual detach) ends the swap")
 ident(1, B); state(1)
 rx_swap.toggle()
 S.want[2].clear()
-state(2)                                              # nowy, trzeci pad
+state(2)                                              # a new, third pad
 check(not rx_swap.active(), "a new pad ends the swap")
 N._on_bye(2)
 ident(1, B); state(1)
@@ -109,7 +108,7 @@ check(not S.states[0].mask & BIT[SQUARE], "square from the combo does not reach 
 check(wait_for(lambda: {(0, "action"), (1, "action")} <= set(pulses)), f"both pads get a confirmation: {pulses}")
 state(0); time.sleep(0.05)
 state(0, mask=BIT[PS]); state(0, mask=BIT[PS] | BIT[SQUARE])
-check(wait_for(lambda: not rx_swap.active()), "drugie PS + kwadrat przywraca graczy")
+check(wait_for(lambda: not rx_swap.active()), "a second PS + square restores the players")
 state(0)
 S.want[1].clear(); S.alive[1] = False
 pulses.clear()

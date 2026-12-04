@@ -43,7 +43,7 @@ import sys
 import threading
 import time
 from collections.abc import Callable, Sequence
-from typing import Any, Final, TypeAlias
+from typing import Any, Final, TypeAlias, cast
 
 from proto import TRIG_RAW_LEN
 import rx_winapi
@@ -328,7 +328,7 @@ def submit_delegate(clr: Any, ctrl_type: Any) -> Callable[[Any, Any, int], None]
         il.Emit(OpCodes.Callvirt, meth)
         il.Emit(OpCodes.Ret)
         fn = dm.CreateDelegate(clr.GetClrType(Action[ctrl_type, IntPtr, Int32]))
-        return getattr(fn, "Invoke", fn)
+        return cast("Callable[[Any, Any, int], None]", getattr(fn, "Invoke", fn))
     except HMError:
         raise
     except Exception as e:      # any reflection / IL error becomes a readable backend error
@@ -386,7 +386,7 @@ def memcopy_delegate(clr: Any) -> Callable[[Any, Any, int], int]:
         il.Emit(OpCodes.Ldloc, n)
         il.Emit(OpCodes.Ret)
         fn = dm.CreateDelegate(func_t)
-        return getattr(fn, "Invoke", fn)
+        return cast("Callable[[Any, Any, int], int]", getattr(fn, "Invoke", fn))
     except HMError:
         raise
     except Exception as e:      # any reflection / IL error becomes a readable backend error
@@ -548,7 +548,7 @@ def touch_delegate(clr: Any, ctrl_type: Any, contact_type: Any, buttons_type: An
     il.Emit(OpCodes.Callvirt, meth)
     il.Emit(OpCodes.Ret)
     fn = dm.CreateDelegate(clr.GetClrType(Action[ctrl_type, Array[contact_type], Int32, buttons_type]))
-    return getattr(fn, "Invoke", fn)
+    return cast("Callable[[Any, Any, int, Any], None]", getattr(fn, "Invoke", fn))
 
 
 def create_touchpad(backend: "Backend", index: int, vid: int, pid: int, contacts: int, width_mm: int, height_mm: int,
@@ -623,7 +623,7 @@ def mouse_delegate(clr: Any, ctrl_type: Any, state_type: Any) -> Callable[[Any, 
     il.Emit(OpCodes.Callvirt, meth)
     il.Emit(OpCodes.Ret)
     fn = dm.CreateDelegate(clr.GetClrType(Action[ctrl_type, state_type]))
-    return getattr(fn, "Invoke", fn)
+    return cast("Callable[[Any, Any], None]", getattr(fn, "Invoke", fn))
 
 
 def mouse_profile(vid: int, pid: int) -> Any:

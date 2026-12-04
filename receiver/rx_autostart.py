@@ -92,7 +92,7 @@ def _run_value() -> str | None:
     import winreg
     try:
         with winreg.OpenKey(winreg.HKEY_CURRENT_USER, RUN_KEY) as k:
-            return winreg.QueryValueEx(k, NAME)[0]
+            return str(winreg.QueryValueEx(k, NAME)[0])
     except OSError:
         return None
 

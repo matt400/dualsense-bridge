@@ -1,5 +1,5 @@
 """Sender: the battery of the device the sender runs on (sender_batt) and the build3 packet that carries it."""
-import os, sys, tempfile, time
+import os, sys, tempfile
 from unittest import mock
 sys.path.insert(0, sys.argv[1])
 sys.path.insert(1, sys.argv[1] + "/../common")

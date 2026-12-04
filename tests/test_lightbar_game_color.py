@@ -4,12 +4,12 @@ game rumble stayed after leaving the game and in menus (e.g. Forza Horizon) - th
     python3 tests/test_lightbar_game_color.py receiver"""
 import json, os, sys, time
 sys.path.insert(0, os.path.dirname(__file__))
-from rxenv import *                                              # noqa
+from rxenv import *
 import rx_events as ev
 import rx_settings as R
 from proto import T_IDENT
 
-from chk import check, fails                                  # noqa: E402  (shared helper, tests/chk.py)
+from chk import check, fails
 
 
 A = "aa:aa:aa:aa:aa:01"
@@ -47,8 +47,8 @@ S.game = "game.exe"
 F.game(0, rgb=(7, 8, 9))
 check(not F.fb[0].note, "further game colours without new entries")
 F.reset(0)
-check(not F.fb[0].note and not F.fb[0].has_rgb, "nowy wirtualny pad - od nowa")
-import rx_hm  # noqa: E402
+check(not F.fb[0].note and not F.fb[0].has_rgb, "a new virtual pad starts from scratch")
+import rx_hm
 _motors, rgb = rx_hm.parse_ds4_output(rx_hm.DS4_OUT_REPORT, [rx_hm.DS4_F_LIGHTBAR, 0, 0, 0, 0, 9, 9, 9])
 F.game(0, rgb=rgb)
 check(F.fb[0].note and (F.fb[0].r, F.fb[0].g, F.fb[0].b) == (9, 9, 9), "a DS4 output report (HIDMaestro): the game colour is marked too")
@@ -57,8 +57,8 @@ F.reset(0)
 # ---------- option write / read ----------
 path = os.path.join(TMP, "s12.json")
 R.save(R.Settings(lightbar=R.LightbarConfig(15, {A: R.PadLight("solid", "#ff00ff", True, game=False)})), path)
-check(json.load(open(path))["lightbar"]["pads"][A]["game"] is False, "game zapisane w settings.json")
-check(R.load(path).lightbar.pads[A].game is False, "game odczytane")
+check(json.load(open(path))["lightbar"]["pads"][A]["game"] is False, "game saved in settings.json")
+check(R.load(path).lightbar.pads[A].game is False, "game read back")
 json.dump({"lightbar": {"pads": {A: {"mode": "solid", "color": "#ff00ff"}}}}, open(path, "w"))
 check(R.load(path).lightbar.pads[A].game is True, "old file without game - the game can change the colour (as before)")
 

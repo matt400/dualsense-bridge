@@ -36,6 +36,7 @@ from rx_qt_panels import _vbox, scrolled
 from rx_qt_selftest import SelfTestBox
 from rx_qt_style import ACCENT, BORDER, DIM, FG, LINE, MUTED, OK, TRACK, WARN, px, set_prop
 from rx_qt_widgets import ConfirmButton, SegmentBar, button, label, section
+from rx_shape import unit
 
 CHART_S = 5.0
 AXES = (("X", "#ff6b6b"), ("Y", OK), ("Z", "#5b9bff"))
@@ -51,7 +52,7 @@ def _nice(v: float) -> float:
     if v <= 0:
         return 1.0
     k = 10 ** math.floor(math.log10(v))
-    return next(m * k for m in (1, 2, 5, 10) if m * k >= v)
+    return float(next(m * k for m in (1, 2, 5, 10) if m * k >= v))
 
 
 @functools.cache
@@ -181,7 +182,7 @@ class StickScope(QWidget):
 
     def set_pos(self, ls: Sequence[int], rs: Sequence[int]) -> None:
         """Set both stick positions (raw values -> unit range); the trail grows only when a position changed."""
-        pos = {"left": (D.unit(ls[0]), D.unit(ls[1])), "right": (D.unit(rs[0]), D.unit(rs[1]))}
+        pos = {"left": (unit(ls[0]), unit(ls[1])), "right": (unit(rs[0]), unit(rs[1]))}
         if pos != self.stick_pos:
             for k, v in pos.items():
                 self.trail[k].append(v)

@@ -57,9 +57,7 @@ async def bye():
     assert net.open_sock(asyncio.get_running_loop())
     t0 = time.monotonic()
     net.emit_repeat(T_BYE, 1)
-    got = []
-    for _ in range(3):
-        got.append((await asyncio.get_running_loop().sock_recv(rx, 64), time.monotonic() - t0))
+    got = [(await asyncio.get_running_loop().sock_recv(rx, 64), time.monotonic() - t0) for _ in range(3)]
     net.close_sock()
     return got
 

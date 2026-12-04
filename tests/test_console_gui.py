@@ -1,8 +1,8 @@
 """Console mode settings window: fields, audio device list (refresh, unavailable), button choice on the pad, test, save + restart."""
-import sys, os, time, json
+import sys, os, json
 sys.path.insert(0, os.path.dirname(__file__))
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
-from rxenv import *                                              # noqa
+from rxenv import *
 from PySide6.QtTest import QTest
 from PySide6.QtWidgets import QApplication
 
@@ -75,7 +75,7 @@ assert tests[-1].audio_tv == "LG TV (NVIDIA High Definition Audio)" and not dlg.
 assert not os.path.exists(C.CONSOLE_PATH), "the test saves nothing"
 ok("Test: uses the values from the window, saves nothing")
 
-# ---------- Zapisz: console.json + restart ----------
+# ---------- "Zapisz" (save): console.json + restart ----------
 S.restart = False; closed = []
 QApplication.instance().quit = lambda: closed.append(True)  # no event loop in the test
 dlg.set_button("cross"); dlg.tv.set_data("Speakers (Realtek)"); dlg.pc.set_data("Headphones (USB)")
@@ -96,7 +96,7 @@ assert rx_console.load(C.CONSOLE_PATH) == ConsoleConfig("cross", 500, "Speakers 
                                                         3840, 2160, 150, True, minimize=False,
                                                         minimize_target="desktop")
 S.restart = False
-ok("Zapisz: console.json zapisany, restart zlecony")
+ok("Zapisz: console.json written, restart requested")
 
 # ---------- cannot save: a message, no restart ----------
 dlg.present(); closed.clear()

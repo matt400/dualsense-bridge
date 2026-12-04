@@ -3,7 +3,7 @@
 import os, sys, time
 sys.path.insert(0, os.path.dirname(__file__))
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
-from rxenv import *                                              # noqa
+from rxenv import *
 from PySide6.QtWidgets import QApplication, QCheckBox, QDoubleSpinBox, QSpinBox
 import cfgspec
 import rx_qt_sendercfg as P
@@ -11,7 +11,7 @@ import rx_sender_cfg as SC
 import rx_settings
 from proto import Codec, CFGR_NO_KEY
 from rx_qt_widgets import Combo
-from chk import check, fails                                  # noqa: E402
+from chk import check, fails
 
 app = QApplication.instance() or QApplication([])
 wire = []

@@ -1,7 +1,7 @@
 """Reproductions of receiver critical-path bugs (review 2026-10-16) - every test passes AFTER the fixes."""
 import os, sys, threading, time
 sys.path.insert(0, os.path.dirname(__file__))
-from rxenv import *                                              # noqa
+from rxenv import *
 import rx_vpad, rx_master, rx_profiles as P, rx_testmode as TM
 from proto import T_BYE
 from rx_buttons import BUTTON_CODES
@@ -18,7 +18,7 @@ TM.set_active(True); P.block(0, True)
 try:
     state(0, mask=TM.ESCAPE_MASK, rt=200)
     err = None
-except Exception as e:
+except Exception as e:   # noqa: BLE001  (any exception is the failure checked below)
     err = e
 check(err is None, f"leaving the Test view with R2 pressed raises nothing: {err!r}")
 check(not TM.active and not S.states[0].blocked, "after the pad exit the slot is not locked (the game gets the inputs)")

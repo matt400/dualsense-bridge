@@ -2,7 +2,7 @@
 range measurement analysis (wizard), per-pad storage in padcal.json and hooking into profiles (also with stick swap and drift)."""
 import json, math, os, sys
 sys.path.insert(0, os.path.dirname(__file__))
-from rxenv import *                                              # noqa
+from rxenv import *
 import rx_access as A
 import rx_drift as D
 import rx_padcal
@@ -75,7 +75,7 @@ assert A.analyze_reach(circle(0.2), "right").status == "small"
 mixed = [(128, 128, byte(0.9 * math.cos(a)) if math.cos(a) > 0 else byte(0.6 * math.cos(a)), byte((0.9 if math.cos(a) > 0 else 0.6) * math.sin(a)))
          for a in (2 * math.pi * k / 240 for k in range(240))]
 assert 0.54 <= A.analyze_reach(mixed, "right").outer <= 0.60, "range = the weakest direction, so every direction reaches full"
-jerk = circle(0.72) + [(128, 128, 255, 128)]
+jerk = [*circle(0.72), (128, 128, 255, 128)]
 assert A.analyze_reach(jerk, "right").outer <= 0.70, "a single jerk does not spoil the result"
 assert A.analyze_reach([], "right").status == "small"
 ok("range analysis: weakest direction with a margin, full circle required, a jerk and an empty list have no effect")

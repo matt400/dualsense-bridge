@@ -3,7 +3,7 @@ the Lightbar and Wake-on-LAN tabs in Settings (save without a restart, address v
 import sys, os, json
 sys.path.insert(0, os.path.dirname(__file__))
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
-from rxenv import *                                              # noqa
+from rxenv import *
 from PySide6.QtTest import QTest
 from PySide6.QtWidgets import QApplication
 
@@ -148,7 +148,7 @@ hs.use_default.setChecked(True); pump()
 assert dlg._haptics_key == "*" and dlg.eq_preset.currentData() == "flat" and dlg._eq_values() == rx_eq.FLAT and len(dlg.eq_rows) == 5, \
     "flat by default"
 dlg.eq_preset.set_data("voice"); dlg.eq_preset.changed.emit("voice"); pump()
-assert dlg._eq_values() == rx_eq.PRESETS["voice"] and dlg.eq_rows[3].val.text() == "+5 dB", "preset ustawia suwaki"
+assert dlg._eq_values() == rx_eq.PRESETS["voice"] and dlg.eq_rows[3].val.text() == "+5 dB", "a preset sets the sliders"
 dlg.eq_rows[0].slider.setValue(3 - rx_eq.GAIN_DB[0]); pump()                 # low band at +3 dB: no longer a preset
 assert dlg._eq_values() == (3, -2, 3, 5, 1) and dlg.eq_preset.currentData() == "custom", "moving a slider = custom"
 dlg.eq_rows[0].slider.setValue(rx_eq.PRESETS["voice"][0] - rx_eq.GAIN_DB[0]); pump()

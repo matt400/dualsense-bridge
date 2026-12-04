@@ -2,12 +2,12 @@
     python3 tests/test_master_follow.py receiver"""
 import os, sys, time
 sys.path.insert(0, os.path.dirname(__file__))
-from rxenv import *                                              # noqa
+from rxenv import *
 import rx_console, rx_master, rx_settings
 from proto import T_BYE, T_IDENT, T_MOUSE
 from rx_settings import MasterConfig, MouseConfig, Settings
 
-from chk import check, fails, wait_for                                  # noqa: E402  (shared helper, tests/chk.py)
+from chk import check, fails
 
 
 # ---------- master: "close game" closes the window it checked ----------
@@ -52,7 +52,7 @@ c = rx_console.Console(rx_console.ConsoleConfig())
 applied = []
 c._apply = lambda on, *a, **k: applied.append(on)
 c._auto_on(1)                                       # a queued job for a slot where the master no longer is
-check(applied == [], "auto-ON z kolejki sprawdza mastera w chwili wykonania")
+check(applied == [], "a queued auto-ON checks the master when it runs")
 rx_settings.apply(rx_settings.defaults())
 feed(T_BYE, 1)
 
@@ -61,8 +61,8 @@ try:
     from PySide6.QtWidgets import QApplication
     app = QApplication.instance() or QApplication([])
     import rx_qt_console
-except Exception as e:
-    print(f"SKIP master w otwartych Ustawieniach ({e!r})")
+except Exception as e:   # noqa: BLE001  (a skip: no PySide6 / no display)
+    print(f"SKIP master with the Settings window open ({e!r})")
 else:
     MA, MB = "aa:aa:aa:aa:aa:31", "bb:bb:bb:bb:bb:32"
     C.SETTINGS_PATH = os.path.join(TMP, "settings_master.json")
@@ -88,9 +88,9 @@ rx_master.set_master(1, save=False)                       # crown on the card of
 check(S.mouse_mode[:2] == [False, True], f"master = pad 2 -> its touchpad is the mouse, pad 1 is DS4 touch: {S.mouse_mode[:2]}")
 calls.clear()
 feed(T_MOUSE, 1, 30, 0, 0)
-check(any(c[0] == "m" for c in calls), "ruch na touchpadzie mastera rusza kursorem")
+check(any(c[0] == "m" for c in calls), "motion on the master's touchpad moves the cursor")
 rx_master.set_master(0, save=False)
-check(S.mouse_mode[:2] == [True, False], "master z powrotem na pad 1 -> mysz wraca")
+check(S.mouse_mode[:2] == [True, False], "master back on pad 1 -> the mouse comes back")
 rx_master.set_master(None, save=False)
 check(S.mouse_mode[:2] == [True, False], "no master -> mouse_pads")
 rx_master.set_master(1, save=False)

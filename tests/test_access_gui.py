@@ -4,7 +4,7 @@ clearing and switching pads."""
 import math, os, sys
 sys.path.insert(0, os.path.dirname(__file__))
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
-from rxenv import *                                              # noqa
+from rxenv import *
 import proto
 from PySide6.QtCore import Qt
 from PySide6.QtTest import QTest
@@ -75,7 +75,7 @@ ap.which.setCurrentIndex(0); ap.which.activated.emit(0)
 assert ap.stick == "right" and ap.sl["outer"].value() == 70
 ok("panel: sliders save with a delay, the switch turns the effect on, range ring on the preview, sticks independent")
 
-# ---------- kreator ----------
+# ---------- wizard ----------
 sent.clear()
 ap.choice.set_data("right")
 QTest.mouseClick(ap.start, Qt.MouseButton.LeftButton); pump()
@@ -88,7 +88,7 @@ assert ap.wiz is None and not ap.bar.isVisible() and ap.start.text() == "Dostosu
 cfg = P.access(0)
 assert cfg["on"] is True and 0.55 <= cfg["right"]["outer"] <= 0.6 and cfg["right"]["dz"] >= D.MIN_DZ, cfg
 assert "✓" in ap.msg.text() and "Prawa gałka" in ap.msg.text() and cmds()[-1] == (CMD_RAW_STICKS, 0)
-assert ap.sl["outer"].value() == round(cfg["right"]["outer"] * 100) and ap.restore.isEnabled(), "propozycja w suwakach"
+assert ap.sl["outer"].value() == round(cfg["right"]["outer"] * 100) and ap.restore.isEnabled(), "the proposal shown on the sliders"
 assert cfg["left"]["dz"] == 0.08, "wizard for the right stick does not touch the left one"
 proposal = ap.sl["outer"].value()
 ap.sl["outer"].slider.setValue(50); pump(450)                       # manual change after the wizard

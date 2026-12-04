@@ -256,7 +256,8 @@ class SliderRow(QWidget):
 
     def value(self) -> float:
         """The current value in display units (lo + position * step)."""
-        return self.lo + self.slider.value() * self.step
+        v: float = self.lo + self.slider.value() * self.step
+        return v
 
     def set(self, v: float) -> None:
         """Set the value without emitting `changed` and refresh the label."""
@@ -528,11 +529,13 @@ class SideTabs(QWidget):
 
     def tabText(self, i: int) -> str:
         """The caption of tab `i`."""
-        return self._buttons[i].text()
+        text: str = self._buttons[i].text()
+        return text
 
     def tabIcon(self, i: int) -> QIcon:
         """The icon of tab `i`."""
-        return self._buttons[i].icon()
+        icon: QIcon = self._buttons[i].icon()
+        return icon
 
 
 class CornerFrame(QFrame):

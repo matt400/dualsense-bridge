@@ -16,7 +16,7 @@ import sender_state as state
 import sender_streams as streams
 import sender_supervisor as sup
 
-from chk import check, fails                                  # noqa: E402  (shared helper, tests/chk.py)
+from chk import check, fails
 
 
 class Dev:

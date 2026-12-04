@@ -4,14 +4,14 @@ when the window is hidden; opening it again starts the refresh again.
 import os, sys
 sys.path.insert(0, os.path.dirname(__file__))
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
-from rxenv import *                                              # noqa
+from rxenv import *
 from PySide6.QtTest import QTest
 
 C.cfg["tray"] = False
 C.CONSOLE_PATH = os.path.join(TMP, "console.json")
 import rx_audio, rx_console, rx_qt
 from rx_console import Console, ConsoleConfig
-from chk import check, fails                                  # noqa: E402
+from chk import check, fails
 
 rx_audio.list_outputs = lambda: [("1", "Speakers")]
 rx_console.ctl = Console(ConsoleConfig())

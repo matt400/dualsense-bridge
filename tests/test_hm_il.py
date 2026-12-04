@@ -50,8 +50,8 @@ assert got == [24] and bytes(scratch[:24]) == data[4:28], got
 print("OK  called from .NET as an event delegate")
 
 # an output packet: HMOutputPacket is a struct whose Data field is the ReadOnlyMemory<byte>; RawPad._read copies it in one call
-import types  # noqa: E402
-from System import ValueTuple  # noqa: E402
+import types
+from System import ValueTuple
 out = bytearray(rx_hm.OUT_CAP)
 out_view = (ctypes.c_char * rx_hm.OUT_CAP).from_buffer(out)
 pad = types.SimpleNamespace(_copy=copy, _out_ptr=IntPtr(ctypes.addressof(out_view)), _out_mv=memoryview(out))
@@ -71,10 +71,10 @@ if not dll:
 dll = os.path.abspath(dll)
 sys.path.append(os.path.dirname(dll))
 clr.AddReference(dll)
-from HIDMaestro import HMAxis, HMButton, HMContext, HMController, HMHat, HMMouseButtons, HMTouchContact  # noqa: E402
-from System import Single  # noqa: E402
-from System.Collections.Generic import Dictionary  # noqa: E402
-import rx_report, rx_state, rx_xbox  # noqa: E402
+from HIDMaestro import HMAxis, HMButton, HMContext, HMController, HMHat, HMMouseButtons, HMTouchContact
+from System import Single
+from System.Collections.Generic import Dictionary
+import rx_report, rx_xbox
 
 ctx = HMContext()
 ctx.LoadDefaultProfiles()
@@ -100,8 +100,8 @@ assert [str(k) for k in keys] == ["X", "Y", "Rx", "Ry", "Vx", "Vy"], [str(k) for
 fill, submit = rx_hm.state_delegates(clr, HMController, keys)
 print("OK  SubmitRawReport / SubmitTouch / SubmitState delegates bind; Xbox 360 axis keys", [str(k) for k in keys])
 
-from rx_buttons import BIT  # noqa: E402
-from rx_padstate import PadState  # noqa: E402
+from rx_buttons import BIT
+from rx_padstate import PadState
 s = PadState(lx=0, ly=255, rx=128, ry=64, lt=255, rt=0, hx=1, hy=-1, mask=BIT[304] | BIT[307] | BIT[316])   # cross, triangle, PS
 block = rx_xbox.build_state(s, 0, False)
 bview = (ctypes.c_char * len(block)).from_buffer(block)
@@ -115,7 +115,7 @@ assert st.Axes is not None and int(axes.Count) == 6
 print("OK  SubmitState fill: axes, buttons, hat")
 
 # the constants rx_xbox / rx_hm hardcode (so the hot path needs no .NET lookups) are the DLL's own enum values
-from HIDMaestro import HMOutputSource  # noqa: E402
+from HIDMaestro import HMOutputSource
 names = {"HM_A": "A", "HM_B": "B", "HM_X": "X", "HM_Y": "Y", "HM_LB": "LeftBumper", "HM_RB": "RightBumper", "HM_BACK": "Back",
          "HM_START": "Start", "HM_LS": "LeftStick", "HM_RS": "RightStick", "HM_GUIDE": "Guide"}
 bad = {k: (getattr(rx_xbox, k), int(getattr(HMButton, v))) for k, v in names.items() if getattr(rx_xbox, k) != int(getattr(HMButton, v))}
@@ -124,7 +124,7 @@ octants = {(0, 0): "None", (0, -1): "North", (1, -1): "NorthEast", (1, 0): "East
            (-1, 1): "SouthWest", (-1, 0): "West", (-1, -1): "NorthWest"}
 bad = {d: rx_xbox.HM_HAT[d] for d, v in octants.items() if rx_xbox.HM_HAT[d] != int(getattr(HMHat, v))}
 assert not bad, bad
-assert (rx_hm.HID_OUTPUT, rx_hm.XINPUT_OUTPUT) == (int(HMOutputSource.HidOutput), int(HMOutputSource.XInput))
+assert (int(HMOutputSource.HidOutput), int(HMOutputSource.XInput)) == (rx_hm.HID_OUTPUT, rx_hm.XINPUT_OUTPUT)
 print("OK  HMButton / HMHat / HMOutputSource values match rx_xbox and rx_hm")
 try:
     submit(None, IntPtr(ctypes.addressof(bview)), axes)
@@ -135,11 +135,11 @@ else:
 print("OK  SubmitState delegate runs up to the call")
 
 # the HID mouse (rx_hidmouse): its profile builds, its buttons are the DLL's bits, a report fills HMMouseState
-import rx_hidmouse  # noqa: E402
-from HIDMaestro import HMMouseState  # noqa: E402
+import rx_hidmouse
+from HIDMaestro import HMMouseState
 mp = rx_hm.mouse_profile(rx_hidmouse.VID, rx_hidmouse.PID)
 assert (int(mp.VendorId), int(mp.ProductId)) == (rx_hidmouse.VID, rx_hidmouse.PID), (mp.VendorId, mp.ProductId)
-assert (rx_hidmouse.LEFT, rx_hidmouse.RIGHT) == (int(HMMouseButtons.Left), int(HMMouseButtons.Right))
+assert (int(HMMouseButtons.Left), int(HMMouseButtons.Right)) == (rx_hidmouse.LEFT, rx_hidmouse.RIGHT)
 ms = HMMouseState()
 ms.X, ms.Y, ms.Wheel, ms.Pan, ms.Buttons = -300, 7, 1, -2, HMMouseButtons(rx_hidmouse.LEFT)
 assert (int(ms.X), int(ms.Y), int(ms.Wheel), int(ms.Pan), int(ms.Buttons)) == (-300, 7, 1, -2, 1)

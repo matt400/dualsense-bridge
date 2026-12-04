@@ -1,7 +1,7 @@
 """Master pad (rx_master), settings (rx_settings) and touchpad click stabilization (rx_mouse)."""
 import json, os, sys, time
 sys.path.insert(0, os.path.dirname(__file__))
-from rxenv import *                                              # noqa
+from rxenv import *
 import rxenv
 import rx_console, rx_master, rx_settings
 from proto import T_CLICK, T_IDENT, T_MOUSE
@@ -48,7 +48,7 @@ open(path, "w").write("{zepsuty")
 check(rx_settings.load(path) == rx_settings.defaults(), "damaged file -> defaults")
 ok("settings.json: defaults, fixes, atomic write")
 
-# ---------- uprawnienia ----------
+# ---------- permissions ----------
 settings(pad="")
 check(all(rx_master.allowed(i, f) for i in (0, 1) for f in rx_settings.MASTER_FEATURES), "without a master everyone can do everything")
 settings(pad=A, only_master=("console", "ps_game"))
@@ -72,7 +72,7 @@ rx_console._display = lambda mode: calls.append(mode)
 rx_console._audio = rx_console._toast = lambda *a: None
 c = Console(ConsoleConfig(toggle_button="r2", auto_on_master=False)); c.start(); rx_console.ctl = c
 wait_for(lambda: calls); calls.clear(); pulses.clear()
-for i in (1, 1):
+for _i in (1, 1):
     state(1, rt=255); time.sleep(0.03); state(1); time.sleep(0.03)
 time.sleep(0.3)
 check(not c.on and (1, "denied") in pulses, f"pad 1 (not master): double R2 switches nothing, a red flash: {pulses}")
@@ -103,15 +103,15 @@ check(wait_for(lambda: S.states[1].mask & BIT[PS], 0.5), "PS not restricted -> w
 time.sleep(0.2)
 ok("enforcement: console mode, PS to the game, PS + Share, PS + touchpad")
 
-# ---------- akcje PS + przycisk ----------
+# ---------- PS + button actions ----------
 rx_master.HOLD_S = 0.15
 settings(pad=A, only_master=("actions",), actions={"pause": "options", "close_game": "triangle", "sleep": "", "shutdown": "cross"})
 rxenv.calls.clear(); actions.clear()
 state(0, mask=BIT[PS]); state(0, mask=BIT[PS] | BIT[OPT])
-check(wait_for(lambda: ("k", W.VK_ESCAPE) in rxenv.calls), "PS + Options -> Esc (pauza)")
+check(wait_for(lambda: ("k", W.VK_ESCAPE) in rxenv.calls), "PS + Options -> Esc (pause)")
 check(not S.states[0].mask & BIT[OPT], "Options from the combo does not reach the game")
 state(0, mask=BIT[OPT]); time.sleep(0.2)
-check(not S.states[0].mask & BIT[OPT], "puszczony PS, trzymany Options dalej zablokowany do puszczenia")
+check(not S.states[0].mask & BIT[OPT], "PS released, a held Options stays blocked until released")
 check(not S.states[0].mask & BIT[PS], "PS used in a combo does not reach the game on release")
 state(0); state(0, mask=BIT[OPT])
 check(S.states[0].mask & BIT[OPT], "after release Options works normally again")
@@ -168,7 +168,7 @@ ok("master takeover: PS + R3, save, can be disabled")
 rx_settings.apply(Settings(MouseConfig(sens=1.0, click_freeze_ms=100, click_rewind_ms=80, drag_threshold=30), MasterConfig()))
 check(M.sens == [1.0] * C.NUM_PADS, "the sensitivity slider sets every pad")
 S.mouse_mode[0] = True; M.reset(0); rxenv.calls.clear()
-feed(T_MOUSE, 0, 50, 0, 0)                       # dawny ruch - poza oknem cofania
+feed(T_MOUSE, 0, 50, 0, 0)                       # old motion - outside the rewind window
 time.sleep(0.12)
 feed(T_MOUSE, 0, 3, 1, 0); feed(T_MOUSE, 0, 2, -1, 0)     # finger pressing down right before the click
 rxenv.calls.clear()
@@ -178,7 +178,7 @@ check(moves == [("m", M.MOVE, -2, 1, 0), ("m", M.MOVE, -3, -1, 0)], f"undoing th
 check(rxenv.calls[-1] == ("m", M.LDOWN, 0, 0, 0), "then the left button down")
 rxenv.calls.clear()
 feed(T_MOUSE, 0, 4, 4, 0)
-check(not rxenv.calls, "w czasie freeze ruch pomijany")
+check(not rxenv.calls, "motion is skipped during freeze")
 time.sleep(0.11)
 feed(T_MOUSE, 0, 10, 5, 0)
 check(not rxenv.calls, "click held: a small move below the drag threshold does not move the cursor")
@@ -187,7 +187,7 @@ check(rxenv.calls and rxenv.calls[-1][:2] == ("m", M.MOVE), f"past the threshold
 rxenv.calls.clear()
 feed(T_CLICK, 0, 0)
 feed(T_MOUSE, 0, 5, 5, 0)
-check(rxenv.calls == [("m", M.LUP, 0, 0, 0)], f"puszczenie: LUP i freeze: {rxenv.calls}")
+check(rxenv.calls == [("m", M.LUP, 0, 0, 0)], f"release: LUP and freeze: {rxenv.calls}")
 time.sleep(0.11); rxenv.calls.clear()
 feed(T_MOUSE, 0, 5, 5, 0)
 check(rxenv.calls == [("m", M.MOVE, 5, 5, 0)], "after the freeze a normal move")

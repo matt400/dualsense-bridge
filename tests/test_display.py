@@ -4,8 +4,8 @@ import types
 
 sys.path.insert(0, sys.argv[1])
 sys.path.insert(1, sys.argv[1] + "/../common")
-import rx_display as D  # noqa: E402
-import rx_gamebar as G  # noqa: E402
+import rx_display as D
+import rx_gamebar as G
 
 from chk import check, fails, raises
 
@@ -179,10 +179,10 @@ try:
     import rx_qt_style as ST
 except ImportError:
     ST = None
-    print("SKIP  styl (brak PySide6)")
+    print("SKIP  style (no PySide6)")
 css = ST.qss() if ST else ""
 armed = [ln for ln in css.split("}") if 'armed="true"' in ln and "background" in ln and ":hover" not in ln]
-check(not ST or armed and all("color: #ffffff" in ln for ln in armed) and all(ST.BG not in ln for ln in armed),
+check(not ST or (armed and all("color: #ffffff" in ln for ln in armed) and all(ST.BG not in ln for ln in armed)),
       "the 'are you sure?' button (Aktualizować?) - white text, not black")
 
 print("RESULT:", "OK" if not fails else f"{len(fails)} failures")

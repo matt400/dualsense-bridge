@@ -5,12 +5,12 @@ waiting for "both plugged") saw a plugged slot without a pad (test_vpad failed n
     python3 tests/test_vpad_publish_order.py receiver"""
 import os, sys
 sys.path.insert(0, os.path.dirname(__file__))
-from rxenv import *                                              # noqa
+from rxenv import *
 import rx_vpad
 import rx_state as S
 from rx_report import build_ds5_report
 
-from chk import check, fails                                  # noqa: E402  (shared helper, tests/chk.py)
+from chk import check, fails
 
 seen = []
 

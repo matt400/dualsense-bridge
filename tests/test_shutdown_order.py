@@ -3,14 +3,14 @@ Every step is replaced by a recorder, so the test checks the real call order, no
     python3 tests/test_shutdown_order.py receiver"""
 import os, sys, types
 sys.path.insert(0, os.path.dirname(__file__))
-from rxenv import *                                              # noqa
+from rxenv import *
 import receiver_controller as RC
 import rx_console, rx_dsu, rx_haptics, rx_winapi
 import rx_feedback as F
 import rx_net as N
 import rx_state as S
 
-from chk import check, fails                                  # noqa: E402  (shared helper, tests/chk.py)
+from chk import check, fails
 
 log: list[str] = []
 rec = lambda name: (lambda *a, **k: log.append(name))

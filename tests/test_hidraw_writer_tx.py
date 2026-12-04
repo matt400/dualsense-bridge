@@ -10,7 +10,7 @@ import sender_rumble as R
 from sender_haptics import REPORT_LEN, Report32
 
 TMP = tempfile.mkdtemp()
-from chk import check, fails                                  # noqa: E402  (shared helper, tests/chk.py)
+from chk import check, fails
 
 
 class Dev:

@@ -7,7 +7,7 @@ import sender_config; sender_config.init(["127.0.0.1"])
 from evdev import ecodes as ec
 
 TMP = tempfile.mkdtemp()
-from chk import check, fails                                  # noqa: E402  (shared helper, tests/chk.py)
+from chk import check, fails
 
 
 # losing only the motion / touchpad device: the receiver must not stay with the last gyro or a resting finger

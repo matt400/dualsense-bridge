@@ -4,12 +4,12 @@ over a fake controller, the choice of the virtual pad, the placeholder keeping t
 import ctypes, os, sys, types
 from dataclasses import replace
 sys.path.insert(0, os.path.dirname(__file__))
-from rxenv import *                                              # noqa
+from rxenv import *
 import rx_vpad, rx_hm, rx_report, rx_settings, rx_xbox
 import rx_state as S
 from proto import PF_MOTION, PF_RUMBLE, PK_DS4, PK_DUALSENSE, PK_OTHER, PK_XBOX
 
-from chk import check, raises                                 # noqa: E402
+from chk import check, raises
 
 
 def vpad(**kw):
@@ -118,8 +118,8 @@ pad.close()
 check(ctrl.disposed and not ctrl.OutputReceived.handlers, "DS4: close unsubscribes and disposes")
 
 # the whole way back: a game's DS4 output report -> the slot's feedback -> what goes to the sender
-import time  # noqa: E402
-import rx_feedback as F  # noqa: E402
+import time
+import rx_feedback as F
 ctrl2 = Ctrl()
 quiet = types.SimpleNamespace(IntPtr=int, submit_fn=lambda c, p, n: None, mem_copy=mem_copy)
 ds4_backend = types.SimpleNamespace(create_ds4=lambda slot, on_fb: rx_hm.DS4Pad(quiet, ctrl2, on_fb))
@@ -200,7 +200,7 @@ for kind, label, made in cases:
 check(all(lbl in rx_vpad.LABELS for _k, lbl, _m in cases), "every kind has a label for the window")
 S.pad_kind[0] = (PK_DS4, PF_MOTION)
 pad, _label = rx_vpad.create_pad(0)
-import rx_feedback as F                                               # noqa: E402
+import rx_feedback as F
 F.reset(0)
 pad.on_fb((180, 20), (5, 6, 7))
 check((F.fb[0].large, F.fb[0].small) == (180, 20), "the DS4's rumble reaches the game feedback of its slot")

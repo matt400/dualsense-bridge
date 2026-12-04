@@ -30,7 +30,7 @@ def init(argv=None):
     C = _init(argv); C.IN_PORT = 25105; C.DSU_PORT = 26899; C.CONSOLE_PATH = os.path.join(tmp, "console.json")
     return C
 rx_config.init = init
-import rx_console, rx_winapi, rx_net, rx_dsu, rx_state as S
+import rx_console, rx_winapi, rx_state as S
 rx_console._display = lambda m: None; rx_console._audio = lambda n: None; rx_console._toast = lambda *a: None
 rx_winapi.release_single_instance = lambda: EVENTS.append("release_mutex")
 state_at_relaunch = {}
@@ -49,7 +49,7 @@ t = threading.Thread(target=receiver_controller.main, name="main", daemon=True);
 time.sleep(1.0)
 from proto import Codec, T_STATE
 c = Codec(); s = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
-for k in range(10):
+for _k in range(10):
     s.sendto(c.pack(T_STATE, 0, 200, 128, 0, 128, 128, 0, 0, 0, 1, 77, 0, 0, 0, 8192, 0, 0, 0), ("127.0.0.1", 25105)); time.sleep(0.02)
 time.sleep(0.3)
 assert S.plugged[0], "the virtual pad should be attached"

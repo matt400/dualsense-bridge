@@ -69,7 +69,7 @@ class Handler(Protocol):
         """Handle one event; ``sec`` / ``usec`` are the kernel timestamp (CLOCK_MONOTONIC, 0 = unknown)."""
 
 
-def _use_monotonic_clock(dev: InputDevice) -> bool:
+def _use_monotonic_clock(dev: InputDevice[str]) -> bool:
     """Ask the kernel to stamp this client's events with CLOCK_MONOTONIC instead of CLOCK_REALTIME.
 
     The clock is per open descriptor (EVIOCSCLOCKID), so nobody else reading the device is affected. A monotonic stamp
@@ -87,7 +87,7 @@ def _use_monotonic_clock(dev: InputDevice) -> bool:
     return True
 
 
-async def pump(dev: InputDevice, handler: Handler) -> None:
+async def pump(dev: InputDevice[str], handler: Handler) -> None:
     """Feed every event of ``dev`` to ``handler`` until the device goes away.
 
     python-evdev's ``async_read_loop()`` is convenient, but on this path it is expensive: it creates a Future for every

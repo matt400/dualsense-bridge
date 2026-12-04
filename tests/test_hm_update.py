@@ -3,14 +3,14 @@ entries), versions in separate folders, the pin file with SHA-256 of every file,
     python3 tests/test_hm_update.py receiver"""
 import hashlib, io, json, os, sys, tempfile, time, zipfile
 sys.path.insert(0, os.path.dirname(__file__))
-from rxenv import *                                              # noqa
+from rxenv import *
 import rx_hm, rx_hm_update as U
 
 REAL_PIN = (U.PINNED_TAG, dict(U.PINNED_SHA256))
 REAL_MIN = rx_hm.MIN_VERSION
 rx_hm.MIN_VERSION = (1, 0, 0)                  # the download / rollback cases below use small v1.x tags; the real floor is checked at the end
 
-from chk import check, fails, ok, raises                      # noqa: E402  (shared helper, tests/chk.py)
+from chk import check, fails, ok, raises
 
 sha = lambda b: hashlib.sha256(b).hexdigest()
 
@@ -275,7 +275,7 @@ try:
         RC.elevate()
         check(False, "no administrator: exit after starting through UAC")
     except SystemExit as e:
-        check(e.code == 0 and ran and ran[-1][-2:] == ["--autostart", "on"], f"UAC z tymi samymi argumentami: {ran}")
+        check(e.code == 0 and ran and ran[-1][-2:] == ["--autostart", "on"], f"UAC with the same arguments: {ran}")
     rx_winapi.relaunch_admin = lambda cmd: False
     RC.elevate()
     ok("refused in UAC: the receiver keeps running")

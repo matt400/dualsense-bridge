@@ -4,14 +4,14 @@ they stay on a program change, released when the program that set them closes, a
     python3 tests/test_gametrig.py receiver"""
 import os, sys
 sys.path.insert(0, os.path.dirname(__file__))
-from rxenv import *                                              # noqa  (Windows stubs, TMP, store, sent)
+from rxenv import *
 import rx_events as ev
 import rx_games
 import rx_settings
 from dataclasses import replace
 import proto
 from proto import (BODY, TRIG_RAW_LEN, RFX_ON, T_TRIG3, TFX_OFF, TFX_RES, TRG3_L2, TRG3_R2,
-                   TRIG2_OFF, Codec)
+                   Codec)
 from rx_buttons import normalize_profile
 
 from chk import ok

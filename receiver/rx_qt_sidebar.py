@@ -62,7 +62,8 @@ class SideMenu(QFrame):
         """Height of everything but the buttons (margins, spacing, separators), whatever size the buttons have now."""
         if not self.buttons:
             return 0
-        return self.lay.sizeHint().height() - len(self.buttons) * self.buttons[0].height()
+        overhead: int = self.lay.sizeHint().height() - len(self.buttons) * self.buttons[0].height()
+        return overhead
 
     def minimumSizeHint(self) -> QSize:
         """The smallest column: the buttons at MIN_BUTTON, so a short screen (a TV at 200 %) does not force a tall window."""

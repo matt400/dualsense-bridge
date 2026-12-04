@@ -2,9 +2,9 @@
     python3 tests/test_feedback_wakeups.py receiver"""
 import os, sys
 sys.path.insert(0, os.path.dirname(__file__))
-from rxenv import *                                              # noqa
+from rxenv import *
 
-from chk import check, fails                                  # noqa: E402  (shared helper, tests/chk.py)
+from chk import check, fails
 
 
 # feedback: a repeated game report does not wake the thread, a change does

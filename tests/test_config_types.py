@@ -28,17 +28,17 @@ for key, bad in (("in_port", '"abc"'), ("dsu_port", "nan"), ("pads", '""'), ("pa
     except Exception as e:                                       # noqa: BLE001
         check(False, f"{key} = {bad} does not raise (got {e!r})")
         continue
-    check(c.NUM_PADS == D["pads"] and c.IN_PORT == D["in_port"] and c.STALE_S == D["stale_s"] and c.MOUSE_PADS == set(D["mouse_pads"]),
+    check(D["pads"] == c.NUM_PADS and D["in_port"] == c.IN_PORT and D["stale_s"] == c.STALE_S and set(D["mouse_pads"]) == c.MOUSE_PADS,
           f"{key} = {bad}: the defaults are used")
 
 c = load("pads = 3\nstale_s = 1\nmouse_sens = 0.25\ngyro_sign = [1, -1, 1]\nscroll_natural = true\nlow_batt = 20\nmouse_pads = [0, 1]\n")
 check(c.NUM_PADS == 3 and c.STALE_S == 1 and c.MOUSE_SENS == 0.25 and c.GYRO_SIGN == (1, -1, 1) and c.SCROLL_NATURAL and c.LOW_BATT == 20
-      and c.MOUSE_PADS == {0, 1}, "valid values pass unchanged")
+      and {0, 1} == c.MOUSE_PADS, "valid values pass unchanged")
 c = load('in_port = "5006"\nkey = 1234\nidle_lightbar = [1, 2]\n')
 check(c.IN_PORT == 5006 and c.KEY == b"1234" and c.IDLE_RGB == (1, 2, 0), "a number in quotes, a numeric key and a short colour list still pass")
 c = load("gyro_res = 0\n")
-check(c.GYRO_RES == D["gyro_res"], "gyro_res = 0 (a divisor) falls back to the default")
+check(D["gyro_res"] == c.GYRO_RES, "gyro_res = 0 (a divisor) falls back to the default")
 c = load("gyro_sign = [1, 1]\n")
-check(c.GYRO_SIGN == tuple(D["gyro_sign"]), "a sign list of the wrong length falls back to the default")
+check(tuple(D["gyro_sign"]) == c.GYRO_SIGN, "a sign list of the wrong length falls back to the default")
 
 sys.exit(1 if fails else 0)

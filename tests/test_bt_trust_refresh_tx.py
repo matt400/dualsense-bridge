@@ -13,7 +13,7 @@ import sender_ctrl
 import sender_net as net
 from proto import BTD_PAD, BTD_PAIRED, BTD_TRUSTED
 
-from chk import check, fails                                  # noqa: E402  (shared helper, tests/chk.py)
+from chk import check, fails
 
 out = []
 net.emit = sender_ctrl.net.emit = lambda t, i, *v: out.append((t, v))

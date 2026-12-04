@@ -2,7 +2,7 @@
 from the pad profile in a game profile, the trig3 packet, the master feature "triggers", the editor."""
 import os, sys
 sys.path.insert(0, os.path.dirname(__file__))
-from rxenv import *                                              # noqa  (Windows stubs, TMP, store, sent)
+from rxenv import *
 import rx_net
 import rx_settings
 import rx_status as ST

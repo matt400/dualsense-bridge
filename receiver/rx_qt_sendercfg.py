@@ -216,11 +216,11 @@ class _Row:
         """The value shown in the control."""
         c = self.control
         if isinstance(c, QCheckBox):
-            return c.isChecked()
+            return bool(c.isChecked())
         if isinstance(c, Combo):
             return str(c.currentData())
         if isinstance(c, QSpinBox):
-            return c.value()
+            return int(c.value())
         assert isinstance(c, QDoubleSpinBox)
         return round(c.value(), self.info.decimals)
 

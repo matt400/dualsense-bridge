@@ -31,10 +31,10 @@ o = t.run(acc(pitch=20), 3)
 check(o is not None and o[1] > 0.5 and abs(o[0]) < 0.01, f"front down -> Y+ ({o})")
 o = t.run(acc(pitch=-20), 3)
 check(o[1] < -0.5, f"front up -> Y- ({o})")
-o = t.run(acc(roll=20), 3); check(o[0] > 0.5 and abs(o[1]) < 0.01, f"prawo -> X+ ({o})")
-o = t.run(acc(roll=-20), 3); check(o[0] < -0.5, f"lewo -> X- ({o})")
+o = t.run(acc(roll=20), 3); check(o[0] > 0.5 and abs(o[1]) < 0.01, f"right -> X+ ({o})")
+o = t.run(acc(roll=-20), 3); check(o[0] < -0.5, f"left -> X- ({o})")
 o = t.run(acc(pitch=20, roll=20), 3); check(o[0] > 0.3 and o[1] > 0.3 and math.hypot(o[0], o[1]) <= 1.0001, f"diagonal, length <= 1 ({o})")
-o = t.run(acc(pitch=80), 3); check(math.hypot(o[0], o[1]) > 0.999, f"skraj zakresu = 1.0 ({o})")
+o = t.run(acc(pitch=80), 3); check(math.hypot(o[0], o[1]) > 0.999, f"the edge of the range = 1.0 ({o})")
 
 # --- the sensor frame is detected: gravity on +Z, -Y or -Z at rest works the same way ---
 def rot(a_, frame):
@@ -88,7 +88,7 @@ check(o is not None and o[1] > 0.5, "clutch pressed: steers at once (the pad pos
 
 # --- auto-sleep ---
 t = T(replace(base, idle_s=1.5)); t.run(acc(), 5)
-t.run(acc(pitch=20), 10, gdps=30.0); check(t.e.out[1] > 0.5, "ruch: steruje")
+t.run(acc(pitch=20), 10, gdps=30.0); check(t.e.out[1] > 0.5, "motion: steers")
 t.run(acc(pitch=20), int(1.6 / 0.004), gdps=0.0)
 check(t.e.state == G.ST_IDLE and t.e.out is None, "pad still > 1.5 s: asleep, input handed back")
 t.run(acc(pitch=20), 3, gdps=60.0)
@@ -98,15 +98,15 @@ check(t.e.state != G.ST_IDLE, "a clear move wakes it")
 t = T(base); t.run(acc(), 5); t.run(acc(pitch=20), 3)
 t.run(acc(pitch=20), 1, alive=False); check(t.e.out is None and t.e.state == G.ST_OFF, "pad offline: hands the input back")
 t = T(base); t.run(acc(), 5); t.run(acc(pitch=20), 3)
-t.e.release(); check(t.e.out is None, "release(): twarde zerowanie")
+t.e.release(); check(t.e.out is None, "release(): hard reset to zero")
 t.t += 0.004; t.e.step(t.t, *acc(pitch=20), 5.0, True)
 check(t.e.out is None, "after release a tilted pad waits for a return to the centre")
 t = T(base); t.run(acc(), 5); t.e.cfg = replace(base, enabled=False)
 check(t.run(acc(pitch=20), 2) is None, "feature off: no output")
 
-# --- sprint na skraju ---
+# --- sprint at the edge ---
 t = T(replace(base, sprint="l3", sprint_at=90.0)); t.run(acc(), 5)
-o = t.run(acc(pitch=60), 3); check(o[2] is True, "sprint na skraju zakresu")
+o = t.run(acc(pitch=60), 3); check(o[2] is True, "sprint at the edge of the range")
 o = t.run(acc(pitch=10), 3); check(o[2] is False, "sprint puszczony")
 
 # --- preview while the feature is off: tracks the tilt, sends nothing ---
@@ -125,9 +125,9 @@ t.run(tilt, 5); o = t.run(tilt, 3)
 check(o == (0.0, 0.0, False) and math.isfinite(t.e.raw[1]) and abs(t.e.raw[1]) < 0.5, f"at the new centre the output is 0 ({t.e.raw})")
 t.run(acc(pitch=35), 3); check(t.e.out[1] > 0.4, "tilt relative to the new centre")
 t = T(base); t.e.start_center(t.t, 0.4); t.run(acc(), 120, gdps=200.0)
-check(t.e.cal_result == (False, None), "kalibracja w ruchu odrzucona")
+check(t.e.cal_result == (False, None), "calibration while moving is rejected")
 
-# --- skala 16-bit i 8-bit ---
+# --- 16-bit and 8-bit scale ---
 check(G.to_u8(0) == 128 and G.to_u8(1) == 255 and G.to_u8(-1) == 0, "DS4 stick byte (full scale, as a physical stick)")
 
 # --- settings file ---
@@ -170,7 +170,7 @@ S.states[0].acc = tuple(round(v * C.ACC_RES) for v in acc(pitch=60))
 for k in range(3): r._step_slot(0, 12.01 + k * 0.004)
 check(s.mask & G.sprint_mask("l3") and s.ry < 20, "sprint presses the virtual L3, right stick up")
 r.force_release_all()
-check(not s.mask & G.sprint_mask("l3"), "force release zwalnia sprint")
+check(not s.mask & G.sprint_mask("l3"), "force release lets go of sprint")
 S.alive[0] = False
 
 # --- feedback (haptics / LED) when crossing zone thresholds ---
@@ -234,7 +234,7 @@ try:
     os.environ["QT_QPA_PLATFORM"] = "offscreen"
     from PySide6.QtWidgets import QApplication
     app = QApplication([])
-except Exception as e:
+except Exception as e:   # noqa: BLE001  (a skip: no PySide6 / no display)
     print("SKIP  window (no PySide6):", e)
 else:
     import rx_gstick_io

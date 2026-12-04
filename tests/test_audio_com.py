@@ -2,9 +2,9 @@
     python3 tests/test_audio_com.py receiver"""
 import os, sys, types
 sys.path.insert(0, os.path.dirname(__file__))
-from rxenv import *                                              # noqa
+from rxenv import *
 
-from chk import check, fails                                  # noqa: E402  (shared helper, tests/chk.py)
+from chk import check, fails
 
 
 # ---------- audio: COM objects released before CoUninitialize ----------

@@ -2,7 +2,7 @@
 and fixed trigger resistance from the profile (rx_shape, rx_feedback, trig packet)."""
 import json, os, sys, time
 sys.path.insert(0, os.path.dirname(__file__))
-from rxenv import *                                              # noqa  (Windows stubs, TMP, store, sent)
+from rxenv import *
 import proto
 import rx_backup as BK
 import rx_latency as L
@@ -101,7 +101,7 @@ ok("network measurement: PC clock, 32-bit overflow, negative -> 0, absurd reject
 # ---------- rx_latency: segment means, mean / p95 / max of the sum, window ----------
 now = time.perf_counter_ns()
 assert L.summary(0, now) is None
-for k in range(L.MIN_SAMPLES - 1):
+for _k in range(L.MIN_SAMPLES - 1):
     L.add(0, (now - 2_000_000, 1000, 200, 500), now - 1_000_000)
 assert L.summary(0, now) is None, "too few samples"
 L.add(0, (now - 2_000_000, 1000, LAT_NONE, 500), now - 1_000_000)
@@ -114,7 +114,7 @@ assert L.summary(0, now + int(L.WINDOW_S * 1e9) + 1) is None, "old samples drop 
 rows = [(None, 1000, 0, 0)] * 95 + [(None, 5000, 0, 0)] * 4 + [(None, 20_000, 0, 0)]
 st100 = L._summarize(rows)
 assert (st100.p95, st100.max, st100.n) == (1.0, 20.0, 100) and abs(st100.avg - (95 + 20 + 20) / 100) < 1e-9, st100
-assert L._summarize(rows + [(None, 5000, 0, 0)]).p95 == 5.0, "p95 = 95th percentile by the nearest-rank method"
+assert L._summarize([*rows, (None, 5000, 0, 0)]).p95 == 5.0, "p95 = 95th percentile by the nearest-rank method"
 parts = ST.latency_parts(sm)
 assert [k for k, *_ in parts] == ["bt", "phone", "net", "pc"]
 assert [k for k, *_ in ST.latency_parts(L.Summary(sm.avg, sm.p95, sm.max, None, sm.phone, sm.net, sm.pc, sm.n))] \

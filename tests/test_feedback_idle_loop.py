@@ -6,9 +6,9 @@
     python3 tests/test_feedback_idle_loop.py receiver"""
 import os, sys, threading, time
 sys.path.insert(0, os.path.dirname(__file__))
-from rxenv import *                                              # noqa
+from rxenv import *
 
-from chk import check, fails                                  # noqa: E402  (shared helper, tests/chk.py)
+from chk import check, fails
 
 S.alive[0] = False
 F.fb[0].large = 100; F.fb[0].small = 0; F.fb[0].seen = True; F.fb[0].t = time.monotonic() - 5.0     # the game holds the rumble, the last report long ago

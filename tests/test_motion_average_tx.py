@@ -7,7 +7,7 @@ import sender_config; sender_config.init(["127.0.0.1"])
 import sender_motion as S
 from sender_config import C
 
-from chk import check, fails                                  # noqa: E402  (shared helper, tests/chk.py)
+from chk import check, fails
 
 AX, GA = S.MOTION_AXES, S.GYRO_AT
 

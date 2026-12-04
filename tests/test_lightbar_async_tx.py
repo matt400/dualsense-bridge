@@ -13,7 +13,7 @@ import sender_config; sender_config.init(["127.0.0.1"])
 import sender_ctrl
 import sender_net as net
 
-from chk import await_for, check, fails                       # noqa: E402  (shared helper, tests/chk.py)
+from chk import await_for, check, fails
 
 out = []
 net.emit = sender_ctrl.net.emit = lambda t, i, *v: out.append((t, v))

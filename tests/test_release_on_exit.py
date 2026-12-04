@@ -2,15 +2,15 @@
 restart, waking the DSU thread only with clients, a warning about another HMAC key."""
 import os, sys, time
 sys.path.insert(0, os.path.dirname(__file__))
-from rxenv import *                                              # noqa
+from rxenv import *
 import rx_net as N
 import rx_state as S
 import rx_events as ev
 import rx_feedback as F
 import rx_update as U
-from proto import T_PING, T_STATE, UPD_DONE, UPD_FAILED, UPD_NO_CHANGE, UPD_NONE, UPD_RUNNING, Codec
+from proto import T_PING, UPD_DONE, UPD_FAILED, UPD_NO_CHANGE, UPD_NONE, UPD_RUNNING, Codec
 
-from chk import check, fails                                  # noqa: E402  (shared helper, tests/chk.py)
+from chk import check, fails
 
 # ---------- releasing trigger effects when the receiver closes ----------
 out = []

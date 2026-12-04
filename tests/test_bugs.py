@@ -1,7 +1,7 @@
 """Reproductions of bugs from the review - every test should pass AFTER the fixes."""
 import sys, os, time, threading, json
 sys.path.insert(0, os.path.dirname(__file__))
-from rxenv import *                              # noqa
+from rxenv import *
 import rx_games
 PS = BIT[316]
 results = {}

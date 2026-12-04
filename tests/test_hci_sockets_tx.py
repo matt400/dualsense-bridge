@@ -11,7 +11,7 @@ import sender_config; sender_config.init(["127.0.0.1"])
 import sender_btlink as BL
 
 TMP = tempfile.mkdtemp()
-from chk import check, fails                                  # noqa: E402  (shared helper, tests/chk.py)
+from chk import check, fails
 
 
 # ---------- 4 + 5: raw HCI sockets ----------

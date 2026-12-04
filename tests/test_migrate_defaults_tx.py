@@ -6,7 +6,7 @@ sys.path.insert(1, sys.argv[1] + "/../common")
 import sender_config; sender_config.init(["127.0.0.1"])
 
 TMP = tempfile.mkdtemp()
-from chk import check, fails                                  # noqa: E402  (shared helper, tests/chk.py)
+from chk import check, fails
 
 
 # sender.toml migration: only old default values, custom ones stay, comments and layout too
@@ -28,7 +28,7 @@ check(open(toml + ".bak").read() == src, "backup before the change: sender.toml.
 check(sender_migrate.migrate(toml, log=lambda m: None) == [], "second time - nothing to change")
 import tomllib
 cfgd = tomllib.loads(got)
-check(cfgd["pad_min_dt"] == 0.001 and cfgd["touch_coalesce_ms"] == 2 and cfgd["key"] == "a b", "plik dalej poprawnym TOML")
+check(cfgd["pad_min_dt"] == 0.001 and cfgd["touch_coalesce_ms"] == 2 and cfgd["key"] == "a b", "the file is still valid TOML")
 open(toml, "w").write(src)
 os.remove(toml + ".migrated")                     # a fresh file: the migration state is per file
 sender_config.init(["--config", toml])

@@ -6,13 +6,14 @@ import math, os, struct, sys, tempfile
 from array import array
 from dataclasses import replace
 sys.path.insert(0, os.path.dirname(__file__))
-from rxenv import *                                              # noqa  (Windows stubs, TMP, store, sent)
-import rx_audio, rx_haptics as H, rx_master, rx_net, rx_settings, rx_speaker as K
+from rxenv import *
+import rx_audio, rx_haptics as H, rx_net, rx_settings, rx_speaker as K
 import rx_state as S
 from proto import CAP_HAPTICS, CAP_SPEAKER, SPK_BYTES, SPK_END, SPK_FRAME, SPK_START, T_CMD
 import proto
 
-from chk import check, fails                                  # noqa: E402  (shared helper, tests/chk.py)
+from chk import check, fails
+import itertools
 
 
 # ---------- miks ----------
@@ -23,7 +24,7 @@ check(list(K.mix([1000, 1000], [1000, 1000], 0.0)) == [0, 0], "strength 0 % = si
 big = K.mix([32767, -32768, 20000, 24576, 24577], [32767, -32768, 20000, 24576, 24577], 2.0)
 check(all(-32768 <= v <= 32767 for v in big) and big[0] > 24576 and big[1] < -24576, "200 % at full scale: soft clipping, no wrap-around")
 ramp = K.mix(list(range(0, 32768, 64)), list(range(0, 32768, 64)), 2.0)
-check(all(b >= a for a, b in zip(ramp, ramp[1:], strict=False)), "clipping is monotonic (no jumps)")
+check(all(b >= a for a, b in itertools.pairwise(ramp)), "clipping is monotonic (no jumps)")
 check(list(K.mix([3000], [1000], 1.0)) == [2000] and list(K.mix([20000], [20000], 1.0)) == [20000], "below the knee the signal is unchanged")
 check(K.pcm_bytes(array("h", [1, -2])) == struct.pack("<hh", 1, -2), "packet bytes: int16 little endian")
 
@@ -51,7 +52,7 @@ check(y_uneven == y, "pieces of any length give the same samples as one chunk")
 dc, _ = resample_all([2000] * 4000)
 check(set(dc[1:]) == {2000}, "a constant stays constant (the weights sum to 1)")
 fs, _ = resample_all([32767, -32768] * 2500)
-check(-32768 <= min(fs) and max(fs) <= 32767, "full scale: the cubic is clipped, not wrapped")
+check(min(fs) >= -32768 and max(fs) <= 32767, "full scale: the cubic is clipped, not wrapped")
 rsz = K.Resampler()
 rsz.push_zeros(2000)
 check(all(f == K.ZERO_FRAME for f in iter(rsz.frame, None)), "silence at the input = zero frames without computing")
@@ -119,11 +120,11 @@ n_tone = len(sent_pk)
 check(n_tone >= 45, f"sound = a packet stream ({n_tone})")
 check(sent_pk[0][3] == SPK_START and all(p[3] == 0 for p in sent_pk[1:n_tone]), "START only on the first")
 nums = [p[2] for p in sent_pk]
-check(all(b - a == 1 for a, b in zip(nums, nums[1:], strict=False)), "continuous numbering, +1 per frame, no repeats")
-gaps = [b[0] - a[0] for a, b in zip(sent_pk[10:], sent_pk[11:n_tone], strict=False)]
+check(all(b - a == 1 for a, b in itertools.pairwise(nums)), "continuous numbering, +1 per frame, no repeats")
+gaps = [b[0] - a[0] for a, b in itertools.pairwise(sent_pk)]
 check(gaps and 0.0102 < sum(gaps) / len(gaps) < 0.0112 and max(gaps) < 0.03,
       f"pad clock pacing: a frame every 10.667 ms report period (mean {1000 * sum(gaps) / len(gaps):.2f} ms)")
-check(all(p[1] == 0 and len(p[4]) == SPK_BYTES for p in sent_pk), "pad fizyczny 0, ramka 960 B")
+check(all(p[1] == 0 and len(p[4]) == SPK_BYTES for p in sent_pk), "physical pad 0, frame 960 B")
 body = [p[4] for p in sent_pk[:n_tone]]
 check(all(struct.unpack("<480h", b) == (2000,) * 480 for b in body[2:]), "every sample = mean of channels 0 and 1 (haptics channels do not leak)")
 check(all(-400 <= v <= 2400 for b in body[:2] for v in struct.unpack("<480h", b)), "the first frames (a jump from silence): the cubic rings by at most a dozen or so %")
@@ -153,7 +154,7 @@ sp2.attach(lk5)
 rx_settings.apply(replace(rx_settings.cur, speaker=rx_settings.SpeakerConfig(pads={A: rx_settings.PadSpeaker(True, 50)})))
 total = 0
 for _ in range(60):
-    w = pcm(lambda i: 4000 + total + i, lambda i: 4000 + total + i, 336)
+    w = pcm(lambda i, t=total: 4000 + t + i, lambda i, t=total: 4000 + t + i, 336)
     total += 336
     lk5.write(memoryview(w), len(w))
     now[0] += 0.007
@@ -180,7 +181,7 @@ for _ in range(400):
     now[0] += 0.0025
     sp3.step(now[0])
 check(sp3.dropped > 0, f"too long a chunk: the oldest frames dropped ({sp3.dropped}), the numbering has a gap")
-check(all(b[0] - a[0] > 0.0085 for a, b in zip(sent_pk, sent_pk[1:], strict=False)), "no packet burst")
+check(all(b[0] - a[0] > 0.0085 for a, b in itertools.pairwise(sent_pk)), "no packet burst")
 check(sent_pk and sent_pk[0][2] == SPK_START, "START on the first one sent")
 
 # buffer overflow (the writer overtook the reader): the reader goes back to a frame boundary, the channels do not swap
@@ -325,11 +326,11 @@ PLAY_RATE = K.SPK_RATE * K.BLOCK_OUT / K.BLOCK_IN                # the pad plays
 for hz, secs in K.JINGLE:                                        # the middle half of each note has its pitch (zero crossings)
     n = round(round(secs * K.SPK_RATE) * K.BLOCK_OUT / K.BLOCK_IN)
     mid = wave[at + n // 4: at + 3 * n // 4]
-    cross = sum(1 for a, b in zip(mid, mid[1:], strict=False) if a < 0 <= b)
+    cross = sum(1 for a, b in itertools.pairwise(mid) if a < 0 <= b)
     got = cross / (len(mid) / PLAY_RATE)
-    check(abs(got - hz) < hz * 0.04, f"jingiel testowy: nuta {hz:.0f} Hz ({got:.0f} Hz)")
+    check(abs(got - hz) < hz * 0.04, f"test jingle: note {hz:.0f} Hz ({got:.0f} Hz)")
     at += n
-check(wave[0] == 0 and all(abs(a - b) < 6000 for a, b in zip(wave, wave[1:], strict=False)), "test jingle: no clicks at the note edges")
+check(wave[0] == 0 and all(abs(a - b) < 6000 for a, b in itertools.pairwise(wave)), "test jingle: no clicks at the note edges")
 tune = K.jingle()
 check(tune is K.jingle() and len(tune) == K.TEST_FRAMES * K.SRC_FRAME, "the jingle computed once, full source frames")
 

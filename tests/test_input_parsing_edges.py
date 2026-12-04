@@ -1,11 +1,11 @@
 """Receiver: bad config input (a hand-edited remap.json, a numeric HMAC key) does not break it.
     python3 tests/test_input_parsing_edges.py receiver"""
-import json, os, sys, time
+import json, os, sys
 sys.path.insert(0, os.path.dirname(__file__))
-from rxenv import *                                              # noqa
+from rxenv import *
 import rx_buttons as B, rx_config, rx_profiles as P
 
-from chk import check, fails, wait_for                                  # noqa: E402  (shared helper, tests/chk.py)
+from chk import check, fails
 
 
 # ---------- remap.json / API: a wrong type does not crash the receiver ----------
@@ -13,7 +13,7 @@ for bad in ({"buttons": [1, 2]}, {"sticks": ["left"]}, {"buttons": "x", "sticks"
     try:
         prof = B.normalize_profile(bad)
         good = prof == {"buttons": {}, "sticks": {}, "tuning": {}, "gyro": {}, "triggers": {}, "feedback": {}}
-    except Exception as e:
+    except Exception as e:   # noqa: BLE001  (any exception is the failure checked below)
         good = False
         print("   ", repr(e))
     check(good, f"normalize_profile({bad!r}) -> an empty profile instead of an exception")
@@ -23,7 +23,7 @@ for content in ({"profiles": [1, 2]}, {"profiles": "x"}, [1]):
     try:
         st = B.RemapStore(path)
         good = st.saved == {}
-    except Exception as e:
+    except Exception as e:   # noqa: BLE001  (any exception is the failure checked below)
         good = False
         print("   ", repr(e))
     check(good, f"remap.json {content!r} -> no profiles instead of a crash at start")

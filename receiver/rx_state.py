@@ -58,18 +58,18 @@ ignore_until: list[float] = []          # mute a slot until then (after a bye pa
 mouse_mode: list[bool] = []             # the touchpad drives the mouse
 tp_down: list[int] = []                 # the last touchpad click value (0 / 1 / 2)
 swallow: list[bool] = []                # the next touchpad release belongs to a shortcut
-last_v: list[tuple | None] = []         # the last state packet - repeats are skipped
-last_touch: list[tuple | None] = []     # the last touch packet
+last_v: list[tuple[Any, ...] | None] = []         # the last state packet - repeats are skipped
+last_touch: list[tuple[Any, ...] | None] = []     # the last touch packet
 batt_info: list[tuple[int, int]] = []   # (percent, flags) for the window
 pad_id: list[str | None] = []           # the pad identifier from the ident packet
 remap_maps: list[Profile] = []          # the normalised button map in use
 override: list[str | None] = []         # a profile chosen by hand, None = automatic
 active: list[str] = []                  # the profile key in use
-info: list[tuple | None] = []           # (ping ms | None, pad Hz, motion Hz, time)
+info: list[tuple[Any, ...] | None] = []           # (ping ms | None, pad Hz, motion Hz, time)
 pps: list[float] = []                   # state packets per second
-sender_info: list[tuple | None] = []    # (sender version, rumble ways, reason); None = old sender
-probe: list[list | None] = []           # drift measurement samples (lx, ly, rx, ry) or None
-gyro_cal: list[tuple | None] = []       # the last calres packet
+sender_info: list[tuple[Any, ...] | None] = []    # (sender version, rumble ways, reason); None = old sender
+probe: list[list[tuple[int, ...]] | None] = []           # drift measurement samples (lx, ly, rx, ry) or None
+gyro_cal: list[tuple[Any, ...] | None] = []       # the last calres packet
 pad_kind: list[tuple[int, int] | None] = []   # (family PK_*, features PF_*) from the padkind packet; None = not known yet (a DualSense)
 pad_vendor: list[int] = []              # the pad's USB vendor id from the padkind packet (0 = not known): tells a Nintendo pad apart
 

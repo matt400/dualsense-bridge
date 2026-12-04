@@ -16,7 +16,7 @@ import sender_motion
 from proto import (BT_CONNECT, BT_SCAN_START, BTR_BUSY, BTR_DENIED, BTR_FAILED, BTR_RUNNING, BTS_DENIED, BTS_ERROR,
                    BTS_OK)
 
-from chk import check, fails                                  # noqa: E402  (shared helper, tests/chk.py)
+from chk import check, fails
 
 MAC = bytes(range(1, 7))
 
@@ -45,7 +45,7 @@ async def bt_ops():
     b.start_op(BT_CONNECT, 0, MAC)
     await b.busy
     check(not b.running and b.last[1] == BTR_FAILED, "another OSError: operation ends with 'failed'")
-    check(BTR_BUSY != b.last[1], "no false 'another operation in progress'")
+    check(b.last[1] != BTR_BUSY, "no false 'another operation in progress'")
 
     # scan: bluetoothctl cannot be started -> a result for the window instead of an exception in the task
     b = SB.Bluetooth(run=failing(OSError()), emit=lambda *a: None)
@@ -61,7 +61,7 @@ async def bt_ops():
     try:
         await b.start_scan(5)
         err = None
-    except Exception as e:
+    except Exception as e:   # noqa: BLE001  (any exception is the failure checked below)
         err = e
     finally:
         SB.asyncio.create_subprocess_exec = orig

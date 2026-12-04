@@ -1,7 +1,7 @@
 """Console mode (rx_console): config, double click, ON/OFF, auto-OFF, start, command errors, button choice."""
 import json, os, sys, threading, time, types
 sys.path.insert(0, os.path.dirname(__file__))
-from rxenv import *                                              # noqa
+from rxenv import *
 import rx_audio, rx_console
 from rx_console import Console, ConsoleConfig
 
@@ -117,7 +117,7 @@ ok("config: defaults, fixes, damaged file, atomic write")
 
 # ---------- button detection ----------
 det = rx_console.detector
-check(det("ps")(BIT[PS], 0, 0, 0, 0) and not det("ps")(BIT[SHARE], 0, 0, 0, 0), "przycisk")
+check(det("ps")(BIT[PS], 0, 0, 0, 0) and not det("ps")(BIT[SHARE], 0, 0, 0, 0), "button")
 check(det("dpad_up")(0, 0, -1, 0, 0) and not det("dpad_up")(0, 0, 1, 0, 0) and det("dpad_left")(0, -1, 0, 0, 0), "d-pad")
 check(det("r2")(0, 0, 0, 0, 200) and not det("r2")(0, 0, 0, 0, 10) and det("l2")(0, 0, 0, 255, 0), "triggers")
 ok("detector: buttons, d-pad, triggers")
@@ -199,7 +199,7 @@ for mode in ("extend", "internal"):
     cc.close(restart=True)
 calls.clear(); cc = Console(ConsoleConfig(startup_mode="extend")); cc.start(); wait_for(lambda: calls)
 idle(cc); check(calls == [("display", "extend")], f"empty audio_pc -> sound unchanged: {calls}"); cc.close(restart=True)
-ok("start: DisplaySwitch /extend lub /internal + audio_pc")
+ok("start: DisplaySwitch /extend or /internal + audio_pc")
 
 # ---------- command errors do not crash the script ----------
 def boom(*a, **k): raise OSError("no such command")

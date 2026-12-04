@@ -83,7 +83,7 @@ def ds4(product=0x09CC, name="Wireless Controller"):
 
 def switch_pro():   # hid-nintendo: a D-pad of four buttons, digital ZL / ZR
     return Pad(0x057E, 0x2009, "Nintendo Switch Pro Controller", {ec.ABS_X: S16, ec.ABS_Y: S16, ec.ABS_RX: S16, ec.ABS_RY: S16},
-               FACE + [pt.BTN_DPAD_UP, pt.BTN_DPAD_DOWN, pt.BTN_DPAD_LEFT, pt.BTN_DPAD_RIGHT, pt.BTN_TL2, pt.BTN_TR2])
+               [*FACE, pt.BTN_DPAD_UP, pt.BTN_DPAD_DOWN, pt.BTN_DPAD_LEFT, pt.BTN_DPAD_RIGHT, pt.BTN_TL2, pt.BTN_TR2])
 
 
 # ---------- classification ----------
@@ -140,7 +140,7 @@ for name, dev, layout, codes in (("Xbox", xpad(), pairing.XBOX, XBOX_CODES), ("S
     arm = pressed_bit(plan, ec.BTN_SELECT) | pressed_bit(plan, ec.BTN_START)
     check(arm == pairing.ARM_BITS, f"{name}: {pairing.ARM_LABELS[layout]} arms pairing")
 w360 = Pad(0x045E, 0x0719, "Xbox 360 Wireless Receiver", {ec.ABS_X: S16, ec.ABS_Y: S16, ec.ABS_RX: S16, ec.ABS_RY: S16,
-                                                          ec.ABS_Z: U8, ec.ABS_RZ: U8}, FACE + [pt.BTN_HAPPY1, pt.BTN_HAPPY2, pt.BTN_HAPPY3, pt.BTN_HAPPY4])
+                                                          ec.ABS_Z: U8, ec.ABS_RZ: U8}, [*FACE, pt.BTN_HAPPY1, pt.BTN_HAPPY2, pt.BTN_HAPPY3, pt.BTN_HAPPY4])
 p = pt.plan_for(w360, pt.classify(w360))
 check(not p.hat_axes and p.dpad_keys == {pt.BTN_HAPPY3: (1, -1), pt.BTN_HAPPY4: (1, 1), pt.BTN_HAPPY1: (0, -1), pt.BTN_HAPPY2: (0, 1)},
       "xpad dpad_to_buttons: BTN_TRIGGER_HAPPY1-4 are the D-pad")

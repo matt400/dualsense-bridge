@@ -103,7 +103,8 @@ def shaped_radius(p: Mapping[str, float], r: float) -> float:
     """The output radius (0..1) that the range / deadzone / curve of `p` give a physical deflection r (same formula as shape_stick)."""
     if r <= p["dz"]:
         return 0.0
-    return min(1.0, (r - p["dz"]) / (p["outer"] - p["dz"])) ** p["curve"]
+    shaped: float = min(1.0, (r - p["dz"]) / (p["outer"] - p["dz"])) ** p["curve"]
+    return shaped
 
 
 def drift_after(rt: Runtime, drift: Mapping[str, float]) -> dict[str, float]:

@@ -4,13 +4,13 @@ re-plugging when another kind of pad arrives in a slot, the mirror setting.
 import os, sys, threading, time
 from dataclasses import replace
 sys.path.insert(0, os.path.dirname(__file__))
-from rxenv import *                                              # noqa
+from rxenv import *
 import proto
 import rx_vpad, rx_settings, rx_xbox
 import rx_state as S
 from proto import PF_MOTION, PF_RUMBLE, PK_DS4, PK_DUALSENSE, PK_OTHER, PK_XBOX, T_PADKIND
 
-from chk import check, fails                                  # noqa: E402
+from chk import check, fails
 
 
 def vpad(**kw):

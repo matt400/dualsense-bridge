@@ -1,8 +1,8 @@
 import sys, os, time, json, threading
 sys.path.insert(0, os.path.dirname(__file__))
-from rxenv import *                              # noqa
+from rxenv import *
 import rx_shape as SH
-from proto import T_STATE, T_INFO, T_CLICK, T_IDENT, T_CMD, CMD_POWER_OFF, RTT_NONE
+from proto import T_INFO, T_CLICK, T_CMD, CMD_POWER_OFF, RTT_NONE
 
 from chk import ok
 
@@ -16,7 +16,7 @@ assert abs(SH.unit(x) - 0.444) < 0.01, x
 tc = SH.normalize_tuning({"right": {"curve": 2.0}})["right"]
 assert abs(SH.unit(SH.shape_stick(128 + 64, 128, tc)[0]) - 0.25) < 0.01
 ta = SH.normalize_tuning({"right": {"anti": 0.2}})["right"]
-assert abs(SH.unit(SH.shape_stick(129, 128, ta)[0]) - 0.2) < 0.02     # minimalne wychylenie -> 20%
+assert abs(SH.unit(SH.shape_stick(129, 128, ta)[0]) - 0.2) < 0.02     # minimal deflection -> 20%
 to = SH.normalize_tuning({"left": {"outer": 0.8}})["left"]
 assert SH.shape_stick(128 + 104, 128, to)[0] == 255                    # 82% -> full
 assert SH.normalize_tuning({"left": {"dz": 0.5, "outer": 0.5}})["left"]["outer"] == 0.55
@@ -174,7 +174,7 @@ S.states[0].touch = ((1, 3, 1919, 1079), (0, 0, 0, 0)); S.mouse_mode[0] = False
 pkt = rx_dsu.build_data_packet(0, S.states[0], 2)
 assert rx_dsu.DSU_TOUCH.unpack_from(pkt, len(pkt) - 80 + 36)[:4] == (1, 3, 1919, rx_report.DS4_TOUCH_MAX_Y), pkt.hex()
 S.states[0].touch = ((0, 0, 0, 0), (0, 0, 0, 0))
-ok("raport DS4 / DSU; DSU gets the touch in the DS4 scale")
+ok("DS4 / DSU report; DSU gets the touch in the DS4 scale")
 import socket as _socket
 _sk = _socket.socket(_socket.AF_INET, _socket.SOCK_DGRAM); _sk.bind(("127.0.0.1", 0))
 W.recv_timeout(_sk, 0.1)

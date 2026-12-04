@@ -144,7 +144,8 @@ class SideDrawer(QFrame):
         elif obj is self.scrim and e.type() == QEvent.Type.MouseButtonPress:
             self.close_drawer()
             return True
-        return super().eventFilter(obj, e)
+        handled: bool = super().eventFilter(obj, e)
+        return handled
 
     def focus_scope(self) -> QWidget | None:
         """For pad navigation: an open drawer keeps the focus inside itself."""

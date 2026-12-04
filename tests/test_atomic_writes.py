@@ -3,15 +3,14 @@ atomically with fsync (no .tmp file after an error), shared validators for setti
     python3 tests/test_atomic_writes.py receiver"""
 import json, os, socket, struct, sys, time
 sys.path.insert(0, os.path.dirname(__file__))
-from rxenv import *                                              # noqa
-import proto
+from rxenv import *
 import fileio
 import rx_console
 import rx_dsu
 import rx_settings
 from rx_console import ConsoleConfig
 
-from chk import check, fails, raises                          # noqa: E402  (shared helper, tests/chk.py)
+from chk import check, fails, raises
 
 
 # ---------- DSU: a new subscriber gets the pad state at once, even when it does not change ----------

@@ -4,6 +4,8 @@
 ``ensure_node`` creates a missing /dev/hidrawN on a system without udev, ``firmware_version`` reads feature report 0x20 and
 ``has_ff`` tells whether the kernel driver offers rumble itself. Used by ``sender_rumble`` (no state of its own).
 """
+from __future__ import annotations
+
 import array
 import fcntl
 import glob
@@ -93,7 +95,7 @@ def _hid_device_dir(node: str) -> tuple[str, int] | None:
     return None
 
 
-def find_hidraw(pad_dev: InputDevice, sys_root: str = "/sys") -> tuple[str | None, bool]:
+def find_hidraw(pad_dev: InputDevice[str], sys_root: str = "/sys") -> tuple[str | None, bool]:
     """Find the hidraw node for the same HID device as the pad's evdev node.
 
     Starting from the resolved sysfs path of the input node, it walks up the parents until it reaches the HID device
@@ -139,7 +141,7 @@ def ensure_node(path: str, sys_root: str = "/sys") -> None:
         return
 
 
-def has_ff(dev: InputDevice) -> bool:
+def has_ff(dev: InputDevice[str]) -> bool:
     """Tell whether the evdev device advertises the FF_RUMBLE force-feedback effect (the kernel driver supports rumble)."""
     try:
         return ec.FF_RUMBLE in dev.capabilities().get(ec.EV_FF, [])

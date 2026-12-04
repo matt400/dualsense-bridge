@@ -12,10 +12,10 @@ sys.path.insert(1, sys.argv[1] + "/../common")
 TX = os.path.abspath(sys.argv[1])
 import sender_config; sender_config.init(["127.0.0.1"])
 import gitupdate
-import proto, sender_net as net, sender_state as state, sender_update as U
+import sender_net as net, sender_state as state, sender_update as U
 from proto import BODY, T_BUILD3, T_UPDMSG, UPD_DONE, UPD_FAILED
 
-from chk import check, fails                                  # noqa: E402  (shared helper, tests/chk.py)
+from chk import check, fails
 
 ENV = {"GIT_AUTHOR_NAME": "t", "GIT_AUTHOR_EMAIL": "t@t", "GIT_COMMITTER_NAME": "t", "GIT_COMMITTER_EMAIL": "t@t"}
 os.environ.update(ENV)
@@ -31,7 +31,7 @@ open(authorized, "w").close()
 def git(cwd, *args):
     return subprocess.run(["git", *args], cwd=cwd, check=True, capture_output=True, text=True).stdout
 
-# ---------- atrapa GitHuba ----------
+# ---------- fake GitHub ----------
 os.makedirs(fake)
 with open(os.path.join(fake, "ssh"), "w") as f:
     f.write(f"""#!{sys.executable}
@@ -94,7 +94,7 @@ check(st == UPD_FAILED and "Permission denied (publickey)" in msg and gitupdate.
 check("BatchMode=yes" in calls and f"'-i', '{key}'" in calls and "IdentitiesOnly=yes" in calls,
       "git from the service: ssh without a password prompt, only the deploy key")
 
-# ---------- po dodaniu klucza na GitHubie ----------
+# ---------- after the key is added on GitHub ----------
 open(authorized, "w").write(pub.split()[1] + "\n")
 r = setup()
 check(r.returncode == 0 and r.stdout.startswith("OK"), f"second run: access confirmed: {r.returncode} {r.stdout}{r.stderr}")

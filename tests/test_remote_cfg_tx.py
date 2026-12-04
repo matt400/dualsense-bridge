@@ -14,10 +14,10 @@ import sender_remotecfg as R
 import sender_rt
 import sender_state as state
 from proto import (BODY, CFG_ALL, CFG_GET, CFG_RESET, CFG_SET, CFGF_LAST, CFGF_REMOTE, CFGR_INVALID, CFGR_LATER, CFGR_NO_KEY, CFGR_OFF,
-                   CFGR_OK, CFGR_UNKNOWN, T_CFGSET, T_CFGVAL, T_PING, T_PONG2, Codec, EpochClock)
+                   CFGR_OK, CFGR_UNKNOWN, T_CFGSET, T_CFGVAL, T_PONG2, Codec, EpochClock)
 from sender_ctrl import Ctrl
 
-from chk import check, fails, raises                          # noqa: E402  (shared helper, tests/chk.py)
+from chk import check, fails, raises
 from fakenet import PacketSock
 
 ID = cfgspec.BY_KEY
@@ -100,13 +100,13 @@ for s in cfgspec.SPECS:     # the default value is within the limits and survive
 # ---------- values: types, limits, NaN, choice index ----------
 sp = cfgspec.SPECS[ID["haptics_buffer_ms"]]
 for bad in (5, 5000, 20.5, True, "20", float("nan"), None):
-    raises(ValueError, lambda: cfgspec.check(sp, bad), f"cfgspec.check let {bad!r} through")
+    raises(ValueError, lambda bad=bad: cfgspec.check(sp, bad), f"cfgspec.check let {bad!r} through")
 check(cfgspec.check(sp, 20.0) == 20 and isinstance(cfgspec.check(sp, 20.0), int), "an integer as a float -> int")
-check(cfgspec.from_wire(cfgspec.SPECS[ID["tap_click"]], 1.0) is True, "bool z 1.0")
+check(cfgspec.from_wire(cfgspec.SPECS[ID["tap_click"]], 1.0) is True, "bool from 1.0")
 for bad in (0.5, 2.0, math.inf, math.nan):
-    raises(ValueError, lambda: cfgspec.from_wire(cfgspec.SPECS[ID["tap_click"]], bad), f"bool accepted {bad}")
+    raises(ValueError, lambda bad=bad: cfgspec.from_wire(cfgspec.SPECS[ID["tap_click"]], bad), f"bool accepted {bad}")
 for bad in (-1.0, 4.0, 1.5, math.inf):
-    raises(ValueError, lambda: cfgspec.from_wire(cfgspec.SPECS[ID["rumble"]], bad), f"choice accepted {bad}")
+    raises(ValueError, lambda bad=bad: cfgspec.from_wire(cfgspec.SPECS[ID["rumble"]], bad), f"choice accepted {bad}")
 check(cfgspec.from_wire(cfgspec.SPECS[ID["rumble"]], 3.0) == "off", "choice = index in the list")
 
 # ---------- read: every setting, values = what is in effect ----------
@@ -120,7 +120,7 @@ check(vals["haptics_buffer_ms"] == 20 and vals["rumble"] == 0.0 and vals["tap_cl
 # ---------- change: at once in C.*, written to the file, a reply ----------
 r = ask(setting("tap_click", False, 2))
 check(r == [(ID["tap_click"], CFGR_OK, 2, CFGF_REMOTE, 0.0, 1.0)], f"a change that works at once: result OK, change flag, value and value from the file: {r}")
-check(C.TAP_CLICK is False, "C.TAP_CLICK zmienione od razu")
+check(C.TAP_CLICK is False, "C.TAP_CLICK changed at once")
 check(saved() == {"version": 1, "values": {"tap_click": False}}, "saved to remote_cfg.json")
 r = ask(setting("haptics_buffer_ms", 40, 3), setting("rumble", "off", 4))
 check([(x[0], x[1], x[2]) for x in r] == [(ID["haptics_buffer_ms"], CFGR_LATER, 3), (ID["rumble"], CFGR_LATER, 4)], "settings counted from the next stream / pad: result LATER")
@@ -136,7 +136,7 @@ check(d["haptics_buffer_ms"][3] == CFGF_REMOTE and d["haptics_buffer_ms"][4] == 
 before = dict(sender_config.CHANGES)
 for name, value in (("haptics_buffer_ms", 5000), ("haptics_buffer_ms", 3), ("speaker_opus_bytes", 10), ("rt_priority", 100), ("tap_max_s", 0.0)):
     r = ask(pc.pack(T_CFGSET, 255, CFG_SET, ID[name], 6, float(value)))
-    check(r and r[0][1] == CFGR_INVALID, f"{name} = {value}: odmowa (poza granicami)")
+    check(r and r[0][1] == CFGR_INVALID, f"{name} = {value}: refused (out of bounds)")
 for number in (math.nan, math.inf, 2.5):
     r = ask(pc.pack(T_CFGSET, 255, CFG_SET, ID["haptics_motors"], 6, number))
     check(r and r[0][1] == CFGR_INVALID, f"choice with the number {number}: refusal")
@@ -144,8 +144,8 @@ r = ask(pc.pack(T_CFGSET, 255, CFG_SET, ID["haptics_buffer_ms"], 6, 33.5))
 check(r and r[0][1] == CFGR_INVALID, "a fraction for an integer: refusal")
 r = ask(pc.pack(T_CFGSET, 255, CFG_SET, N + 5, 7, 1.0), pc.pack(T_CFGSET, 255, CFG_SET, CFG_ALL, 7, 1.0), pc.pack(T_CFGSET, 255, CFG_RESET, N + 5, 7, 0.0),
         pc.pack(T_CFGSET, 255, 9, 0, 7, 0.0))
-check([x[1] for x in r] == [CFGR_UNKNOWN] * 4, "nieznany identyfikator, SET na wszystkie, nieznana operacja: UNKNOWN")
-check(sender_config.CHANGES == before and C.HAPTICS_BUFFER_MS == 40.0, "the refusals changed nothing")
+check([x[1] for x in r] == [CFGR_UNKNOWN] * 4, "unknown id, SET on all, unknown operation: UNKNOWN")
+check(before == sender_config.CHANGES and C.HAPTICS_BUFFER_MS == 40.0, "the refusals changed nothing")
 
 # ---------- a repeat of the same packet (3 copies) and a recording ----------
 pkt = setting("battery_poll_s", 9.0, 8)
@@ -157,7 +157,7 @@ check(r == [] and C.BATT_POLL_S == 9.0, "an exact repeat (recording) rejected by
 # ---------- reset: the value from sender.toml comes back ----------
 r = ask(pc.pack(T_CFGSET, 255, CFG_RESET, ID["haptics_buffer_ms"], 10, 0.0))
 check(r == [(ID["haptics_buffer_ms"], CFGR_OK, 10, 0, 20.0, 20.0)] and C.HAPTICS_BUFFER_MS == 20.0, f"reset of one: the value from the file in use, no change flag: {r}")
-check("haptics_buffer_ms" not in saved()["values"], "reset usuwa wpis z remote_cfg.json")
+check("haptics_buffer_ms" not in saved()["values"], "reset removes the entry from remote_cfg.json")
 r = ask(pc.pack(T_CFGSET, 255, CFG_RESET, ID["pad_min_dt"], 11, 0.0))
 check(r and r[0][1] == CFGR_OK and r[0][3] == 0, "reset of a setting that was not changed: OK, no effect")
 r = ask(pc.pack(T_CFGSET, 255, CFG_RESET, CFG_ALL, 12, 0.0))
@@ -198,7 +198,7 @@ Ctrl.refresh_deadzone(stub)
 check(stub.stick_dz == 9, "Ctrl.refresh_deadzone takes the new dead zone")
 stub.stick_dz, stub._raw_timer = 0, object()
 Ctrl.refresh_deadzone(stub)
-check(stub.stick_dz == 0, "w czasie pomiaru dryfu (CMD_RAW_STICKS) martwa strefa zostaje 0")
+check(stub.stick_dz == 0, "during a drift measurement (CMD_RAW_STICKS) the deadzone stays 0")
 
 # ---------- sender_rt.apply: turning on and off ----------
 fakes = {"realtime": lambda p: f"SCHED_FIFO {p}", "hold_cpu_latency": lambda us: f"latency {us}", "pin_fast_cpus": lambda: "fast cores 0",
@@ -264,7 +264,7 @@ check(sender_config.BASE["haptics_buffer_ms"] == 30 and C.HAPTICS_BUFFER_MS == 6
 for broken in ("{not json", "[1, 2]", '{"values": 5}', ""):
     with open(C.REMOTE_CFG_FILE, "w") as f:
         f.write(broken)
-    check(sender_config.load_changes(C.REMOTE_CFG_FILE) == {}, f"uszkodzony plik {broken!r}: ignorowany, sender startuje")
+    check(sender_config.load_changes(C.REMOTE_CFG_FILE) == {}, f"damaged file {broken!r}: ignored, the sender starts")
 check(sender_config.load_changes(os.path.join(TMP, "brak.json")) == {} and sender_config.load_changes("") == {}, "no file and \"\": nothing to load")
 
 if fails:

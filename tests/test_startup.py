@@ -34,7 +34,7 @@ t = threading.Thread(target=receiver_controller.main, name="main", daemon=True);
 time.sleep(1.0)
 import rx_state as S, rx_winapi as W
 W.foreground_exe = lambda: "game.exe"
-from proto import Codec, T_STATE, T_IDENT, T_PING
+from proto import Codec, T_STATE, T_IDENT
 c = Codec(); s = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
 s.sendto(c.pack(T_IDENT, 0, b"aa:bb:cc:dd:ee:ff"), ("127.0.0.1", 25005))
 for k in range(20):

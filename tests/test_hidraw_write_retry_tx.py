@@ -8,7 +8,7 @@ import sender_rumble as R
 from evdev import ecodes as ec
 
 TMP = tempfile.mkdtemp()
-from chk import check, fails                                  # noqa: E402  (shared helper, tests/chk.py)
+from chk import check, fails
 
 
 class Dev:

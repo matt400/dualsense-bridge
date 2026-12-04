@@ -2,7 +2,7 @@
 import sys, os, json, time
 sys.path.insert(0, os.path.dirname(__file__))
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
-from rxenv import *                                              # noqa
+from rxenv import *
 from PySide6.QtTest import QTest
 from PySide6.QtWidgets import QApplication
 
@@ -161,7 +161,7 @@ assert saved["mouse"]["click_freeze_ms"] == 250 and saved["master"]["only_master
 ok("saving mouse and master: works at once, without a restart, settings.json")
 
 # ---------- Settings -> Pads: DLL path, fixed order; restart as administrator ----------
-import rx_vpad, rx_hm, rx_winapi
+import rx_winapi
 dlg.tabs.setCurrentIndex(6); pump()
 assert dlg.vpad_fixed.isChecked() and dlg.vpad_dll.text() == "" and dlg.vpad_mirror.isChecked()
 assert dlg.vpad_dll.placeholderText() == "automatycznie" and dlg.vpad_auto.isChecked()
@@ -215,7 +215,7 @@ assert S.restart is True and closed and json.load(open(C.CONSOLE_PATH))["toggle_
 S.restart = False
 ok("console mode change: save + restart as before")
 
-# ---------- ikony w remapowaniu ----------
+# ---------- icons in the remapping ----------
 win.on_part("r2"); pump()
 assert win.part_page.title.text() == "R2 (spust)" and not win.part_page.title_icon.pixmap().isNull()
 targets = [win.part_page.dst.itemData(i) for i in range(win.part_page.dst.count())]
@@ -285,7 +285,7 @@ assert win.size() == small.boundedTo(area.size()) or win.size() == small, (win.s
 win._pref = area.size() + QSize(400, 400)
 win._screens_settled(); fits()
 # a screen change during a game: the window is not moved, but after the game exits it goes back to the centre (next refresh)
-import rx_games, rx_state as _S
+import rx_state as _S
 _S.game = "forzahorizon5.exe"; win.move(-5000, -5000)
 win._screens_settled()
 assert win._place_pending and win.frameGeometry().left() == -5000, "in a game the window stays (the game changed the resolution)"
@@ -404,7 +404,7 @@ build(b"1111111", 0); win.slow_tick(); pump()
 assert win.sender.property("level") == "ok", "same version - green"
 rx_update.update = lambda **_: rx_update.Result(True, True, "Zaktualizowano (1 zmian): 1111111 → 3333333")
 rx_qt_update.UPDATE_RESTART_MS = 50
-sent.clear(); S.restart = False; closed.clear(); btn.setEnabled(True)   # po poprzedniej aktualizacji czeka na restart
+sent.clear(); S.restart = False; closed.clear(); btn.setEnabled(True)   # waits for a restart after the previous update
 btn.click(); btn.click(); pump(150)
 cmds = [p for p in sent if p[0] == T_CMD]
 assert cmds and cmds[0][1] == 255 and BODY[T_CMD].unpack_from(cmds[0][3], 4)[0] == CMD_UPDATE, "update command to the sender"
@@ -453,7 +453,7 @@ assert rx_qt.SessionEndFilter().nativeEventFilter(b"windows_generic_MSG", ctypes
 assert offs == ["wyłączanie Windows"] * 2, "WM_QUERYENDSESSION -> console mode OFF before Windows shuts down"
 ok("the end of the Windows session turns console mode off")
 # ---------- Settings -> Backups: list, backup now, restore (2 clicks) -> restart ----------
-import rx_backup, rx_qt_console
+import rx_backup
 rx_qt_console_safety.RESTORE_RESTART_MS = 50
 with open(C.SETTINGS_PATH, "w") as f: f.write('{"mouse": {"sens": 2.0}}')
 dlg = win.settings_dlg; dlg.hide(); dlg.present(); pump()
@@ -476,7 +476,7 @@ import rx_winapi
 fronts, real_front, real_fg = [], win.bring_to_front, rx_winapi.foreground_window
 win.bring_to_front = lambda: fronts.append(1)
 def set_want(states):
-    for w, on in zip(S.want, states):
+    for w, on in zip(S.want, states, strict=False):
         w.set() if on else w.clear()
 for fg, alive, want in (((1, "eldenring.exe"), [False, False], 0), ((1, "eldenring.exe"), [True, False], 0),
                         ((1, "explorer.exe"), [True, False], 0), ((1, "steam.exe"), [True, True], 1),

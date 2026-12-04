@@ -39,7 +39,7 @@ commit(origin, "receiver/rx_y.py", "b = 1\n", "feat")
 r = U.update(work, pip=False)
 assert r.ok and r.changed and "(2 " in r.text and r.old[:7] in r.text and r.new[:7] in r.text, r
 assert open(os.path.join(work, "receiver/rx_x.py")).read() == "a = 2\n"
-ok("nowe commity: pobrane, liczba zmian i wersje w komunikacie, restart potrzebny")
+ok("new commits: fetched, the change count and versions in the message, restart needed")
 
 called = []
 U._install_requirements = lambda root: called.append(root) or "nowe biblioteki zainstalowane"
@@ -75,7 +75,7 @@ U.gitupdate.find_git, real = (lambda: None), U.gitupdate.find_git
 r = U.update(work, pip=False)
 U.gitupdate.find_git = real
 assert not r.ok and "Git for Windows" in r.text
-assert U.ROOT == os.path.dirname(os.path.abspath(sys.argv[1])), "repository = the folder above receiver/"
+assert os.path.dirname(os.path.abspath(sys.argv[1])) == U.ROOT, "repository = the folder above receiver/"
 ok("a folder without .git (ZIP) and no git program: a clear message")
 
 from proto import UPD_FAILED, UPD_NO_CHANGE
@@ -111,7 +111,7 @@ git(tmp, "clone", "-q", origin, pre)
 start = git(pre, "rev-parse", "HEAD").strip()
 commit(origin, "receiver/rx_x.py", "a = 6\n", "pobrane wcześniej")
 commit(origin, "receiver/requirements.txt", "pythonnet\nnowa\n", "deps2")
-git(pre, "pull", "-q", "--ff-only")                       # nowy kod na dysku, receiver dalej na `start`
+git(pre, "pull", "-q", "--ff-only")                       # new code on disk, the receiver still on `start`
 U.running, real_running = (lambda root=None: start[:7]), U.running
 called.clear()
 r = U.update(pre)
@@ -128,7 +128,6 @@ ok("code already fetched, an older one runs: restart instead of 'Masz najnowszą
 
 calls = []
 import gitupdate
-import proto
 real_git = gitupdate.git
 gitupdate.git = lambda root, *a, **k: calls.append((a, k.get("env"), k.get("timeout"))) or real_git(root, *a, **k)
 U.update(work, pip=False)

@@ -17,7 +17,7 @@ TMP = tempfile.mkdtemp()
 from chk import ok
 from fakenet import PacketSock
 
-# ---------- efekt spustu ----------
+# ---------- trigger effect ----------
 off = RP.trigger_effect(0, 0)
 assert off == bytes([RP.TRIG_OFF]) + bytes(10)
 fx = RP.trigger_effect(2, 6)

@@ -8,7 +8,7 @@ import sender_bt as SB
 import sender_net as net
 from proto import BT_LIST
 
-from chk import check, fails                                  # noqa: E402  (shared helper, tests/chk.py)
+from chk import check, fails
 
 calls = []
 

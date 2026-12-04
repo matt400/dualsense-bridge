@@ -12,10 +12,10 @@ import sender_bt as SB
 import sender_ctrl, sender_net as net, sender_streams as st, sender_touch
 from proto import BT_SCAN_START, BT_SCAN_STOP, T_MOUSE, T_TOUCH
 
-from chk import check, fails                                  # noqa: E402  (shared helper, tests/chk.py)
+from chk import check, fails
 
 
-# ---------- skan Bluetooth: start / stop w trakcie startu ----------
+# ---------- Bluetooth scan: start / stop while starting ----------
 BIN = tempfile.mkdtemp()
 fake = os.path.join(BIN, "bluetoothctl")
 with open(fake, "w") as fh:

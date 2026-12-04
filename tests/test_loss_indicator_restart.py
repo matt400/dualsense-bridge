@@ -6,10 +6,10 @@
     python3 tests/test_loss_indicator_restart.py receiver"""
 import os, sys
 sys.path.insert(0, os.path.dirname(__file__))
-from rxenv import *                                              # noqa
+from rxenv import *
 import rx_events as ev
 
-from chk import check, fails                                  # noqa: E402  (shared helper, tests/chk.py)
+from chk import check, fails
 
 
 # ---------- packet loss over a long gap ----------
@@ -52,7 +52,7 @@ try:
     codec.stale_t = now + 0.3                            # the sender has not got a pong2 yet
     N.check_key(now + 0.4)
     check(not warned, "right after the first ping (the sender syncs its clock) - no warning")
-    codec.stale_t = now + 5.0                            # po synchronizacji: prawdziwe nagranie
+    codec.stale_t = now + 5.0                            # after the sync: a real recording
     N.check_key(now + 5.1)
     check(len(warned) == 1, "an expired packet after the clock sync - a warning as before")
     N._times.first_ping = None

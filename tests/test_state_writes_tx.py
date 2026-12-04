@@ -8,14 +8,12 @@ import tempfile
 sys.path.insert(0, sys.argv[1])
 sys.path.insert(1, sys.argv[1] + "/../common")
 import sender_config; sender_config.init(["127.0.0.1"])
-import proto
 import fileio
 import sender_btadapter as BA
-import sender_net as net
 import sender_state as state
 
 TMP = tempfile.mkdtemp()
-from chk import check, fails                                  # noqa: E402  (shared helper, tests/chk.py)
+from chk import check, fails
 
 
 # ---------- 3: state files are written through the worker thread, not with an fsync on the loop ----------

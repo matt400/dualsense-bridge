@@ -15,7 +15,7 @@ import sender_ctrl
 import sender_net as net
 import sender_rumble as R
 
-from chk import check, fails                                  # noqa: E402  (shared helper, tests/chk.py)
+from chk import check, fails
 
 out = []
 net.emit = sender_ctrl.net.emit = lambda t, i, *v: out.append((t, v))

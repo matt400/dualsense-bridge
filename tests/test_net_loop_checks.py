@@ -2,9 +2,9 @@
     python3 tests/test_net_loop_checks.py receiver"""
 import os, sys, threading, time
 sys.path.insert(0, os.path.dirname(__file__))
-from rxenv import *                                              # noqa
+from rxenv import *
 
-from chk import check, fails                                  # noqa: E402  (shared helper, tests/chk.py)
+from chk import check, fails
 
 
 # periodic checks keep running when _receive() yields nothing (junk datagram / timeout)

@@ -3,11 +3,11 @@ duplicates.
     python3 tests/test_ds4_push.py receiver"""
 import os, sys, time
 sys.path.insert(0, os.path.dirname(__file__))
-from rxenv import *                                              # noqa
+from rxenv import *
 import rx_console, rx_settings
 from proto import T_BYE
 
-from chk import check, fails, wait_for                                  # noqa: E402  (shared helper, tests/chk.py)
+from chk import check, fails, wait_for
 
 
 connected = []
@@ -72,6 +72,7 @@ time.sleep(0.05)
 check(reports[-1][2] == 40, f"a burst faster than pad_hz: the last state sent later by the slot thread: {[r[2] for r in reports]}")
 check(len(reports) <= 4, "burst merged (no more reports than changes)")
 import random as _r
+import itertools
 rng = _r.Random(5); reports.clear(); seq = []
 for k in range(300):                                      # changes at irregular intervals around the pad_hz limit
     v = 1 + k % 250
@@ -79,7 +80,7 @@ for k in range(300):                                      # changes at irregular
     time.sleep(rng.choice((0, 0, 0.0004, 0.0009, 0.0011, 0.002)))
 time.sleep(0.05)
 vals = [r[2] for r in reports]
-dups = sum(1 for a, b in zip(vals, vals[1:]) if a == b)
+dups = sum(1 for a, b in itertools.pairwise(vals) if a == b)
 check(dups == 0, f"no duplicate reports (push + slot thread): {dups} duplicates out of {len(vals)}")
 check(vals[-1] == seq[-1], "the last state always gets through")
 S.want[0].clear(); S.wake[0].set(); t.join(2)

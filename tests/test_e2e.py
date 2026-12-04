@@ -1,7 +1,7 @@
-import asyncio, os, sys, threading, time
+import asyncio, os, sys, threading
 sys.path.insert(0, os.path.dirname(__file__))
 TX = sys.argv[2]
-from rxenv import *                              # noqa  (receiver: argv[1])
+from rxenv import *
 sys.path.insert(1, TX)
 sys.path.insert(1, TX + "/../common")
 from proto import CMD_POWER_OFF
