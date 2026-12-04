@@ -25,6 +25,7 @@ import rx_state as S
 import rx_winapi as W
 from rx_buttons import BIT, PS_BIT
 from rx_config import C
+from rx_timers import run_detached, start_timer
 
 SHARE_BIT: Final = BIT[314]
 TAP_S: Final = 0.08                 # length of the PS pulse sent to the game after a short press
@@ -120,7 +121,7 @@ def on_state(i: int, mask: int, hx: int, hy: int) -> None:
     if h.down:
         if mask & SHARE_BIT and not pm & SHARE_BIT:
             h.used = h.sup_share = True
-            _run(_share, i)
+            run_detached(_share, i)
         if (hx, hy) != (0, 0):
             _dpad_combo(i, h, (hx, hy), (phx, phy))
     if h.sup_share and not mask & SHARE_BIT:
@@ -134,9 +135,7 @@ def _track_ps(i: int, h: Slot, ps: bool) -> None:
     if ps and not h.down:
         h.down, h.used = True, False
         h.gen += 1
-        h.timer = threading.Timer(C.PS_HOLD_S, _hold, (i, h.gen))
-        h.timer.daemon = True
-        h.timer.start()
+        h.timer = start_timer(C.PS_HOLD_S, _hold, i, h.gen)
     elif not ps and h.down:
         h.down = False
         if h.timer is not None:
@@ -162,12 +161,7 @@ def _dpad_combo(i: int, h: Slot, hat: tuple[int, int], prev: tuple[int, int]) ->
 def _combo(h: Slot, fn: Callable[..., None], *args: Any) -> None:
     """A PS + D-pad combination: mark PS as used, suppress the D-pad for the game and run the action in a thread."""
     h.used = h.sup_dpad = True
-    _run(fn, *args)
-
-
-def _run(fn: Callable[..., None], *args: Any) -> None:
-    """Run actions in a separate thread: launching programs / SendInput must not stop packet reception."""
-    threading.Thread(target=fn, args=args, daemon=True).start()
+    run_detached(fn, *args)
 
 
 def _refresh(i: int) -> None:
@@ -187,9 +181,7 @@ def _tap(i: int, refresh: bool = True) -> None:
     h.out = True
     if refresh:
         _refresh(i)
-    t = threading.Timer(TAP_S, _untap, (i, h, h.tap))
-    t.daemon = True
-    t.start()
+    start_timer(TAP_S, _untap, i, h, h.tap)
 
 
 def _untap(i: int, h: Slot, tap: int) -> None:

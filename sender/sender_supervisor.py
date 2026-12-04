@@ -173,16 +173,22 @@ def pick_slot(key: str) -> int | None:
     reserved = {v for k, v in saved.items() if k != key}
     preferred = saved.get(key)
     slot = preferred if preferred in free else next((n for n in free if n not in reserved), free[0])
-    borrowed = slot in reserved          # every free slot belongs to another known pad: use it, but do not take it over for good
     for other in [k for k, v in state.slots.items() if v == slot]:
         del state.slots[other]
     state.slots[key] = slot
-    if not borrowed and saved.get(key) != slot and _MAC.match(key):
-        for other in [k for k, v in saved.items() if v == slot]:
-            del saved[other]
-        saved[key] = slot
-        _save_slots()
+    if slot not in reserved:             # a borrowed slot (every free one belongs to another known pad) is not taken over for good
+        _remember_slot(key, slot, saved)
     return slot
+
+
+def _remember_slot(key: str, slot: int, saved: dict[str, int]) -> None:
+    """Save ``slot`` as the pad's own in slots_file (only a MAC key: a USB pad without uniq has a changing key)."""
+    if saved.get(key) == slot or not _MAC.match(key):
+        return
+    for other in [k for k, v in saved.items() if v == slot]:
+        del saved[other]
+    saved[key] = slot
+    _save_slots()
 
 
 def dispatch_feedback(idx: int, vals: tuple[int, int, int, int, int]) -> None:

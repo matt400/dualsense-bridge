@@ -388,10 +388,17 @@ class Net:
             self._on_setting(t, idx, sq, data, now)
         elif t == T_BTCMD and fresh(("bt", data[HEADER_LEN]), sq, now) and h.bt is not None:   # phone Bluetooth (window)
             h.bt(*BODY[T_BTCMD].unpack_from(data, HEADER_LEN))
-        elif t == T_HAPT and fresh(("hapt", idx), sq, now) and h.haptics is not None:   # HD haptics: no copy of the samples
-            frame, flags = HAPT_HEAD.unpack_from(data, HEADER_LEN)
-            h.haptics(idx, frame, flags, memoryview(data)[HAPT_AT:HAPT_AT + HAPT_CHUNK])
-        elif t == T_SPK and fresh(("spk", idx), sq, now) and h.speaker is not None:   # the speaker: no copy either
+        elif t in (T_HAPT, T_SPK):
+            self._on_audio(t, idx, sq, data, now)
+
+    def _on_audio(self, t: int, idx: int, sq: int, data: bytes, now: float) -> None:
+        """An HD haptics chunk or a speaker frame: the samples reach the stream as a view of the datagram, never copied here."""
+        h, fresh = self.handlers, self.fb_filter.fresh
+        if t == T_HAPT:
+            if fresh(("hapt", idx), sq, now) and h.haptics is not None:
+                frame, flags = HAPT_HEAD.unpack_from(data, HEADER_LEN)
+                h.haptics(idx, frame, flags, memoryview(data)[HAPT_AT:HAPT_AT + HAPT_CHUNK])
+        elif fresh(("spk", idx), sq, now) and h.speaker is not None:
             frame, flags = HAPT_HEAD.unpack_from(data, HEADER_LEN)
             h.speaker(idx, frame, flags, memoryview(data)[SPK_AT:SPK_AT + SPK_BYTES])
 

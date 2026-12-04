@@ -15,8 +15,8 @@ from typing import Any
 import rx_events as ev
 import rx_net
 import rx_state as S
-from proto import (BODY, BTC_ACTIVE, BTC_BLOCKED, BTC_FIXED, BTC_PICKED, BTC_USB, BTD_CONNECTED, BTD_PAD, BTD_PAIRED,
-                   BTF_BUSY, BTF_HAS_BUILTIN, BTF_HAS_USB, BTF_LIST, BTF_MODE_SHIFT, BTF_ON_USB, BTF_SCANNING,
+from proto import (BODY, BTC_ACTIVE, BTC_BLOCKED, BTC_FIXED, BTC_PICKED, BTC_USB, BTF_BUSY, BTF_HAS_BUILTIN, BTF_HAS_USB, BTF_LIST,
+                   BTF_MODE_SHIFT, BTF_ON_USB, BTF_SCANNING, BtDevice,
                    BTR_AUTH, BTR_BUSY, BTR_DENIED, BTR_FAILED, BTR_NONE, BTR_NOT_FOUND, BTR_OFF, BTR_OK, BTR_RUNNING,
                    BTR_TIMEOUT, BTS_BLOCKED, BTS_DENIED, BTS_ERROR, BTS_NO_ADAPTER, BTS_NO_SERVICE, BTS_NO_TOOL,
                    BTS_OFF, BTS_OK, BT_ADAPTER, BT_ADAPTER_USE, BT_CONNECT, BT_DISCONNECT, BT_LIST, BT_PAIR,
@@ -49,28 +49,10 @@ RESULT_TEXT = {
 }
 
 
-@dataclass(frozen=True, slots=True)
-class Device:
-    """A device from the sender's list: MAC, name, RSSI (None outside a scan) and the BTD_* flags."""
-    mac: str
-    name: str
-    rssi: int | None
-    flags: int
+class Device(BtDevice):
+    """A device from the sender's list (proto.BtDevice) with the window's signal bars."""
 
-    @property
-    def paired(self) -> bool:
-        """Whether the device is paired with the phone."""
-        return bool(self.flags & BTD_PAIRED)
-
-    @property
-    def connected(self) -> bool:
-        """Whether the device is connected."""
-        return bool(self.flags & BTD_CONNECTED)
-
-    @property
-    def pad(self) -> bool:
-        """Whether the device is a game controller."""
-        return bool(self.flags & BTD_PAD)
+    __slots__ = ()
 
     def bars(self) -> int:
         """Signal strength 0-4 (0 = no measurement - outside a scan BlueZ gives no RSSI)."""

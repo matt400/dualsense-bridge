@@ -267,14 +267,17 @@ class _Stats(Protocol):
     """What Playout needs of a stream's counters."""
 
     resyncs: int
+    stale: int
 
 
 class Playout:
     """The playout half shared by HapticsStream and SpeakerStream: priming, restarts and the tick timer.
 
-    A subclass sets these in its __init__: ring, stats, target, and the state below.
+    A subclass sets these in its __init__: ring, stats, target, and the state below; ``max_gap`` is a class constant in the
+    subclass's frame unit.
     """
 
+    max_gap: int
     ring: _Ring
     stats: _Stats
     target: int
@@ -293,6 +296,23 @@ class Playout:
         self.priming, self._prime_ticks = True, 0
         self.ending = False
         self._expected = frame
+
+    def _gap(self, frame: int) -> int | None:
+        """Place an arriving frame against the one expected next.
+
+        Returns:
+            None: late, repeated or reordered (its place in time has passed; counted as stale) - drop it.
+            0: in order, or a jump over ``max_gap`` either way, which restarted the buffer at ``frame``.
+            n > 0: n frames were lost before it; the caller fills them with silence so later audio keeps its place in time.
+        """
+        delta = frame_delta(frame, self._expected)
+        if -self.max_gap <= delta < 0:
+            self.stats.stale += 1
+            return None
+        if abs(delta) > self.max_gap:
+            self._restart(frame)
+            return 0
+        return delta
 
     def _still_priming(self, depth: int) -> bool:
         """After a start or an underrun: wait until the buffer reaches the target (PRIME_MAX_TICKS at most, or the stream ends)."""
@@ -327,6 +347,8 @@ class HapticsStream(Playout):
         stats: The counters of the current (or last) stream.
         target: The wanted depth of the buffer [frames].
     """
+
+    max_gap = MAX_GAP_FRAMES
 
     def __init__(self, idx: int, rumble: Rumble, buffer_ms: float, report: ChunkReport | None = None,
                  clock: Callable[[], float | None] | None = None, on_end: Callable[[float], None] | None = None) -> None:
@@ -381,13 +403,10 @@ class HapticsStream(Playout):
         if flags & HAPT_START and st.chunks > 1:
             self._restart(frame)                                # the PC began a new stream without ending the old one
         else:
-            delta = frame_delta(frame, self._expected)
-            if delta < 0 and delta >= -MAX_GAP_FRAMES:
-                st.stale += 1                                   # late, repeated or reordered: its place in time has passed
+            delta = self._gap(frame)
+            if delta is None:
                 return
-            if delta > MAX_GAP_FRAMES or delta < -MAX_GAP_FRAMES:
-                self._restart(frame)
-            elif delta:
+            if delta:
                 st.lost += delta
                 self.ring.push(_SILENCE[:delta * FRAME_BYTES])  # a loss keeps the later chunks in their place in time
         self._expected = (frame + HAPT_FRAMES) & UINT32_MASK

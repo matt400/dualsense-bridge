@@ -7,13 +7,12 @@ from __future__ import annotations
 import asyncio
 import json
 from collections.abc import Awaitable, Callable, Iterable
-from dataclasses import dataclass
 from subprocess import DEVNULL, PIPE
 from typing import Any
 
 from proto import (BT_DEV_MAX, BTD_CONNECTED, BTD_PAD, BTD_PAIRED, BTD_TRUSTED, BTR_AUTH, BTR_BUSY, BTR_DENIED, BTR_FAILED,
                    BTR_NOT_FOUND, BTR_OFF, BTR_TIMEOUT, BTS_BLOCKED, BTS_DENIED, BTS_NO_ADAPTER, BTS_NO_SERVICE, BTS_OFF, BTS_OK,
-                   mac_bytes, mac_text)
+                   BtDevice, mac_bytes, mac_text)
 
 BLUEZ, ADAPTER, DEVICE = "org.bluez", "org.bluez.Adapter1", "org.bluez.Device1"
 COD_MAJOR_SHIFT, COD_MAJOR_MASK, COD_MAJOR_PERIPHERAL = 8, 0x1F, 0x05      # Bluetooth class of device: major class (5 = peripheral)
@@ -30,20 +29,7 @@ STATES = (("access denied", BTS_DENIED), ("permission", BTS_DENIED), ("not autho
 Runner = Callable[[Iterable[str], float], Awaitable[tuple[int, str, str]]]
 
 
-@dataclass(frozen=True, slots=True)
-class Device:
-    """A Bluetooth device as shown in the window: address, display name, signal strength and BTD_* flags."""
-
-    mac: str
-    name: str
-    rssi: int | None
-    flags: int
-
-    @property
-    def sort_key(self) -> tuple:
-        """Connected, paired, pads, then name - without RSSI, which jumps around and would reorder the list in the window."""
-        f = self.flags
-        return not f & BTD_CONNECTED, not f & BTD_PAIRED, not f & BTD_PAD, self.name.lower(), self.mac
+Device = BtDevice    # the device list entry is the shared one from proto (the receiver decodes the same thing)
 
 
 class BtError(Exception):

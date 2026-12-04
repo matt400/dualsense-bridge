@@ -34,7 +34,7 @@ Every module has a docstring with its role; find the file here before opening an
   `sender_migrate` (sender.toml migration), `sender_ioctl`.
 
 **Common** (`common/`, used by both sides)
-- `proto` (wire protocol: packet codec, HMAC), `fileio` (atomic file writes, `read_json_object`, `load_config`), `gitupdate` (git version + update), `cfgspec` (sender settings changeable from the receiver; ids are append-only).
+- `proto` (wire protocol: packet codec, HMAC, `BtDevice` = one entry of the Bluetooth list), `fileio` (atomic file writes, `read_json_object`, `load_config`), `gitupdate` (git version + update), `cfgspec` (sender settings changeable from the receiver; ids are append-only).
 
 **Receiver** (`receiver/`)
 - Core: `receiver_controller` (main), `rx_config` (DEFAULTS + CLI), `rx_state` (`S.xxx`, `run_forever`), `rx_padstate` (`PadState`: the live state of one pad, a slotted dataclass), `rx_net` (packet receive, events, silence),
@@ -43,7 +43,7 @@ Every module has a docstring with its role; find the file here before opening an
   reports), `rx_xbox` (the Xbox 360 state: HIDMaestro's SubmitState block, for an Xbox / other physical pad), `rx_feedback` (game rumble, lightbar, pulses; also the public face of `rx_fbstate` = per-slot state (`FeedbackState`: what the game set + game-rumble expiry) + constants, `rx_fbtrig` = trigger effects + game LEDs), `rx_haptics` (game HD haptics: composite pad audio → 3 kHz → `T_HAPT`, default audio guard), `rx_speaker` (game sound → mono, equalizer, resampled 48 → 45 kHz → `T_SPK` frames, second reader of the haptics audio ring), `rx_eq` (the speaker's 5-band equalizer: biquads, presets, no Qt), `rx_lightbar`, `rx_dsu` (Cemuhook server).
 - Input processing: `rx_buttons` (tables, remap, remap.json), `rx_profiles` + `rx_editor` (profile model, no Qt), `rx_shape` (sticks / triggers),
   `rx_gyro` (gyro mouse), `rx_gstick` + `rx_gstick_io` (tilt → stick), `rx_mouse` (touchpad mouse), `rx_hidmouse` (the cursor as a HIDMaestro HID mouse: reaches UAC and windows that drop SendInput; SendInput only as the fallback), `rx_ptp` (the touchpad served by the HIDMaestro driver), `rx_padcal` + `rx_drift` (drift deadzone), `rx_access` + `rx_reach` (accessibility mode: range / deadzone / curve / tremor damping of the physical sticks + wizard),
-  `rx_hotkeys` + `rx_shortcuts` (PS-modifier shortcuts), `rx_master` (master pad), `rx_swap` (temporary P1 <-> P2 swap), `rx_testmode` (Test view, emergency exit).
+  `rx_hotkeys` + `rx_shortcuts` (PS-modifier shortcuts), `rx_master` (master pad), `rx_timers` (their hold timers and detached actions), `rx_swap` (temporary P1 <-> P2 swap), `rx_testmode` (Test view, emergency exit).
 - Windows integration: `rx_console` (console mode monitor ↔ TV), `rx_minimize` (double touchpad click in console mode: minimise / restore the game), `rx_display`, `rx_audio` (pycaw), `rx_games` (foreground program → profile, stop rumble),
   `rx_gamebar`, `rx_autostart` (Task Scheduler).
 - Support: `rx_i18n` (PL texts in code + EN dict), `rx_status` (texts and levels for the window, `BatteryWatch`), `rx_events` (log model), `rx_latency`, `rx_security`, `rx_backup`, `rx_update` (git pull),
