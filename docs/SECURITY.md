@@ -43,8 +43,11 @@ older version is no longer used and can be deleted.
   Security → **Secure folder** gives the folder to Administrators (read-only for regular users); the receiver still
   saves settings and updates itself. When the receiver runs from a git checkout this covers the whole repository
   including `.git`: the updater runs git as administrator there, so a `.git` you can write to (hooks, config) would
-  run code as administrator at the next update check. Python installed "for this user only" has the same problem - install it for all
-  users.
+  run code as administrator at the next update check. The check looks at the owner **and** the permissions: a folder an
+  administrator created under `C:\` belongs to Administrators but inherits "Authenticated Users: Modify" from the drive,
+  so it counts as exposed too. While the folder is exposed the receiver does not run git at all (no update check, the
+  Update button explains why) until you secure it. Python installed "for this user only" has the same problem - install
+  it for all users.
 - **Sender folder.** The service runs as root, the code is in your user's folder. `sudo ./install-service.sh --own-root
   ...` gives the repository to root (the Update button keeps working; run `setup-update-key.sh` with `sudo`/`doas`
   afterwards).

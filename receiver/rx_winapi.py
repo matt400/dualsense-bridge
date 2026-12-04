@@ -32,6 +32,9 @@ PROCESS_QUERY_LIMITED_INFORMATION: Final = 0x1000
 WM_CLOSE: Final = 0x0010
 SE_FILE_OBJECT: Final = 1
 OWNER_SECURITY_INFORMATION: Final = 1
+DACL_SECURITY_INFORMATION: Final = 4
+TRUSTEE_IS_SID: Final = 0                       # TRUSTEE_FORM: ptstrName is a PSID
+TRUSTEE_IS_WELL_KNOWN_GROUP: Final = 5          # TRUSTEE_TYPE
 STD_INPUT_HANDLE: Final = -10
 ENABLE_QUICK_EDIT_MODE: Final = 0x40            # selecting text in the console freezes the program while this is on
 ENABLE_EXTENDED_FLAGS: Final = 0x80             # needed for the QuickEdit bit to take effect
@@ -547,6 +550,16 @@ TRUSTED_INSTALLER: Final = "S-1-5-80-956008885-3418522649-1831038044-1853292631-
 ADMIN_OWNERS: Final = frozenset({ADMINS, SYSTEM, TRUSTED_INSTALLER})
 
 
+def _security_info_argtypes(adv: Any) -> None:
+    """Declare GetNamedSecurityInfoW once for every caller (owner and DACL reads): the out pointers are plain void pointers.
+
+    The argtypes live on the shared function object, so two different declarations could race between threads.
+    """
+    adv.GetNamedSecurityInfoW.argtypes = [wt.LPCWSTR, ctypes.c_int, wt.DWORD, ctypes.c_void_p, ctypes.c_void_p,
+                                          ctypes.c_void_p, ctypes.c_void_p, ctypes.c_void_p]
+    adv.GetNamedSecurityInfoW.restype = wt.DWORD
+
+
 def owner_sid(path: str) -> str | None:
     """Return the SID of a file / folder owner ("S-1-5-...") or None (an error, not Windows).
 
@@ -555,10 +568,7 @@ def owner_sid(path: str) -> str | None:
     """
     try:
         adv = ctypes.windll.advapi32
-        adv.GetNamedSecurityInfoW.argtypes = [wt.LPCWSTR, ctypes.c_int, wt.DWORD, ctypes.POINTER(ctypes.c_void_p),
-                                              ctypes.c_void_p, ctypes.c_void_p, ctypes.c_void_p,
-                                              ctypes.POINTER(ctypes.c_void_p)]
-        adv.GetNamedSecurityInfoW.restype = wt.DWORD
+        _security_info_argtypes(adv)
         adv.ConvertSidToStringSidW.argtypes = [ctypes.c_void_p, ctypes.POINTER(wt.LPWSTR)]
         k32.LocalFree.argtypes = [ctypes.c_void_p]
         owner, sd = ctypes.c_void_p(), ctypes.c_void_p()
@@ -583,6 +593,82 @@ def admin_owned(path: str) -> bool | None:
     """Tell who owns the path: True = Administrators / SYSTEM / TrustedInstaller; False = someone else; None = unknown."""
     sid = owner_sid(path)
     return None if sid is None else sid in ADMIN_OWNERS
+
+
+# Groups every ordinary account belongs to: Everyone, Authenticated Users, INTERACTIVE, Users. A write right for any of them
+# = any program of any user can change the folder.
+LOW_PRIV_SIDS: Final = ("S-1-1-0", "S-1-5-11", "S-1-5-4", USERS)
+# Rights that let a holder replace code in a folder: add a file / subfolder (FILE_WRITE_DATA / FILE_APPEND_DATA on a
+# directory), delete children, delete, rewrite the permissions or take ownership, and the generic write / all.
+WRITE_RIGHTS: Final = 0x2 | 0x4 | 0x40 | 0x10000 | 0x40000 | 0x80000 | 0x40000000 | 0x10000000
+
+
+class _Trustee(ctypes.Structure):
+    """TRUSTEE_W (aclapi.h) in the TRUSTEE_IS_SID form."""
+
+    _fields_ = (("pMultipleTrustee", ctypes.c_void_p), ("MultipleTrusteeOperation", ctypes.c_int),
+                ("TrusteeForm", ctypes.c_int), ("TrusteeType", ctypes.c_int), ("ptstrName", ctypes.c_void_p))
+
+
+def _low_priv_rights(adv: Any, dacl: ctypes.c_void_p, sid_text: str) -> int | None:
+    """Return the effective rights a DACL grants to one well-known group (an access mask), or None on an error."""
+    sid = ctypes.c_void_p()
+    if not adv.ConvertStringSidToSidW(sid_text, ctypes.byref(sid)):
+        return None
+    try:
+        trustee = _Trustee(None, 0, TRUSTEE_IS_SID, TRUSTEE_IS_WELL_KNOWN_GROUP, sid)
+        mask = wt.DWORD()
+        if adv.GetEffectiveRightsFromAclW(dacl, ctypes.byref(trustee), ctypes.byref(mask)):
+            return None
+        return int(mask.value)
+    finally:
+        k32.LocalFree(sid)
+
+
+def user_writable(path: str) -> bool | None:
+    r"""Tell whether ordinary users may change the path through its permissions (not its owner - see admin_owned).
+
+    An owner check alone misses the common case of a folder an administrator created under C:\: its owner is
+    Administrators, but it inherits "Authenticated Users: Modify" from the drive root, so any program can still replace the
+    code. The DACL is evaluated for the groups every account is in (LOW_PRIV_SIDS).
+
+    Returns:
+        True = one of those groups may write, False = none may, None = unknown (an error, not Windows).
+    """
+    try:
+        adv = ctypes.windll.advapi32
+        _security_info_argtypes(adv)
+        adv.ConvertStringSidToSidW.argtypes = [wt.LPCWSTR, ctypes.POINTER(ctypes.c_void_p)]
+        adv.GetEffectiveRightsFromAclW.argtypes = [ctypes.c_void_p, ctypes.POINTER(_Trustee), ctypes.POINTER(wt.DWORD)]
+        adv.GetEffectiveRightsFromAclW.restype = wt.DWORD
+        k32.LocalFree.argtypes = [ctypes.c_void_p]
+        dacl, sd = ctypes.c_void_p(), ctypes.c_void_p()
+        if adv.GetNamedSecurityInfoW(path, SE_FILE_OBJECT, DACL_SECURITY_INFORMATION, None, None, ctypes.byref(dacl), None,
+                                     ctypes.byref(sd)):
+            return None
+        try:
+            if not dacl.value:
+                return True                     # a NULL DACL grants everyone full access
+            masks = [_low_priv_rights(adv, dacl, s) for s in LOW_PRIV_SIDS]
+        finally:
+            k32.LocalFree(sd)
+    except _WINAPI_ERRORS:
+        return None
+    if any(m is not None and m & WRITE_RIGHTS for m in masks):
+        return True
+    return None if None in masks else False
+
+
+def code_exposed(path: str) -> bool | None:
+    """Tell whether a non-administrator can change the path: owned by someone else, or writable by ordinary users.
+
+    Returns:
+        True = exposed, False = only administrators can change it, None = unknown.
+    """
+    owned, writable = admin_owned(path), user_writable(path)
+    if owned is False or writable is True:
+        return True
+    return None if owned is None or writable is None else False
 
 
 def harden_dir(path: str) -> tuple[bool, str]:

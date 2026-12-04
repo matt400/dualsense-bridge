@@ -115,6 +115,41 @@ check(codes == {"dsu"}, f"DSU w sieci: problem 'dsu': {codes}")
 C.KEY, C.DSU_BIND = b"", "127.0.0.1"
 check(rx_security.harden()[0] is False, "folder hardening outside Windows / without administrator: refusal, no exception")
 
+# ---------- an elevated receiver in a folder a regular user can change: git is refused ----------
+import types
+import rx_update
+import rx_winapi
+
+# rx_winapi.code_exposed: owner OR write permission (an admin-owned folder under C:\ inherits "Authenticated Users: Modify")
+real_w = (rx_winapi.admin_owned, rx_winapi.user_writable)
+for owned, writable, want in ((True, False, False), (True, True, True), (False, False, True), (False, None, True),
+                              (True, None, None), (None, False, None), (None, True, True)):
+    rx_winapi.admin_owned, rx_winapi.user_writable = (lambda p, o=owned: o), (lambda p, w=writable: w)
+    check(rx_winapi.code_exposed("x") is want, f"code_exposed(owner admin={owned}, user-writable={writable}) = {want}")
+rx_winapi.admin_owned, rx_winapi.user_writable = real_w
+check(rx_winapi.user_writable(TMP) is None, "user_writable outside Windows: unknown, no exception")
+
+exposed = {"value": True}
+fake_w = types.SimpleNamespace(is_admin=lambda: True, code_exposed=lambda p: exposed["value"], admin_owned=lambda p: True)
+real_winapi = rx_security._winapi
+rx_security._winapi = lambda: fake_w
+check(rx_security.code_exposed() and "folder" in {i.code for i in rx_security.issues()},
+      "admin-owned but user-writable folder: reported as the 'folder' problem")
+repo = os.path.join(TMP, "repo"); os.makedirs(os.path.join(repo, ".git"), exist_ok=True)
+calls = []
+real_git = rx_update.gitupdate.git
+rx_update.gitupdate.git = lambda *a, **k: calls.append(a) or real_git(*a, **k)
+r = rx_update.update(root=repo, git="git", pip=False)
+check(not r.ok and not r.changed and "Zabezpiecz folder" in r.text and not calls,
+      f"exposed folder: the update is refused before any git command: {r.text!r} {calls}")
+check(rx_update.check_available(root=repo, git="git") is None and not calls, "exposed folder: no background git fetch")
+exposed["value"] = False
+check(not rx_security.code_exposed() and "folder" not in {i.code for i in rx_security.issues()},
+      "folder writable by administrators only: no problem")
+rx_update.gitupdate.git = real_git
+rx_security._winapi = real_winapi
+check(not rx_security.code_exposed(), "outside Windows: never exposed (the receiver has no more rights than the user)")
+
 # ---------- window: text from the network as plain text ----------
 try:
     os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")

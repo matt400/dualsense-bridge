@@ -134,7 +134,7 @@ check(rx_security.repo_root() == repo and rx_security.protected_paths() == [repo
 
 hardened, owned = [], {}
 fake = types.SimpleNamespace(is_admin=lambda: True, harden_dir=lambda p: (hardened.append(p), (True, ""))[1],
-                             admin_owned=lambda p: owned.get(p, True))
+                             admin_owned=lambda p: owned.get(p, True), code_exposed=lambda p: owned.get(p, True) is False)
 rx_security._winapi = lambda: fake
 ok, _msg = rx_security.harden()
 check(ok and hardened == [repo], f"harden() hardens the root (covers receiver/ and .git): {hardened}")
