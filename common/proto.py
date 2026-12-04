@@ -136,6 +136,7 @@ import secrets
 import struct
 import time
 from collections.abc import Callable, Hashable, Sequence
+from dataclasses import dataclass
 from typing import Any, Final, Protocol, TypeAlias, TypeVar
 
 Packet: TypeAlias = bytes | bytearray | memoryview
@@ -338,6 +339,40 @@ BT_ACTIVE_S: Final = 6.0      # for this long after the last btcmd the sender se
 BT_RSSI_NONE: Final = -128
 BT_DEV_MAX: Final = 32        # the most devices in a round
 BTL_RSSI, BTL_LQ = 1, 2       # btlink flags: the RSSI value was read, the link quality value was read (the controller may not support one)
+
+
+@dataclass(frozen=True, slots=True)
+class BtDevice:
+    """One device of the sender's Bluetooth list (a btdev packet): MAC, display name, RSSI (None outside a scan), BTD_* flags.
+
+    The sender builds it from BlueZ and the receiver from the packet, so both sides read the flags the same way.
+    """
+
+    mac: str
+    name: str
+    rssi: int | None
+    flags: int
+
+    @property
+    def paired(self) -> bool:
+        """Whether the device is paired with the sender."""
+        return bool(self.flags & BTD_PAIRED)
+
+    @property
+    def connected(self) -> bool:
+        """Whether the device is connected."""
+        return bool(self.flags & BTD_CONNECTED)
+
+    @property
+    def pad(self) -> bool:
+        """Whether the device is a game controller."""
+        return bool(self.flags & BTD_PAD)
+
+    @property
+    def sort_key(self) -> tuple[bool, bool, bool, str, str]:
+        """Connected, paired, pads, then name - without RSSI, which jumps around and would reorder the list in the window."""
+        return not self.connected, not self.paired, not self.pad, self.name.lower(), self.mac
+
 
 # ---------------------------------------------------------------------------------------------------------------------
 # Packet bodies (network byte order). The comment on each entry is the field order.

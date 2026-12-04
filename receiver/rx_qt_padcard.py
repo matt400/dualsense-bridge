@@ -278,6 +278,16 @@ class PadCard(QFrame):
             return low                        # nothing changed - do not touch the widgets
         self._key = key
         self._lat = None
+        self._show_connection(alive, want, master, low)
+        self._show_battery(pct, bool(flags & 1), low)
+        self._show_mode(kind)
+        self._show_note(alive, no_vpad)
+        if shown:
+            self._update_latency(now)
+        return low
+
+    def _show_connection(self, alive: bool, want: bool, master: bool, low: bool) -> None:
+        """The master crown, the power-off / rumble buttons and the connection status line and dot."""
         self.crown.setIcon(icon("crown", dim=not master))
         self.crown.setToolTip(_("Pad master - kliknij, aby zdjąć") if master else _("Kliknij: ten pad zostaje masterem"))
         self.crown.setEnabled(master or alive or want)
@@ -294,9 +304,10 @@ class PadCard(QFrame):
         self.dot.setVisible(alive or want)
         set_prop(self.dot, "level", "ok" if alive else "warn")
         self.dot.setToolTip(self.status.text().strip("●○ "))
-        self._show_battery(pct, bool(flags & 1), low)
-        self._show_mode(kind)
-        text, level, tip = ST.rumble_status(i)
+
+    def _show_note(self, alive: bool, no_vpad: str) -> None:
+        """The warning line (rumble status, or no virtual pad, which outweighs it) and the rumble button's tooltip."""
+        text, level, tip = ST.rumble_status(self.slot)
         note, note_level, note_tip = text, level, tip
         if no_vpad:                           # no virtual pad at all outweighs any rumble note: the game sees nothing
             note, note_level = _("Brak wirtualnego pada - gra go nie widzi"), "bad"
@@ -308,9 +319,6 @@ class PadCard(QFrame):
         set_prop(self.warn, "level", note_level)
         self.rumble.setToolTip(_("Test wibracji") + " - " + (text if text else _("Krótka wibracja i mignięcie lightbara - "
                                                                                  "sprawdza, czy wibracja dochodzi do pada")))
-        if shown:
-            self._update_latency(now)
-        return low
 
     def _show_battery(self, pct: int, charging: bool, low: bool) -> None:
         """The battery bar and percentage ("b/d" when the pad reports no level)."""

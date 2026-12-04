@@ -33,6 +33,7 @@ from rx_buttons import BIT, BUTTON_CODES, DIRS, pressed_inputs
 from rx_config import C
 from rx_i18n import _
 from rx_settings import Settings
+from rx_timers import run_detached, start_timer
 
 MOD: Final = "ps"             # the master action modifier
 CLAIM_BUTTON: Final = "r3"    # PS + R3 held CLAIM_S = this pad becomes the master
@@ -226,7 +227,7 @@ def _pressed_with_ps(i: int, h: Slot, b: str) -> None:
         F.pulse(i, "hold")          # "keep holding"
         _timer(h, HOLD_S, _held, i, h.gen, b, action)
     else:
-        _run(_do, i, action)
+        run_detached(_do, i, action)
 
 
 def _consume(i: int, h: Slot, b: str) -> None:
@@ -262,14 +263,7 @@ def _timer(h: Slot, delay: float, fn: Callable[..., None], *args: Any) -> None:
     """(Re)start the slot's timer: any running one is cancelled."""
     if h.timer is not None:
         h.timer.cancel()
-    h.timer = threading.Timer(delay, fn, args)
-    h.timer.daemon = True
-    h.timer.start()
-
-
-def _run(fn: Callable[..., None], *args: Any) -> None:
-    """Run an action in a separate thread so the network thread is never blocked."""
-    threading.Thread(target=fn, args=args, daemon=True).start()
+    h.timer = start_timer(delay, fn, *args)
 
 
 def _claim(i: int, gen: int, button: str) -> None:

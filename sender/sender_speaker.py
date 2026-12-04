@@ -42,7 +42,7 @@ from typing import Final
 
 from proto import HAPT_CHUNK, HAPT_FRAMES, HAPT_RATE, SPK_BYTES, SPK_END, SPK_FRAME, SPK_START, UINT32_MASK
 from sender_haptics import (BUFFER_AT, BUFFER_BYTES, COUNTER_AT, CRC_AT, DATA_AT, HEADER, PAD_BUFFER_DEFAULT, REPORT_LEN, SEQ_AT,
-                            LATE_S, RESYNC_S, RETRY_S, SEED_CRC, LogCounters, Playout, frame_delta, on_clock)
+                            LATE_S, RESYNC_S, RETRY_S, SEED_CRC, LogCounters, Playout, on_clock)
 from sender_opus import COMPLEXITY_AUTO, DEFAULT_MODE, OpusEncoder
 from sender_report import BT_SEQ_MASK, BT_SEQ_SHIFT, BYTE_MASK, CRC_LEN
 from sender_rumble import Rumble
@@ -256,6 +256,8 @@ class SpeakerStream(Playout):
         target: The wanted depth of the ring [frames].
     """
 
+    max_gap = MAX_GAP_FRAMES
+
     def __init__(self, idx: int, rumble: Rumble, report: Report3x, drives: Callable[[], bool], buffer_ms: float,
                  volume: int, opus_bytes: int, opus_mode: str = DEFAULT_MODE, opus_complexity: int = COMPLEXITY_AUTO,
                  clock: Callable[[], float | None] | None = None) -> None:
@@ -319,16 +321,12 @@ class SpeakerStream(Playout):
         else:
             if flags & SPK_START and st.frames > 1:             # the old stream was ended (a pause in the sound) and sound is back:
                 self._resume()                                  # the numbering goes on, so keep what is buffered
-            delta = frame_delta(frame, self._expected)
-            if -MAX_GAP_FRAMES <= delta < 0:
-                st.stale += 1                                   # late, repeated or reordered: its place in time has passed
+            delta = self._gap(frame)
+            if delta is None:
                 return
-            if abs(delta) > MAX_GAP_FRAMES:
-                self._restart(frame)
-            else:
-                for _ in range(delta):                          # a loss keeps the later frames in their place in time
-                    st.dropped += self.ring.push(_SILENCE)
-                st.lost += delta
+            for _ in range(delta):                              # a loss keeps the later frames in their place in time
+                st.dropped += self.ring.push(_SILENCE)
+            st.lost += delta
         self._expected = (frame + 1) & UINT32_MASK
         st.dropped += self.ring.push(data)
         if self.ring.depth > self.limit:                        # a stall and then a burst: keep the newest audio, not a late echo
