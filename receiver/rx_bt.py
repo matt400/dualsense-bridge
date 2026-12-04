@@ -33,19 +33,19 @@ PENDING_S = 3.0              # a command without a (lost) sender answer stops be
 STATE_TEXT = {
     BTS_OK: "włączony", BTS_OFF: "wyłączony", BTS_BLOCKED: "zablokowany (rfkill)", BTS_NO_ADAPTER: "brak adaptera",
     BTS_NO_SERVICE: "usługa bluetooth nie działa", BTS_DENIED: "brak uprawnień (nadajnik musi działać jako root)",
-    BTS_NO_TOOL: "brak busctl (systemd) na telefonie", BTS_ERROR: "błąd odczytu stanu",
+    BTS_NO_TOOL: "brak busctl (systemd) na nadajniku", BTS_ERROR: "błąd odczytu stanu",
 }
 OP_TEXT = {BT_PAIR: "Parowanie", BT_CONNECT: "Łączenie", BT_DISCONNECT: "Rozłączanie", BT_REMOVE: "Usuwanie",
            BT_POWER: "Zasilanie Bluetooth", BT_SCAN_START: "Skanowanie", BT_ADAPTER: "Zmiana kontrolera",
            BT_ADAPTER_USE: "Zmiana kontrolera"}
 DONE_TEXT = {BT_PAIR: "sparowano i połączono", BT_CONNECT: "połączono", BT_DISCONNECT: "rozłączono",
-             BT_REMOVE: "usunięto z telefonu", BT_POWER: "gotowe", BT_SCAN_START: "rozpoczęte",
+             BT_REMOVE: "usunięto z nadajnika", BT_POWER: "gotowe", BT_SCAN_START: "rozpoczęte",
              BT_ADAPTER: "gotowe", BT_ADAPTER_USE: "gotowe"}
 RESULT_TEXT = {
     BTR_FAILED: "nie udało się", BTR_TIMEOUT: "brak odpowiedzi urządzenia",
-    BTR_NOT_FOUND: "telefon nie widzi urządzenia - uruchom skanowanie",
+    BTR_NOT_FOUND: "nadajnik nie widzi urządzenia - uruchom skanowanie",
     BTR_AUTH: "parowanie odrzucone - włącz tryb parowania na padzie", BTR_DENIED: "brak uprawnień",
-    BTR_OFF: "Bluetooth telefonu wyłączony", BTR_BUSY: "trwa inna operacja - spróbuj za chwilę",
+    BTR_OFF: "Bluetooth nadajnika wyłączony", BTR_BUSY: "trwa inna operacja - spróbuj za chwilę",
 }
 
 

@@ -61,10 +61,10 @@ class Result:
 SENDER_TEXT: Final = {
     UPD_NO_CHANGE: "nadajnik: najnowsza wersja",
     UPD_DONE: "nadajnik: zaktualizowany, uruchamia się od nowa",
-    UPD_NOT_GIT: "nadajnik: folder na telefonie to nie klon git - na telefonie: "
+    UPD_NOT_GIT: "nadajnik: jego folder to nie klon git - na urządzeniu nadajnika: "
                  "git clone https://github.com/matt400/controller-udp-bridge i doas ./install-service.sh z nowego folderu",
-    UPD_NO_GIT: "nadajnik: brak git na telefonie (doas apk add git)",
-    UPD_FAILED: "nadajnik: git pull nie powiódł się (szczegóły w logu na telefonie)",   # an older sender without a reason
+    UPD_NO_GIT: "nadajnik: brak git na urządzeniu nadajnika (doas apk add git)",
+    UPD_FAILED: "nadajnik: git pull nie powiódł się (szczegóły w logu nadajnika)",   # an older sender without a reason
     UPD_RUNNING: "nadajnik jeszcze pobiera aktualizację - jego wersję zobaczysz przy „Nadajnik online”",
 }
 _version: tuple[Any, ...] | None = None
@@ -113,12 +113,12 @@ def sender_text(build: Sequence[Any] | None, msg: str = "", old_commit: str = ""
     msg is the failure reason (updmsg); old_commit the sender commit before the update (see sender_state).
     """
     if build is None:
-        return _("nadajnik w starej wersji - zaktualizuj go raz ręcznie (git pull na telefonie)")
+        return _("nadajnik w starej wersji - zaktualizuj go raz ręcznie (git pull na urządzeniu nadajnika)")
     state = _state_of(build, old_commit)
     if state == UPD_FAILED and msg:
         text = _("nadajnik: git pull nie powiódł się: {msg}").format(msg=msg)
         if gitupdate.is_auth_error(msg):
-            text += " · " + _("usługa na telefonie nie ma dostępu do prywatnego repozytorium - na telefonie raz: "
+            text += " · " + _("usługa nadajnika nie ma dostępu do prywatnego repozytorium - na urządzeniu nadajnika raz: "
                               "sender/setup-update-key.sh (klucz tylko do odczytu, instrukcja w skrypcie)")
         return text
     return _(SENDER_TEXT.get(state, "nadajnik nie odpowiedział"))

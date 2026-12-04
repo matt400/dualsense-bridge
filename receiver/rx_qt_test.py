@@ -381,7 +381,7 @@ class TestPanel(QWidget):
         box.addWidget(self.cal_text)
         self.cal_btn = button(_("Kalibruj żyroskop"))
         self.cal_btn.setIcon(icon("gyro"))
-        self.cal_btn.setToolTip(_("Nadajnik liczy offset żyroskopu i zapisuje go na telefonie dla tego pada - "
+        self.cal_btn.setToolTip(_("Nadajnik liczy offset żyroskopu i zapisuje go u siebie dla tego pada - "
                                   "po restarcie nie trzeba już kalibrować przy starcie."))
         self.cal_btn.clicked.connect(self.start_cal)
         box.addWidget(self.cal_btn)
@@ -552,7 +552,7 @@ class TestPanel(QWidget):
             self._bar(self.cal_bar, None)
             if done and r is not None:       # done implies an answer; the check also narrows the type
                 saved = bool(r[1] & CALF_STORED)
-                self.cal_note = {CAL_OK: ("✓ " + (_("Skalibrowano i zapisano na telefonie.") if saved else
+                self.cal_note = {CAL_OK: ("✓ " + (_("Skalibrowano i zapisano w nadajniku.") if saved else
                                                   _("Skalibrowano (pad bez MAC - bez zapisu, do restartu nadajnika).")),
                                           "ok"),
                                  CAL_MOVED: (_("Pad się ruszał - połóż go nieruchomo i spróbuj jeszcze raz."), "bad"),

@@ -42,9 +42,9 @@ assert "📱 Wysłano Wake-on-LAN" in win.log_panel.view.toPlainText()
 ev.info("nowy wpis"); win.slow_tick(); pump()
 assert win.log_panel.view.toPlainText().splitlines()[-1].endswith("nowy wpis"), "refresh appends new ones"
 import time as _t
-ev.add("info", "pad połączony z telefonem", sender=True, t=_t.time() - 120); win.slow_tick(); pump()
+ev.add("info", "pad połączony z nadajnikiem", sender=True, t=_t.time() - 120); win.slow_tick(); pump()
 lines = win.log_panel.view.toPlainText().splitlines()
-old_i = next(k for k, l in enumerate(lines) if l.endswith("pad połączony z telefonem"))
+old_i = next(k for k, l in enumerate(lines) if l.endswith("pad połączony z nadajnikiem"))
 assert old_i < next(k for k, l in enumerate(lines) if l.endswith("nowy wpis")) and lines[-1].endswith("nowy wpis"), \
     ("an older sender event inserted by time, not at the end", lines)
 win.log_panel.limit.setValue(50); win.log_panel.limit.editingFinished.emit(); pump()

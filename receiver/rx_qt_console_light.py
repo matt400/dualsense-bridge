@@ -149,7 +149,7 @@ class LightWolTabs(TabBase):
         self.wol_seen = label("", "dim", wrap=True)
         how = group(_("WAKE-ON-LAN"),
                     label(_("Gdy komputer nie odpowiada (wyłączony / uśpiony), przytrzymanie tej kombinacji na padzie wysyła "
-                            "z telefonu magic packet. Przy działającym komputerze kombinacja idzie do receivera jak zwykle "
+                            "z nadajnika magic packet. Przy działającym komputerze kombinacja idzie do receivera jak zwykle "
                             "(np. pauza mastera), więc nic nie koliduje. Pad potwierdza wysłanie białym błyskiem, błąd - czerwonym."),
                           "dim", wrap=True),
                     self.wol_on,
@@ -157,7 +157,7 @@ class LightWolTabs(TabBase):
         addr = group(_("ADRESY"),
                      pair(field(_("MAC karty sieciowej komputera"), self.wol_mac), field(_("Adres broadcast"), self.wol_bcast)),
                      self.wol_seen,
-                     label(_("Puste = automatycznie: nadajnik zapamiętuje MAC komputera z tablicy ARP telefonu, póki komputer "
+                     label(_("Puste = automatycznie: nadajnik zapamiętuje MAC komputera z tablicy ARP nadajnika, póki komputer "
                              "działa, i wysyła na broadcast swojej sieci. Komputer musi mieć włączony Wake-on-LAN w BIOS / UEFI "
                              "i we właściwościach karty sieciowej (najlepiej przewodowej)."), "dim", wrap=True))
         return [how, addr]
