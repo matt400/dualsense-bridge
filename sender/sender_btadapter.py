@@ -49,6 +49,7 @@ DEV_INFO_SIZE, DEV_FLAGS_AT, DEV_POLICY_AT = 92, 16, 36   # size of hci_dev_info
 HCI_UP: Final = 0x0001              # flags bit: the controller is switched on
 HCI_LP_RSWITCH, HCI_LP_SNIFF = 0x0001, 0x0004   # link policy: role switch (without HOLD / SNIFF / PARK); SNIFF
 HCI_PREFIX_LEN: Final = len("hci")     # "hci0" -> "0"
+HCICONFIG_TIMEOUT_S: Final = 5.0       # the hciconfig fallback: a tool that hangs must not hold the worker thread forever
 BUILTIN, USB_FIXED, USB = 0, 1, 2   # controller rank (auto takes the highest)
 KIND_TEXT: Final = {BUILTIN: "built-in", USB_FIXED: "internal USB", USB: "USB"}
 SniffFn = Callable[[str], bool]
@@ -197,8 +198,11 @@ def no_sniff(name: str) -> bool:
     except OSError:
         pass
     if tool := shutil.which("hciconfig"):
-        return subprocess.run([tool, name, "lp", "RSWITCH"], stdout=subprocess.DEVNULL,
-                              stderr=subprocess.DEVNULL, check=False).returncode == 0
+        try:
+            return subprocess.run([tool, name, "lp", "RSWITCH"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+                                  timeout=HCICONFIG_TIMEOUT_S, check=False).returncode == 0
+        except (OSError, subprocess.SubprocessError):
+            return False
     return False
 
 
