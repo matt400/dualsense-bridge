@@ -64,8 +64,8 @@ wersji nie jest już używany i można go usunąć.
 
 | Ustawienie | Gdzie | Domyślnie | Po co |
 |---|---|---|---|
-| `allow` | receiver | "" | przyjmuj pakiety tylko z tego IP (nadajnika) |
-| `dsu_bind` | receiver | `127.0.0.1` | serwer DSU (żyroskop dla emulatorów) tylko dla tego komputera; `0.0.0.0` = emulator na innym urządzeniu, ale wtedy każdy w sieci widzi ruchy i przyciski padów |
+| `allow` | receiver | "" | przyjmuj pakiety tylko z tego IP (nadajnika); to filtr, nie ochrona: adres nadawcy UDP łatwo podrobić w sieci lokalnej, uwierzytelnia tylko klucz |
+| `dsu_bind` | receiver | `127.0.0.1` | serwer DSU (żyroskop dla emulatorów) tylko dla tego komputera; `0.0.0.0` = emulator na innym urządzeniu, ale wtedy każdy w sieci widzi ruchy i przyciski padów, a zapytanie z podrobionym adresem każe receiverowi wysyłać strumień komuś innemu (najwyżej `dsu_max_clients`) |
 | `dsu_max_clients` | receiver | 4 | najwyżej tylu subskrybentów DSU (każdy dostaje strumień do `dsu_hz` pakietów/s) |
 
 ## Pliki i uprawnienia
