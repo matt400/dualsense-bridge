@@ -69,6 +69,21 @@ assert A.ensure_no_sniff("hci1", sniff, lambda n: None) is True and done == ["hc
 assert A.ensure_no_sniff("hci1", lambda n: False, lambda n: (True, SNIFF)) is False
 ok("no SNIFF set only when the controller is up and the kernel restored SNIFF")
 
+# ---------- no_sniff: the hciconfig fallback that hangs gives up after a timeout ----------
+import subprocess, time
+fake = TMP / "hciconfig"
+fake.write_text("#!/bin/sh\nsleep 30\n"); fake.chmod(0o755)
+real_af, real_path, real_to = A.AF_BLUETOOTH, os.environ.get("PATH", ""), A.HCICONFIG_TIMEOUT_S
+A.AF_BLUETOOTH, A.HCICONFIG_TIMEOUT_S = -1, 0.3            # the ioctl fails -> the hciconfig fallback runs
+os.environ["PATH"] = f"{TMP}:{real_path}"
+try:
+    t0 = time.monotonic()
+    assert A.no_sniff("hci0") is False and time.monotonic() - t0 < 5, "a hanging hciconfig must not block for good"
+finally:
+    A.AF_BLUETOOTH, A.HCICONFIG_TIMEOUT_S = real_af, real_to
+    os.environ["PATH"] = real_path
+ok("no_sniff: a hanging hciconfig fallback times out (False) instead of holding the worker thread")
+
 
 # ---------- loop without a receiver: controller choice and SNIFF ----------
 class Sys:

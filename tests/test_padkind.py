@@ -91,6 +91,12 @@ check(kind_for(None) == "ds5", "an older sender (no packet) -> a DualSense")
 vpad(mirror=False)
 check(kind_for((PK_XBOX, PF_RUMBLE)) == "ds5", "mirror off: an Xbox pad gets a DualSense")
 vpad()
+# the slot thread chose the family before the padkind packet arrived: the pad it creates matches that choice (the one _pump
+# compares with), not the newer packet - otherwise the pad would be unplugged and created again right after being plugged
+S.pad_kind[0] = (PK_XBOX, PF_RUMBLE)
+pad, label = rx_vpad.create_pad(0, PK_DUALSENSE)
+rx_vpad.close_pad(pad)
+check(label == "ds5", f"create_pad(family) builds the chosen family, not the one read again ({label})")
 no_hm("administrator rights required")
 try:
     rx_vpad.create_pad(0)

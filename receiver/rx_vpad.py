@@ -360,14 +360,19 @@ def _hm_pad(hm: rx_hm.Backend, idx: int, family: int) -> tuple[Any, str]:
     return (pad if pad is not None else hm.create(idx, on_fb)), "ds5"
 
 
-def create_pad(idx: int) -> tuple[Any, str]:
+def create_pad(idx: int, family: int | None = None) -> tuple[Any, str]:
     """-> (pad, kind): the virtual pad follows the physical one (virtual_family): a DualSense, a DS4 or an Xbox 360 pad.
+
+    family: the family the caller already chose (None = virtual_family(idx) now). The slot thread passes the one it keeps for
+    _pump: reading it a second time here could see a padkind that arrived in between, and a pad of one kind watched as another
+    would be unplugged and created again at once.
 
     Raises:
         HMUnavailableError: HIDMaestro cannot load (the reason is the message).
         Exception: HIDMaestro / .NET refused to create the device (rx_hm.describe_error makes it readable).
     """
-    family = virtual_family(idx)
+    if family is None:
+        family = virtual_family(idx)
     hm = hm_backend()
     if hm is None:
         raise HMUnavailableError(hm_note or _("HIDMaestro nie działa"))
@@ -487,7 +492,7 @@ def _try_create(idx: int, attempt: tuple[float | None, int, int]) -> tuple[Any, 
         F.reset(rx_swap.route(idx))          # the game feedback of this virtual pad lives with the physical pad it is fed by
         wait_kind(idx)
         family = virtual_family(idx)
-        pad, kind = create_pad(idx)
+        pad, kind = create_pad(idx, family)
     except Exception as e:  # noqa: BLE001 - any HIDMaestro / .NET / driver error: report, wait for the next connection
         holding.discard(idx)                 # lower slots need no placeholder for a pad that is not there
         rx_haptics.detach(idx)
