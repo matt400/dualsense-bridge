@@ -303,9 +303,9 @@ try:
         rx_hm._load_clr("x.dll")
         check(False, "no .NET 10: an error before the CLR is loaded")
     except rx_hm.HMError as e:
-        check(e.need_dotnet and "8.0.20" in str(e) and "9.0.9" in str(e), f"komunikat z znalezionymi wersjami: {e}")
+        check(e.need_dotnet and "8.0.20" in str(e) and "9.0.9" in str(e), f"the message lists the versions found: {e}")
     rx_hm.net_runtimes = lambda: [RT("8.0.20"), RT("10.0.2"), RT("10.0.12"), RT("11.0.0-preview")]
-    check(rx_hm.best_runtime().version == "11.0.0-preview" or rx_hm.best_runtime().version.startswith("1"), "najnowszy >= 10")
+    check(rx_hm.best_runtime().version == "11.0.0-preview" or rx_hm.best_runtime().version.startswith("1"), "the newest >= 10")
     rx_hm.os.name = "nt"
     rx_hm.net_runtimes = lambda: [RT("8.0.20")]
     check(rx_hm.need_dotnet(), "window: .NET 10 needs to be installed")

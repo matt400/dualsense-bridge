@@ -71,7 +71,7 @@ case $REPO in
 esac
 
 # Arguments (e.g. a key with a space, a quote, $ or %) follow the ExecStart rules: each word in "...", \ and " preceded by \,
-# % jako %%, $ jako $$.
+# % as %%, $ as $$.
 dq() { printf '"%s"' "$(printf '%s' "$1" | sed -e 's/\\/\\\\/g' -e 's/"/\\"/g' -e 's/%/%%/g' -e 's/\$/$$/g')"; }
 # A value in the systemd environment file: in "...", with \ " $ and ` preceded by \ (literally, no variable expansion).
 eq() { printf '"%s"' "$(printf '%s' "$1" | sed -e 's/\\/\\\\/g' -e 's/"/\\"/g' -e 's/\$/\\$/g' -e 's/`/\\`/g')"; }

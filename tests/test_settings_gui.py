@@ -367,7 +367,7 @@ S.restart = False
 assert not QApplication.instance().windowIcon().isNull() and len(win.windowIcon().availableSizes()) >= 4, "pad icon in several sizes"
 ok("Restart: two clicks, receiver restart; application icon set")
 
-# ---------- Aktualizuj: git pull w tle, komunikat, restart po pobraniu ----------
+# ---------- Update: git pull in the background, the message, restart after fetching ----------
 import rx_update
 rx_qt_update.UPDATE_RESTART_MS = 50
 results = iter([rx_update.Result(True, False, "Masz najnowszą wersję"),
