@@ -37,8 +37,8 @@ missing = set(wanted) - set(lock)
 check(not missing, f"every package from requirements.in is in the lock: missing {sorted(missing)}")
 
 cmd = U.pip_install_cmd("/repo")
-check(cmd[1:4] == ["-m", "pip", "install"] and "--require-hashes" in cmd and cmd[cmd.index("--only-binary") + 1] == ":all:",
-      f"the updater installs hash-checked wheels only: {cmd}")
+check(cmd[1:6] == ["-E", "-s", "-m", "pip", "install"] and "--require-hashes" in cmd and cmd[cmd.index("--only-binary") + 1] == ":all:",
+      f"the updater installs hash-checked wheels only, without the user's site-packages / PYTHON* variables: {cmd}")
 check(cmd[-1].replace("\\", "/").endswith("receiver/requirements.txt"), "from the lock file")
 
 if fails:

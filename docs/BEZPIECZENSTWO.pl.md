@@ -36,9 +36,12 @@ teraz** je zaczyna.
 
 Jak to działa: receiver i nadajnik uzgadniają klucz wymianą Diffiego-Hellmana (grupa 2048-bitowa, RFC 3526), której
 podsłuch w sieci nie zamieni w klucz. Ktoś, kto odpowie zamiast którejś strony, dostaje inny klucz z każdą z nich, a
-wtedy nadajnik oczekuje innej sekwencji niż ta w oknie: pierwsze wciśnięcie się nie zgodzi. Sekwencja jest tylko na
-Twoim ekranie, więc zgadnięcie ma szansę 1 na 46 656 na próbę. Nadajnik udowadnia, że zapisał klucz (HMAC tym kluczem),
-zanim receiver się przełączy. Na czas parowania pady nie sterują grą ani oknem, a nadajnik czeka na sekwencję dopiero
+wtedy nadajnik oczekuje innej sekwencji niż ta w oknie: pierwsze wciśnięcie się nie zgodzi. Receiver najpierw wysyła
+tylko skrót (zobowiązanie) swoich wartości, a ujawnia je dopiero po odpowiedzi nadajnika, więc ktoś pośrodku musi ustalić
+swoje wartości, zanim zobaczy nasze, i nie może ich dobrać tak, żeby obie sekwencje wyszły takie same: każda wymiana daje
+mu szansę 1 na 46 656. Nadajnik kończy najwyżej 3 wymiany w ciągu 2 minut (potem okno pokazuje „za dużo prób
+parowania”), co ogranicza liczbę jego prób przeciw sekwencji na Twoim ekranie. Nadajnik udowadnia, że zapisał klucz
+(HMAC tym kluczem), zanim receiver się przełączy. Na czas parowania pady nie sterują grą ani oknem, a nadajnik czeka na sekwencję dopiero
 po przytrzymaniu Create + Options, więc przypadkowe żądanie parowania nie zamieni zwykłej gry w zgadywanie.
 
 Klucz ustawiony w `receiver.toml` / `sender.toml` / `--key` / `PADKEY` zawsze wygrywa: parowanie go nie zastępuje (okno
@@ -61,8 +64,8 @@ wersji nie jest już używany i można go usunąć.
 
 | Ustawienie | Gdzie | Domyślnie | Po co |
 |---|---|---|---|
-| `allow` | receiver | "" | przyjmuj pakiety tylko z tego IP (nadajnika) |
-| `dsu_bind` | receiver | `127.0.0.1` | serwer DSU (żyroskop dla emulatorów) tylko dla tego komputera; `0.0.0.0` = emulator na innym urządzeniu, ale wtedy każdy w sieci widzi ruchy i przyciski padów |
+| `allow` | receiver | "" | przyjmuj pakiety tylko z tego IP (nadajnika); to filtr, nie ochrona: adres nadawcy UDP łatwo podrobić w sieci lokalnej, uwierzytelnia tylko klucz |
+| `dsu_bind` | receiver | `127.0.0.1` | serwer DSU (żyroskop dla emulatorów) tylko dla tego komputera; `0.0.0.0` = emulator na innym urządzeniu, ale wtedy każdy w sieci widzi ruchy i przyciski padów, a zapytanie z podrobionym adresem każe receiverowi wysyłać strumień komuś innemu (najwyżej `dsu_max_clients`) |
 | `dsu_max_clients` | receiver | 4 | najwyżej tylu subskrybentów DSU (każdy dostaje strumień do `dsu_hz` pakietów/s) |
 
 ## Pliki i uprawnienia
@@ -77,6 +80,15 @@ wersji nie jest już używany i można go usunąć.
   dysku „Użytkownicy uwierzytelnieni: Modyfikacja”, więc też jest narażony. Dopóki folder jest narażony, receiver w ogóle
   nie uruchamia gita (brak sprawdzania aktualizacji, przycisk Aktualizuj wyjaśnia dlaczego), aż go zabezpieczysz. Python
   zainstalowany „tylko dla tego użytkownika” ma ten sam problem - zainstaluj go dla wszystkich użytkowników.
+- **Co działa jako administrator.** Każdy Python uruchamiany przez receiver (restart, podniesienie uprawnień, zadania
+  autostartu i DualSenseBridgeAdmin, pip) dostaje `-E -s`: bez zmiennych `PYTHON*` i bez pakietów z Twojego profilu
+  (`%APPDATA%\Python`), które może zmienić każdy Twój program. Zadanie utworzone przez starszą wersję dostaje te flagi
+  przy następnym starcie jako administrator; receiver uruchomiony ręcznie jako administrator bez nich jest zgłaszany w
+  Ustawienia → Bezpieczeństwo. Narzędzia systemowe (schtasks, icacls, shutdown, DisplaySwitch) są uruchamiane z System32
+  pełną ścieżką, a aktualizacja jako administrator używa tylko Gita zainstalowanego dla wszystkich użytkowników (Program
+  Files), nigdy z `PATH` ani z Twojego profilu. .NET 10 nie jest instalowany przez receiver (winget leży w folderze, do
+  którego Twoje programy mogą pisać): Ustawienia → Pady kopiują polecenie instalacji do zwykłego terminala, potem
+  **Sprawdź teraz** go wykrywa.
 - **Folder nadajnika.** Usługa działa jako root, a kod leży w folderze użytkownika. `sudo ./install-service.sh
   --own-root ...` oddaje repozytorium rootowi (przycisk Aktualizuj dalej działa; `setup-update-key.sh` uruchamiaj
   potem przez `sudo`/`doas`).

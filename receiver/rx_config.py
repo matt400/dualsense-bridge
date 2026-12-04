@@ -61,6 +61,13 @@ DEFAULTS: dict[str, Any] = {
 
 CHOICES: Final = {"ps_hold_action": ("gamebar", "bigpicture", "none"), "ps_share_action": ("screenshot", "capture", "none")}
 
+# Every Python the receiver starts (itself after a restart / elevation, the autostart tasks, pip) gets these: -E ignores
+# PYTHON* variables (PYTHONPATH, PYTHONSTARTUP...), -s skips the user's site-packages in %APPDATA% (with its .pth files,
+# which run code at startup). Both are writable by any program of the user, so without the flags they would run inside
+# the elevated receiver - a silent way from user to administrator through the DualSenseBridgeAdmin / autostart tasks.
+# Not -I: it also drops the script's folder from sys.path, and the receiver's modules import each other from it.
+PY_FLAGS: Final = ("-E", "-s")
+
 C = SimpleNamespace()
 
 
@@ -96,8 +103,8 @@ def default_config(folder: str | None = None) -> str | None:
 def autostart_command(argv: Sequence[str] | None = None) -> tuple[str, str]:
     """Return (program, arguments) for autostart.
 
-    Pythonw instead of python (no console), the script and the arguments without --autostart, the --config path made
-    absolute.
+    Pythonw instead of python (no console), PY_FLAGS (the task runs it as administrator: no PYTHON* variables, no user
+    site-packages), the script and the arguments without --autostart, the --config path made absolute.
     """
     import subprocess
 
@@ -126,7 +133,7 @@ def autostart_command(argv: Sequence[str] | None = None) -> tuple[str, str]:
             continue
         extra.append(a)
         i += 1
-    return exe, subprocess.list2cmdline([os.path.abspath(sys.argv[0]), *extra])
+    return exe, subprocess.list2cmdline([*PY_FLAGS, os.path.abspath(sys.argv[0]), *extra])
 
 
 def set_autostart(on: bool) -> None:

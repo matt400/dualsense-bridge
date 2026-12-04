@@ -130,7 +130,7 @@ rx_winapi.admin_owned, rx_winapi.user_writable = real_w
 check(rx_winapi.user_writable(TMP) is None, "user_writable outside Windows: unknown, no exception")
 
 exposed = {"value": True}
-fake_w = types.SimpleNamespace(is_admin=lambda: True, code_exposed=lambda p: exposed["value"], admin_owned=lambda p: True)
+fake_w = types.SimpleNamespace(is_admin=lambda: True, started_safely=lambda: True, code_exposed=lambda p: exposed["value"], admin_owned=lambda p: True)
 real_winapi = rx_security._winapi
 rx_security._winapi = lambda: fake_w
 check(rx_security.code_exposed() and "folder" in {i.code for i in rx_security.issues()},

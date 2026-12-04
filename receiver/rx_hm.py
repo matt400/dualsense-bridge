@@ -67,7 +67,11 @@ XINPUT_OUTPUT: Final = 2       # HMOutputSource.XInput: XInputSetState as the XU
 
 MIN_VERSION: Final = (2, 4, 1)  # the oldest HIDMaestro.Core this module is written against (every call above exists there)
 NET_MAJOR = 10                 # HIDMaestro.Core.dll targets net10.0 - an older runtime cannot load its types
-WINGET_NET = "Microsoft.DotNet.Runtime.10"
+# .NET 10 is installed by the user, not by the receiver: winget lives in %LOCALAPPDATA%\Microsoft\WindowsApps, which any
+# program of the user can write to, so running it from this administrator process would hand those programs admin rights.
+# The window shows the command (a normal terminal: the installer asks UAC itself) and the download page.
+DOTNET_CMD: Final = "winget install --id Microsoft.DotNet.Runtime.10 --exact"
+DOTNET_URL: Final = "https://dotnet.microsoft.com/download/dotnet/10.0"
 RUNTIMES_TTL_S: Final = 30.0   # how long a list of installed .NET runtimes is reused (finding them starts the dotnet host)
 
 
@@ -252,23 +256,10 @@ def need_dotnet() -> bool:
     return rts is not None and best_runtime(rts) is None
 
 
-def install_dotnet() -> tuple[bool, str]:
-    """Install .NET 10 through winget (the receiver runs as administrator - no windows). -> (ok, description).
-
-    Call in the background (up to several min).
-    """
-    import subprocess
-    cmd = ["winget", "install", "--id", WINGET_NET, "--exact", "--silent", "--accept-package-agreements",
-           "--accept-source-agreements", "--disable-interactivity"]
-    try:
-        r = subprocess.run(cmd, capture_output=True, text=True, timeout=900, creationflags=rx_winapi.NO_WINDOW)
-    except (OSError, subprocess.SubprocessError) as e:
-        return False, f"winget: {e!r}"
+def recheck_dotnet() -> bool:
+    """Look for .NET 10 again now (the user installed it while the receiver ran); True when it is there."""
     reset()
-    if best_runtime() is not None:
-        return True, ".NET 10 installed"
-    tail = (r.stdout or r.stderr or "").strip().splitlines()[-1:] or [f"exit code {r.returncode}"]
-    return False, f"winget: {tail[0]}"
+    return best_runtime() is not None
 
 
 def _load_clr(path: str) -> Any:

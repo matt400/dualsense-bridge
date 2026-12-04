@@ -52,7 +52,8 @@ def _pair_failure_text(code: int) -> str:
                                       "zastępuje. Usuń go tam albo wpisz ten sam klucz w receiverze."),
             pairing.PAIR_SAVE_FAILED: _("Nadajnik nie mógł zapisać klucza (pair_file) - sprawdź jego log."),
             pairing.PAIR_CANCELLED: _("Parowanie przerwane w nadajniku (zaczęte ponownie albo z innego okna)."),
-            pairing.PAIR_DISABLED: _("Parowanie jest wyłączone w nadajniku (pair_file = \"\" w sender.toml).")}.get(
+            pairing.PAIR_DISABLED: _("Parowanie jest wyłączone w nadajniku (pair_file = \"\" w sender.toml)."),
+            pairing.PAIR_BUSY: _("Za dużo prób parowania w krótkim czasie - spróbuj ponownie za 2 minuty.")}.get(
         code, _("Parowanie nie powiodło się."))
 
 def _backup_reason(b: Backup) -> str:

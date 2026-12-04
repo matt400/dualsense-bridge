@@ -36,8 +36,11 @@ bar on the main screen says pairing is required (or that the keys differ); its *
 How it works: the receiver and the sender agree on the key with a Diffie-Hellman exchange (2048-bit group, RFC 3526),
 which someone listening on the network cannot turn into the key. Someone who answers in place of either side ends up
 with a different key on each side, and then the sender expects a different button sequence from the one the window
-shows: the first press fails. The sequence appears only on your screen, so a guess has a 1 in 46 656 chance per
-attempt. The sender proves it saved the key (an HMAC with it) before the receiver switches. While pairing, the pads
+shows: the first press fails. The receiver first sends only a hash (commitment) of its values and reveals them after the
+sender has answered, so whoever sits in the middle has to fix his own values before he sees ours and cannot pick them to
+make the two sequences equal: each exchange gives him a 1 in 46 656 chance. The sender completes at most 3 exchanges in
+2 minutes ("too many pairing attempts" in the window after that), which caps his tries against the sequence on your
+screen. The sender proves it saved the key (an HMAC with it) before the receiver switches. While pairing, the pads
 do not control the game or the window, and the sender only listens for the sequence after Create + Options were held,
 so a stray pairing request cannot turn normal play into guesses.
 
@@ -61,8 +64,8 @@ older version is no longer used and can be deleted.
 
 | Setting | Where | Default | Why |
 |---|---|---|---|
-| `allow` | receiver | "" | accept packets only from this IP (the sender) |
-| `dsu_bind` | receiver | `127.0.0.1` | the DSU server (gyro for emulators) only for this PC; `0.0.0.0` = an emulator on another device, but then anyone on the network sees the pads' motion and buttons |
+| `allow` | receiver | "" | accept packets only from this IP (the sender); a filter, not protection: a UDP source address is easy to fake on the local network, only the key authenticates |
+| `dsu_bind` | receiver | `127.0.0.1` | the DSU server (gyro for emulators) only for this PC; `0.0.0.0` = an emulator on another device, but then anyone on the network sees the pads' motion and buttons, and a request with a faked address makes the receiver stream to someone else (capped by `dsu_max_clients`) |
 | `dsu_max_clients` | receiver | 4 | at most this many DSU subscribers (each gets a stream of up to `dsu_hz` packets/s) |
 
 ## Files and permissions
@@ -77,6 +80,14 @@ older version is no longer used and can be deleted.
   so it counts as exposed too. While the folder is exposed the receiver does not run git at all (no update check, the
   Update button explains why) until you secure it. Python installed "for this user only" has the same problem - install
   it for all users.
+- **What runs as administrator.** Every Python the receiver starts (restart, elevation, the autostart and
+  DualSenseBridgeAdmin tasks, pip) gets `-E -s`: no `PYTHON*` variables and no packages from your user profile
+  (`%APPDATA%\Python`), which any of your programs could change. A task made by an older version gets the flags at the
+  next start as administrator; a receiver started by hand as administrator without them is reported in Settings →
+  Security. System tools (schtasks, icacls, shutdown, DisplaySwitch) are run from System32 by full path, and the
+  updater running as administrator uses only Git installed for all users (Program Files), never one from `PATH` or your
+  profile. .NET 10 is not installed by the receiver (winget sits in a folder your programs can write to): Settings →
+  Pads copies the install command for an ordinary terminal, then **Check now** finds it.
 - **Sender folder.** The service runs as root, the code is in your user's folder. `sudo ./install-service.sh --own-root
   ...` gives the repository to root (the Update button keeps working; run `setup-update-key.sh` with `sudo`/`doas`
   afterwards).

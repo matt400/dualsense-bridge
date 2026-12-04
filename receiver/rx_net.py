@@ -66,6 +66,7 @@ STATE_HEAD: Final = 11
 STATE_ACC: Final = slice(11, 14)        # accelerometer and gyroscope inside a state packet
 STATE_GYRO: Final = slice(14, 17)
 KEY_WARN_S: Final = 60.0               # a warning about a different HMAC key in the sender at most this often
+HANDLE_ERR_LOG_S: Final = 5.0          # a handler error is reported at most this often (a bug hit by every packet = up to 1 kHz)
 
 
 class LinkStats:
@@ -153,6 +154,8 @@ class _LinkTimes:
     stale_warned: float = float("-inf")     # the last "stale packets (a replayed recording)" warning
     first_ping: float | None = None         # the sender's first ping seen by this process
     peer: float = float("-inf")             # the last fresh, non-ping packet from S.peer (_adopt_peer)
+    handle_err: float = float("-inf")       # the last reported handler error (_handle_error)
+    handle_err_skipped: int = 0             # handler errors not reported since then
 
 
 _times = _LinkTimes()
@@ -530,7 +533,7 @@ def _on_state(t: int, i: int, data: bytes, arr: int, now: float) -> None:
 
     Shortcuts run only on a button change, the latency measurement only when state2 carries one.
     """
-    v = BODY[t].unpack_from(data, 4)
+    v = BODY[t].unpack_from(data, HEADER_LEN)
     lat = _latency(v[STATE_FIELDS:], arr) if t == T_STATE2 else None
     v = v[:STATE_FIELDS]
     if v == S.last_v[i]:
@@ -585,7 +588,7 @@ def _on_state(t: int, i: int, data: bytes, arr: int, now: float) -> None:
 
 def _on_touch(i: int, data: bytes) -> None:
     """Touchpad finger positions (two fingers); in the mouse mode they are only remembered, the pointer comes from T_MOUSE."""
-    v = ST_TOUCH.unpack_from(data, 4)
+    v = ST_TOUCH.unpack_from(data, HEADER_LEN)
     if v == S.last_touch[i]:
         return
     S.last_touch[i] = v
@@ -607,7 +610,8 @@ def _on_touch(i: int, data: bytes) -> None:
 
 def _on_click(i: int, data: bytes) -> None:
     """The touchpad click: PS + click toggles the mouse mode, otherwise it is a mouse button or the DS4 touchpad press."""
-    down = data[4] if data[4] <= CLICK_TWO_FINGERS else CLICK_PRESSED     # 0 = released, 1 = click, 2 = a two-finger click (right button)
+    raw = data[HEADER_LEN]                       # 0 = released, 1 = click, 2 = a two-finger click (right button)
+    down = raw if raw <= CLICK_TWO_FINGERS else CLICK_PRESSED
     if down == S.tp_down[i]:
         return
     S.tp_down[i] = down
@@ -661,13 +665,13 @@ def _on_mouse(i: int, data: bytes) -> None:
         if testmode.capturing(i):
             testmode.touched(i)
             return
-        dx, dy, fl = ST_MOUSE.unpack_from(data, 4)
+        dx, dy, fl = ST_MOUSE.unpack_from(data, HEADER_LEN)
         mouse.mouse_rel(i, dx, dy, fl)
 
 
 def _on_ident(i: int, data: bytes) -> None:
     """The pad's identity (its id): a new pad in the slot switches the per-pad profile and may enable the console mode."""
-    pid = BODY[T_IDENT].unpack_from(data, 4)[0].rstrip(b"\0").decode("ascii", "replace").lower()
+    pid = BODY[T_IDENT].unpack_from(data, HEADER_LEN)[0].rstrip(b"\0").decode("ascii", "replace").lower()
     if pid and pid != S.pad_id[i]:
         with S.profile_lock:              # the game thread (set_game) must not recompute the profile halfway through a pad change
             S.pad_id[i] = pid
@@ -683,7 +687,7 @@ def _on_ident(i: int, data: bytes) -> None:
 
 def _on_padkind(i: int, data: bytes) -> None:
     """What kind of pad is in the slot (DualSense / DualShock 4 / Xbox / other): the virtual pad is chosen to match (rx_vpad)."""
-    family, features, vendor, product = BODY[T_PADKIND].unpack_from(data, 4)
+    family, features, vendor, product = BODY[T_PADKIND].unpack_from(data, HEADER_LEN)
     kind = (family, features)
     S.pad_vendor[i] = vendor          # a Nintendo pad is "other" by family: the vendor tells its labels (the pairing sequence)
     if kind != S.pad_kind[i]:
@@ -700,7 +704,7 @@ def pad_kind_name(family: int) -> str:
 
 def _on_version(i: int, data: bytes) -> None:
     """The sender's version, the rumble methods it found and the reason for the choice - logged once per change."""
-    v = BODY[T_VERSION].unpack_from(data, 4)
+    v = BODY[T_VERSION].unpack_from(data, HEADER_LEN)
     if v != S.sender_info[i]:
         old = S.sender_info[i]
         S.sender_info[i] = v
@@ -713,7 +717,7 @@ def _on_version(i: int, data: bytes) -> None:
 
 def _on_info(i: int, data: bytes) -> None:
     """The sender's periodic health report: round trip [0.1 ms], pad and motion rates."""
-    rtt, pad_hz, motion_hz = ST_INFO.unpack_from(data, 4)
+    rtt, pad_hz, motion_hz = ST_INFO.unpack_from(data, HEADER_LEN)
     S.info[i] = (None if rtt == RTT_NONE else rtt / 10, pad_hz, motion_hz, time.monotonic())
 
 
@@ -745,7 +749,7 @@ def handle(t: int, i: int, data: bytes, arr: int = 0, now: float | None = None) 
 
 def on_calres(i: int, data: bytes) -> None:
     """The sender's answer to a gyro calibration -> S.gyro_cal (the window); the calibration result goes to the log too."""
-    v = BODY[T_CALRES].unpack_from(data, 4)
+    v = BODY[T_CALRES].unpack_from(data, HEADER_LEN)
     prev = S.gyro_cal[i]
     cur = (v[0], v[1], v[2:5], v[5:8], v[8], time.monotonic())
     S.gyro_cal[i] = cur
@@ -765,7 +769,7 @@ def on_build(data: bytes, now: float) -> None:
     The sender's commit, the commit time and the update state UPD_* go to S.sender_build, the addresses the sender's
     Wake-on-LAN will use to S.sender_wol, the battery of the sender's own device to S.sender_batt (None: it has none).
     """
-    v = BODY[T_BUILD3].unpack_from(data, 4)
+    v = BODY[T_BUILD3].unpack_from(data, HEADER_LEN)
     b = (cstr(v[0]), v[1], v[2])
     if S.sender_build is None or S.sender_build[:3] != b:
         print(f"Sender build {b[0] or '?'} (update state {v[2]})")
@@ -805,9 +809,10 @@ def check_key(now: float) -> None:
     """Sender packets rejected because of a different HMAC key setting (proto.Codec.mismatch_t).
 
     A warning in the log, at most every KEY_WARN_S: with a key mismatch the pads do nothing, and otherwise the only hint
-    would be in the sender's log.
+    would be in the sender's log. The key warning only while no valid packet arrives (as rx_pairing.notice): a forged
+    packet with a bad HMAC is free to send and must not tell the user to change a key that works.
     """
-    if now - codec.mismatch_t < 1.0 and now - _times.key_warned >= KEY_WARN_S:
+    if now - codec.mismatch_t < 1.0 and now - _times.key_warned >= KEY_WARN_S and not S.sender_online(now):
         _times.key_warned = now
         print("Rejecting sender packets: HMAC key differs between sender and receiver (--key / key in config)")
         ev.warn(_("Odrzucono pakiety nadajnika: inny klucz HMAC (key) w nadajniku i w receiverze - ustaw ten sam "
@@ -907,7 +912,7 @@ def _on_control(t: int, i: int, sq: int, data: bytes, addr: tuple[str, int], now
     """Handle the packets about the sender itself (update, build, Bluetooth, events, ping); False = a per-pad packet."""
     if t == T_UPDMSG:  # the reason for a sender update failure (arrives before the build packet with the result)
         _adopt_peer(addr, now)
-        S.sender_update_msg = cstr(BODY[T_UPDMSG].unpack_from(data, 4)[0])
+        S.sender_update_msg = cstr(BODY[T_UPDMSG].unpack_from(data, HEADER_LEN)[0])
     elif t == T_BUILD3:  # the sender's code version and its update state (the whole sender, idx 255)
         _adopt_peer(addr, now)
         on_build(data, now)
@@ -929,7 +934,7 @@ def _on_control(t: int, i: int, sq: int, data: bytes, addr: tuple[str, int], now
         _on_selftest_record(i, sq, data, addr, now)
     elif t == T_PING:   # ping -> pong2: the echo (the sender's round trip) and the PC clock (latency measurement)
         _adopt_peer(addr, now, from_ping=True)
-        t0 = BODY[T_PING].unpack_from(data, 4)[0]
+        t0 = BODY[T_PING].unpack_from(data, HEADER_LEN)[0]
         note_ping(t0, arr)
         rx_diag.on_ping(t0, arr)
         send_peer(codec.pack(T_PONG2, i, t0, clock.ns() // 1000))
@@ -950,6 +955,23 @@ def _accepted(t: int, i: int, sq: int, now: float) -> bool:
     if now < S.ignore_until[i] and t != T_BYE:
         return False
     return bool(S.seen.fresh((WIRE.get(t, t), i), sq, now))      # state and state2: one counter
+
+
+def _handle_error(e: Exception, now: float) -> None:
+    """Report a packet handler's exception: the first at once, then at most every HANDLE_ERR_LOG_S with a count.
+
+    A bug that every state packet hits would otherwise put up to a thousand lines a second into the console and the
+    window's event log (whose model and widget are not built for that).
+    """
+    if now - _times.handle_err < HANDLE_ERR_LOG_S:
+        _times.handle_err_skipped += 1
+        return
+    more = _times.handle_err_skipped
+    _times.handle_err, _times.handle_err_skipped = now, 0
+    suffix = f" (+{more} more since the last report)" if more else ""
+    print(f"handle error: {e!r}{suffix}")
+    ev.error(_("Błąd obsługi pakietu: {err}").format(err=repr(e))
+             + (_(" (i {n} kolejnych od ostatniego zgłoszenia)").format(n=more) if more else ""))
 
 
 def net_loop() -> None:
@@ -1004,5 +1026,4 @@ def net_loop() -> None:
         try:
             handle(t, i, data, arr, now)
         except Exception as e:  # noqa: BLE001 - a bug in one handler must not stop packet reception
-            print("handle error:", repr(e))
-            ev.error(_("Błąd obsługi pakietu: {err}").format(err=repr(e)))
+            _handle_error(e, now)

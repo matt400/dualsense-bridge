@@ -206,7 +206,7 @@ def _display(mode: str) -> None:
         return
     except (OSError, AttributeError) as e:          # an old Windows / no API -> DisplaySwitch
         print(f"Console: SetDisplayConfig failed ({e!r}) - using DisplaySwitch")
-    exe = os.path.join(os.environ.get("SystemRoot", r"C:\Windows"), "System32", "DisplaySwitch.exe")
+    exe = W.system_exe("DisplaySwitch.exe")
     subprocess.run([exe, DISPLAY_ARG[mode]], timeout=DISPLAYSWITCH_TIMEOUT_S, check=False,
                    creationflags=W.NO_WINDOW)
 

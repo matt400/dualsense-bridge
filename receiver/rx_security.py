@@ -107,6 +107,10 @@ def issues() -> list[Issue]:
             out.append(Issue("python", _("Python jest zainstalowany tylko dla tego użytkownika ({dir}) - jego pliki "
                                          "też można podmienić bez uprawnień. Zainstaluj Pythona dla wszystkich "
                                          "użytkowników (Program Files).").format(dir=python_dir())))
+        if not w.started_safely():
+            out.append(Issue("flags", _("Receiver działa jako administrator, ale bez -E -s: Python wczytał pakiety z profilu "
+                                        "użytkownika i zmienne PYTHON*, które może zmienić każdy program. Uruchom go "
+                                        "ponownie przyciskiem w oknie albo z autostartu (te dodają -E -s same).")))
     return out
 
 

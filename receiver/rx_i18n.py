@@ -135,6 +135,8 @@ EN: Final[dict[str, str]] = {
     "Parowanie jest wyłączone w nadajniku (pair_file = \"\" w sender.toml).":
         "Pairing is switched off on the sender (pair_file = \"\" in sender.toml).",
     "Parowanie nie powiodło się.": "Pairing failed.",
+    "Za dużo prób parowania w krótkim czasie - spróbuj ponownie za 2 minuty.":
+        "Too many pairing attempts in a short time - try again in 2 minutes.",
     "Sparuj teraz": "Pair now",
     "Wymagane sparowanie z nadajnikiem: do tego czasu mysz z touchpada, akcje systemowe padów i tryb konsoli są "
     "wyłączone.":
@@ -581,7 +583,8 @@ EN: Final[dict[str, str]] = {
         "Installing libraries (pip) is taking too long - run update.bat",
     "Folder nie jest repozytorium git (pobrany jako ZIP?) - sklonuj: git clone https://github.com/matt400/controller-udp-bridge":
         "The folder is not a git repository (downloaded as ZIP?) - clone it: git clone https://github.com/matt400/controller-udp-bridge",
-    "Nie znaleziono git - zainstaluj Git for Windows (git-scm.com)": "git not found - install Git for Windows (git-scm.com)",
+    "Nie znaleziono git w Program Files - zainstaluj Git for Windows dla wszystkich użytkowników (git-scm.com)":
+        "git not found in Program Files - install Git for Windows for all users (git-scm.com)",
     "git pull nie powiódł się: {msg}": "git pull failed: {msg}",
     "Masz najnowszą wersję": "You have the latest version",
     "Zaktualizowano ({n} zmian): {old} → {new}": "Updated ({n} changes): {old} → {new}",
@@ -743,10 +746,17 @@ EN: Final[dict[str, str]] = {
     " (przypięta wersja: {v})": " (pinned version: {v})",
     "Pobieranie HIDMaestro: {err}": "HIDMaestro download: {err}",
     "automatycznie": "automatic",
-    "Zainstaluj .NET 10": "Install .NET 10",
-    "Instalacja .NET 10 nie udała się: {err}": ".NET 10 installation failed: {err}",
-    "Instalowanie .NET 10 (winget)…": "Installing .NET 10 (winget)…",
-    "Brakuje .NET 10 - HIDMaestro go wymaga.": ".NET 10 is missing - HIDMaestro needs it.",
+    "Kopiuj polecenie instalacji .NET 10": "Copy the .NET 10 install command",
+    " (i {n} kolejnych od ostatniego zgłoszenia)": " (and {n} more since the last report)",
+    "Receiver działa jako administrator, ale bez -E -s: Python wczytał pakiety z profilu użytkownika i zmienne PYTHON*, "
+    "które może zmienić każdy program. Uruchom go ponownie przyciskiem w oknie albo z autostartu (te dodają -E -s same).":
+        "The receiver runs as administrator but without -E -s: Python loaded packages from the user profile and PYTHON* "
+        "variables, which any program can change. Restart it with the button in the window or from autostart (those add "
+        "-E -s themselves).",
+    "Skopiowano: {cmd} - wklej w zwykłym terminalu (bez administratora), potem „Sprawdź teraz”.":
+        "Copied: {cmd} - paste it into an ordinary terminal (not as administrator), then \"Check now\".",
+    "Brakuje .NET 10 - HIDMaestro go wymaga. Zainstaluj go poleceniem (przycisk niżej) albo ze strony {url}.":
+        ".NET 10 is missing - HIDMaestro needs it. Install it with the command (button below) or from {url}.",
     "HIDMaestro {v} pobrany - zadziała po restarcie receivera": "HIDMaestro {v} downloaded - takes effect after a receiver restart",
     "Uruchom ponownie, by użyć HIDMaestro {v}": "Restart to use HIDMaestro {v}",
     "Pierwszy start z nową wersją HIDMaestro instaluje jej sterownik - trwa to chwilę.":

@@ -139,10 +139,9 @@ asyncio.run(main())
 S.stop.set()
 # a flood of hellos with new sessions (spoofed): one exchange per NEW_SESSION_GAP_S, not one per packet
 SP.reset()
-pc = P.Party()
 sessions = []
 for _ in range(5):
-    SP.on_packet(P.pack(P.OP_HELLO, 0, P.new_session(), P.new_nonce(), pc.public))
+    SP.on_packet(P.pack(P.OP_HELLO, 0, P.new_session(), bytes(P.COMMIT_LEN)))
     sessions.append(SP.current.session if SP.current else None)
 assert len({x for x in sessions if x}) == 1, sessions
 SP.reset()

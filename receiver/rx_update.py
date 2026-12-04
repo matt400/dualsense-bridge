@@ -150,12 +150,24 @@ available: Available | None = None               # the Available from the last s
 _git_lock = threading.Lock()
 
 
+def _find_git() -> str | None:
+    """Git for this process: as administrator only a machine-wide install (Program Files), never PATH or a per-user one.
+
+    Both of those are folders an ordinary program of the user can write to, and this git runs elevated.
+    """
+    trusted = False
+    if os.name == "nt":
+        import rx_winapi
+        trusted = rx_winapi.is_admin()
+    return gitupdate.find_git(trusted_only=trusted)
+
+
 def check_available(root: str = ROOT, git: str | None = None) -> Available | None:
     """Run git fetch (no file changes) and compare with the branch on GitHub.
 
     Returns Available, or None (no git / network / tracking branch - the window then simply shows nothing).
     """
-    git = git or gitupdate.find_git()
+    git = git or _find_git()
     if git is None or not os.path.isdir(os.path.join(root, ".git")):
         return None
     if rx_security.code_exposed():
@@ -225,9 +237,10 @@ def update(root: str = ROOT, git: str | None = None, pip: bool = True, progress:
     if not os.path.isdir(os.path.join(root, ".git")):
         return Result(False, False, _("Folder nie jest repozytorium git (pobrany jako ZIP?) - sklonuj: "
                                       "git clone https://github.com/matt400/controller-udp-bridge"))
-    git = git or gitupdate.find_git()
+    git = git or _find_git()
     if git is None:
-        return Result(False, False, _("Nie znaleziono git - zainstaluj Git for Windows (git-scm.com)"))
+        return Result(False, False, _("Nie znaleziono git w Program Files - zainstaluj Git for Windows dla wszystkich "
+                                      "użytkowników (git-scm.com)"))
     if rx_security.code_exposed():
         # fetch / pull run hooks (reference-transaction, post-merge) and config commands (core.sshCommand, ...) from .git:
         # with a user-writable .git that is the user's code running as administrator
@@ -284,8 +297,12 @@ def _last_lines(text: str, n: int = 3) -> str:
 
 
 def pip_install_cmd(root: str) -> list[str]:
-    """Return the pip command that installs the receiver's locked dependencies (hash-checked wheels only)."""
-    return [sys.executable, "-m", "pip", "install", "--require-hashes", "--only-binary", ":all:",
+    """Return the pip command that installs the receiver's locked dependencies (hash-checked wheels only).
+
+    With rx_config.PY_FLAGS: pip runs as administrator, and the user's site-packages (.pth files) must not run inside it.
+    """
+    from rx_config import PY_FLAGS
+    return [sys.executable, *PY_FLAGS, "-m", "pip", "install", "--require-hashes", "--only-binary", ":all:",
             "-r", os.path.join(root, *REQUIREMENTS.split("/"))]
 
 

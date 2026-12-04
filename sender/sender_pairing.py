@@ -3,13 +3,16 @@
 The protocol and the crypto are in common/pairing.py; this module is the sender's half of it:
 
   on_packet(data)   a pairing packet from the PC (Net.on_readable hands it over before the codec): hello starts or repeats a
-                    session (the reply is resent for a repeated hello, so a lost reply costs nothing), cancel ends it
+                    session (the reply is resent for a repeated hello, so a lost reply costs nothing); reveal opens the
+                    PC's commitment - only then is the sequence derived (and acknowledged with a PAIR_WAITING status, resent
+                    for a repeated reveal); a reveal that does not match is ignored; cancel ends the session
   on_mask(c)        a button change of pad c (from the pad stream, next to Wake-on-LAN): Create + Options held for
                     ARM_HOLD_S arms the session on that pad, then every new press of a sequence button is checked at once -
                     the first wrong one ends the attempt (one guess per session)
 
-Only the PC address the socket is connected to can reach this, and nothing is changed until the right sequence is pressed
-on a pad here: a hello from someone else is at most a session the user never completes. The pad's presses are observed,
+Nothing is changed until the right sequence is pressed on a pad here: a hello from someone else (UDP from the PC's
+address is trivial to spoof on the LAN) is at most a session the user never completes, and the commitment plus the
+MAX_REVEALS budget keep a man in the middle from steering the sequence (common/pairing.py). The pad's presses are observed,
 never swallowed (the receiver blocks the game output while its window pairs). A key from the configuration (sender.toml,
 --key, PADKEY) is never replaced: the reply says PAIR_FIXED_KEY. On success the key goes to pair_file (0600) and the codec
 switches to it at once; the PAIR_DONE status (with the confirmation HMAC) is repeated for a few seconds.
@@ -18,15 +21,16 @@ from __future__ import annotations
 
 import itertools
 import time
+from collections import deque
 from dataclasses import dataclass, field
 from typing import TYPE_CHECKING, Final
 
 import pairing
 import sender_net as net
 import sender_state as state
-from pairing import (ARM_BITS, ARM_HOLD_S, OP_CANCEL, OP_HELLO, OP_REPLY, OP_STATUS, PAIR_ARMED, PAIR_CANCELLED, PAIR_DISABLED,
-                     PAIR_DONE, PAIR_FINAL, PAIR_FIXED_KEY, PAIR_SAVE_FAILED, PAIR_TIMEOUT, PAIR_TIMEOUT_S, PAIR_WAITING,
-                     PAIR_WRONG, SAS_BITS_ALL, SAS_LEN)
+from pairing import (ARM_BITS, ARM_HOLD_S, MAX_REVEALS, OP_CANCEL, OP_HELLO, OP_REPLY, OP_REVEAL, OP_STATUS, PAIR_ARMED,
+                     PAIR_BUSY, PAIR_CANCELLED, PAIR_DISABLED, PAIR_DONE, PAIR_FINAL, PAIR_FIXED_KEY, PAIR_SAVE_FAILED,
+                     PAIR_TIMEOUT, PAIR_TIMEOUT_S, PAIR_WAITING, PAIR_WRONG, REVEAL_WINDOW_S, SAS_BITS_ALL, SAS_LEN)
 from sender_config import C
 
 if TYPE_CHECKING:
@@ -46,11 +50,15 @@ _seq = itertools.count()
 
 @dataclass(slots=True)
 class _Session:
-    """One pairing attempt started by a hello."""
+    """One pairing attempt started by a hello; derived (the sequence) exists only after a matching reveal."""
 
     session: bytes
-    derived: pairing.Derived
+    commit: bytes                                   # the hello's commitment to the PC nonce + public value
+    party: pairing.Party
+    nonce: bytes
     reply: bytes                                    # the packed reply, resent for a repeated hello
+    derived: pairing.Derived | None = None
+    bad_reveal_logged: bool = False                 # one log line per session for reveals that miss the commitment
     status: int = PAIR_WAITING
     presses: int = 0
     pad: Ctrl | None = None                         # the pad that armed the session; only its presses count
@@ -62,6 +70,7 @@ class _Session:
 
 current: _Session | None = None
 _last_new = float("-inf")           # monotonic time of the last new session
+_reveals: deque[float] = deque()    # monotonic times of the completed exchanges (sequences derived), for MAX_REVEALS
 
 
 def _send(op: int, *vals: bytes | int) -> None:
@@ -105,36 +114,72 @@ def _refusal() -> int | None:
     return None
 
 
-def _on_hello(session: bytes, pc_nonce: bytes, pc_public: bytes) -> None:
+def _budget_left(now: float) -> bool:
+    """Tell whether another exchange may complete now (fewer than MAX_REVEALS within REVEAL_WINDOW_S)."""
+    while _reveals and now - _reveals[0] >= REVEAL_WINDOW_S:
+        _reveals.popleft()
+    return len(_reveals) < MAX_REVEALS
+
+
+def _on_hello(session: bytes, commit: bytes) -> None:
     """Start a session for a new hello, or resend the reply for a repeated one (the PC repeats it until the reply arrives).
 
-    New sessions are rate-limited (NEW_SESSION_GAP_S); a repeated hello of the current session only resends the stored reply.
+    New sessions are rate-limited (NEW_SESSION_GAP_S: each costs a modular exponentiation); a repeated hello of the current
+    session only resends the stored reply. Our nonce and public value go out now, before the PC reveals its own.
     """
     global current, _last_new
     if current is not None and current.session == session:
         net.send_raw(current.reply)
         return
     refused = _refusal()
+    now = time.monotonic()
+    if refused is None and not _budget_left(now):
+        refused = PAIR_BUSY
     if refused is not None:
         _send(OP_REPLY, session, refused, NO_NONCE, NO_PUBLIC)
         return
-    now = time.monotonic()
     if now - _last_new < NEW_SESSION_GAP_S:
         return                                       # the window repeats its hello every 0.5 s: a later copy gets through
     _last_new = now
-    party = pairing.Party()
-    secret = party.shared(pc_public)
-    if secret is None:
-        return                                       # not a usable public value: not from our receiver
     if current is not None:                          # a newer hello wins (a retry from the window, or a stray one)
         _end(current, PAIR_CANCELLED)
-    nonce = pairing.new_nonce()
-    derived = pairing.derive(secret, session, pc_nonce, pc_public, nonce, party.public)
+    party, nonce = pairing.Party(), pairing.new_nonce()
     reply = pairing.pack(OP_REPLY, next(_seq), session, PAIR_WAITING, nonce, party.public)
-    s = current = _Session(session, derived, reply)
+    s = current = _Session(session, commit, party, nonce, reply)
     s.timeout = state.call_later_if_running(PAIR_TIMEOUT_S, _expire, s)
     net.send_raw(reply)
+
+
+def _on_reveal(session: bytes, pc_nonce: bytes, pc_public: bytes) -> None:
+    """The PC's nonce and public value: checked against the hello's commitment, then the key and the sequence are derived.
+
+    A repeated reveal resends the acknowledgement. One that does not match the commitment (or carries an unusable public
+    value) is ignored rather than ending the session: whoever can spoof it should not be able to cancel the user's pairing.
+    """
+    s = current
+    if s is None or s.session != session or s.status in PAIR_FINAL:
+        return
+    if s.derived is not None:
+        _send_status(s)                              # the PC did not get the acknowledgement yet
+        return
+    if not pairing.commitment_ok(s.commit, session, pc_nonce, pc_public):
+        if not s.bad_reveal_logged:                  # spoofed copies may come in a flood: one line is enough
+            s.bad_reveal_logged = True
+            print("Pairing: a reveal that does not match the hello's commitment - ignored")
+        return
+    secret = s.party.shared(pc_public)
+    if secret is None:
+        return                                       # not a usable public value: not from our receiver
+    now = time.monotonic()
+    if not _budget_left(now):
+        _end(s, PAIR_BUSY)
+        return
+    _reveals.append(now)
+    s.derived = pairing.derive(secret, session, pc_nonce, pc_public, s.nonce, s.party.public)
+    _send_status(s)                                  # PAIR_WAITING: accepted, the window can show the sequence
     print("Pairing: waiting for Create + Options held on a pad, then the sequence shown in the receiver window")
+    for c in list(state.active.values()):            # Create + Options already held: on_mask sees only changes
+        _waiting(s, c)
 
 
 def _expire(s: _Session) -> None:
@@ -151,8 +196,9 @@ def on_packet(data: bytes) -> None:
         return
     op, vals = p
     if op == OP_HELLO:
-        session, pc_nonce, pc_public = vals
-        _on_hello(session, pc_nonce, pc_public)
+        _on_hello(*vals)
+    elif op == OP_REVEAL:
+        _on_reveal(*vals)
     elif op == OP_CANCEL and current is not None and vals[0] == current.session:
         _end(current, PAIR_CANCELLED)
 
@@ -170,6 +216,8 @@ def _arm(s: _Session, c: Ctrl) -> None:
 def _finish(s: _Session) -> None:
     """The whole sequence matched: save the key, switch the codec to it, confirm to the receiver (repeated)."""
     global current
+    if s.derived is None:                            # _armed runs only after the reveal
+        return
     key = s.derived.key
     try:
         pairing.save_key(C.PAIR_FILE, key)
@@ -204,7 +252,7 @@ def _waiting(s: _Session, c: Ctrl) -> None:
 
 def _armed(s: _Session, c: Ctrl) -> None:
     """After arming: check each newly pressed sequence button of the arming pad against the next expected one."""
-    if c is not s.pad:
+    if c is not s.pad or s.derived is None:
         return
     rising = c.mask & ~s.prev_mask & SAS_BITS_ALL
     s.prev_mask = c.mask
@@ -223,8 +271,8 @@ def _armed(s: _Session, c: Ctrl) -> None:
 def on_mask(c: Ctrl) -> None:
     """A button change of pad c (called after every button change; returns at once when nothing is pairing)."""
     s = current
-    if s is None or s.status in PAIR_FINAL:
-        return
+    if s is None or s.derived is None or s.status in PAIR_FINAL:
+        return                                       # no sequence before the reveal: arming would have nothing to check
     if s.status == PAIR_WAITING:
         _waiting(s, c)
     else:
@@ -237,3 +285,4 @@ def reset() -> None:
     if current is not None:
         _cancel_timers(current)
     current, _last_new = None, float("-inf")
+    _reveals.clear()

@@ -6,24 +6,34 @@ short button sequence (SAS, "short authentication string"). The window shows the
 on a pad (the arming gesture: rare in a game, so a stray HELLO cannot turn normal play into guesses), then presses the
 sequence. The sender compares the presses with the sequence it derived itself and saves the key only when they match.
 
-Why it is safe without a key: someone on the network who answers in place of one side (a man in the middle) ends up with a
-different secret on each side, so the sender expects a different sequence from the one the window shows - the first wrong
-press ends the attempt. The sequence is 6 presses of 6 buttons (46 656 combinations) and there is one guess per attempt.
-A passive listener sees only the public values. The sender confirms with an HMAC made with the new key, which nobody
-without the key can forge, so a receiver never switches to a key the sender does not have.
+Why it is safe without a key: someone on the network who answers in place of one side (a man in the middle) runs two
+exchanges, one with each side, and the sequence the window shows comes from one of them, the sequence the sender expects
+from the other. He wins only if the two happen to be equal. The order of the messages makes sure he cannot steer that: the
+PC first sends only a hash (commitment) of its nonce and public value, and reveals them after the sender has answered.
+Without it the man in the middle, answering the PC last, could try nonces offline until the window showed the very
+sequence the real sender expects (~46 656 cheap hashes: well under a second). With it, each of his values is fixed before he
+learns what the other side contributes, so each exchange gives an independent random sequence: one chance in 46 656 (6
+presses of 6 buttons) per exchange. The sender completes at most MAX_REVEALS exchanges per REVEAL_WINDOW_S, which caps
+how many he can try against one sequence on the screen, and the first wrong press ends the attempt. A passive listener sees
+only the public values. The sender confirms with an HMAC made with the new key, which nobody without the key can forge, so
+a receiver never switches to a key the sender does not have.
 
 Pairing packets are not protocol v2 / v3 packets: version PAIR_VER in the header, no HMAC, parsed here and never by
 ``proto.Codec`` (a side with a key must still be able to pair again). The header is ``proto.HDR`` (version << 4 | op,
 idx = NO_PAD, sequence number); the bodies:
 
-  hello  (op 1) "8s16s256s"    PC -> sender: session id, PC nonce, PC public value. Sent until the reply arrives.
+  hello  (op 1) "8s32s"        PC -> sender: session id, commitment(session, PC nonce, PC public value). Sent until the reply.
   reply  (op 2) "8sB16s256s"   sender -> PC: session id, PAIR_* status (PAIR_WAITING = accepted), sender nonce, public value.
+  reveal (op 5) "8s16s256s"    PC -> sender, only after the reply: the PC nonce and public value the hello committed to.
+                               Sent until a status arrives; the sender checks them against the commitment, then derives.
   status (op 3) "8sBB16s"      sender -> PC: session id, PAIR_* status, presses so far, confirmation (PAIR_DONE: the HMAC of
-                               b"pair-done" + session with the new key; zeros otherwise). Sent on every change; PAIR_DONE
-                               is repeated for a few seconds, the receiver switches when it arrives.
+                               b"pair-done" + session with the new key; zeros otherwise). Sent for an accepted reveal
+                               (PAIR_WAITING) and on every change; PAIR_DONE is repeated for a few seconds, the receiver
+                               switches when it arrives.
   cancel (op 4) "8s"           PC -> sender: the window closed the pairing.
 
   load_key() / save_key()   the paired key file (paired.json, 0600) - used only when no key is configured
+  commitment()    the hash the hello carries (checked by the sender when the reveal arrives)
   derive()        the key text and the button sequence from the DH secret and the transcript
   Party           one side of the exchange: private exponent, public value, shared secret
   pack_* / parse  the packets above
@@ -44,7 +54,7 @@ from fileio import read_json_object, write_json
 from proto import HDR, HEADER_LEN, NO_PAD, SEQ_MASK, VER_SHIFT, WIRE_TYPE_MASK
 
 PAIR_VER: Final = 4                                     # header version of pairing packets (protocol packets are 2 / 3)
-OP_HELLO, OP_REPLY, OP_STATUS, OP_CANCEL = 1, 2, 3, 4
+OP_HELLO, OP_REPLY, OP_STATUS, OP_CANCEL, OP_REVEAL = 1, 2, 3, 4, 5
 
 # PAIR_* status (reply / status packets)
 PAIR_WAITING: Final = 0        # accepted: waiting for Create + Options held on a pad
@@ -56,10 +66,16 @@ PAIR_FIXED_KEY: Final = 5      # the sender has a key from its configuration (se
 PAIR_SAVE_FAILED: Final = 6    # the key could not be written to the sender's file
 PAIR_CANCELLED: Final = 7      # the window cancelled
 PAIR_DISABLED: Final = 8       # pairing is switched off on the sender (pair_file = "")
+PAIR_BUSY: Final = 9           # MAX_REVEALS exchanges within REVEAL_WINDOW_S already: try again in a moment
 PAIR_FINAL: Final = frozenset({PAIR_DONE, PAIR_WRONG, PAIR_TIMEOUT, PAIR_FIXED_KEY, PAIR_SAVE_FAILED, PAIR_CANCELLED,
-                               PAIR_DISABLED})
+                               PAIR_DISABLED, PAIR_BUSY})
 
 PAIR_TIMEOUT_S: Final = 120.0  # a session lasts this long after the hello
+# The sender completes at most MAX_REVEALS exchanges (each one a fresh random sequence) per REVEAL_WINDOW_S. A man in the
+# middle fixes the sequence on the screen with one exchange and then needs the sender's to match it: with this cap he gets
+# at most MAX_REVEALS chances in 46 656 for each pairing on the screen, while the user can still retry a failed attempt.
+MAX_REVEALS: Final = 3
+REVEAL_WINDOW_S: Final = PAIR_TIMEOUT_S
 ARM_HOLD_S: Final = 1.5        # Create + Options held this long arms the sequence
 SAS_LEN: Final = 6
 # the sequence's buttons: bits of the state packet's button mask (proto.PAD_KEYS) - cross, circle, triangle, square, L1, R1
@@ -80,7 +96,7 @@ SEQ_LABELS: Final[dict[str, tuple[str, ...]]] = {
 ARM_LABELS: Final[dict[str, str]] = {DUALSENSE: "Create + Options", DS4: "Share + Options", XBOX: "View + Menu",
                                      NINTENDO: "Minus + Plus", GENERIC: "Select + Start"}
 
-SESSION_LEN, NONCE_LEN, CONFIRM_LEN = 8, 16, 16
+SESSION_LEN, NONCE_LEN, CONFIRM_LEN, COMMIT_LEN = 8, 16, 16, 32
 # RFC 3526 group 14: a 2048-bit safe prime p (q = (p - 1) / 2 is prime as well), generator 2
 P: Final = int(
     "FFFFFFFFFFFFFFFFC90FDAA22168C234C4C6628B80DC1CD129024E088A67CC74020BBEA63B139B22514A08798E3404DD"
@@ -95,10 +111,11 @@ PUB_LEN: Final = 256
 EXP_BITS: Final = 256          # private exponent: 256 bits give the group's ~112-bit strength and keep pow() fast on a phone
 
 BODY: Final[dict[int, struct.Struct]] = {
-    OP_HELLO: struct.Struct(f"!{SESSION_LEN}s{NONCE_LEN}s{PUB_LEN}s"),
+    OP_HELLO: struct.Struct(f"!{SESSION_LEN}s{COMMIT_LEN}s"),
     OP_REPLY: struct.Struct(f"!{SESSION_LEN}sB{NONCE_LEN}s{PUB_LEN}s"),
     OP_STATUS: struct.Struct(f"!{SESSION_LEN}sBB{CONFIRM_LEN}s"),
     OP_CANCEL: struct.Struct(f"!{SESSION_LEN}s"),
+    OP_REVEAL: struct.Struct(f"!{SESSION_LEN}s{NONCE_LEN}s{PUB_LEN}s"),
 }
 
 
@@ -165,6 +182,20 @@ class Party:
         return pow(y, self._x, P).to_bytes(PUB_LEN, "big")
 
 
+def commitment(session: bytes, nonce: bytes, public: bytes) -> bytes:
+    """Return the PC's commitment to its nonce and public value (SHA-256 with a domain label; sent in the hello).
+
+    The PC's whole contribution is under the hash, so whoever answers the hello cannot see it, and the PC cannot change it
+    after seeing the answer.
+    """
+    return hashlib.sha256(b"controller-udp-bridge pairing commit v2" + session + nonce + public).digest()
+
+
+def commitment_ok(commit: bytes, session: bytes, nonce: bytes, public: bytes) -> bool:
+    """Check a reveal against the hello's commitment in constant time."""
+    return hmac.compare_digest(commitment(session, nonce, public), commit)
+
+
 def _hkdf(ikm: bytes, salt: bytes, info: bytes, length: int) -> bytes:
     """HKDF-SHA256 (RFC 5869): extract with ``salt``, expand with ``info`` to ``length`` bytes."""
     prk = hmac.digest(salt, ikm, "sha256")
@@ -195,7 +226,7 @@ def derive(secret: bytes, session: bytes, pc_nonce: bytes, pc_public: bytes, tx_
     Both public values are in ``info``, so a man in the middle (two different exchanges) gives the two sides different
     sequences even if he could somehow make the secrets collide.
     """
-    info = b"controller-udp-bridge pairing v1" + session + pc_public + tx_public
+    info = b"controller-udp-bridge pairing v2" + session + pc_public + tx_public
     out = _hkdf(secret, pc_nonce + tx_nonce, info, 32 + 8)
     key = base64.urlsafe_b64encode(out[:32]).rstrip(b"=").decode("ascii")
     n = int.from_bytes(out[32:], "big")
