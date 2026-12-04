@@ -104,13 +104,16 @@ time.sleep(0.2)
 ok("enforcement: console mode, PS to the game, PS + Share, PS + touchpad")
 
 # ---------- akcje PS + przycisk ----------
-rx_master.HOLD_S = 0.15
+# the hold timers run on a manual clock: "released too early" no longer depends on how fast the test thread wakes up
+timers = rxenv.manual_timers()
+clock = timers.__enter__()
+HOLD = rx_master.HOLD_S
 settings(pad=A, only_master=("actions",), actions={"pause": "options", "close_game": "triangle", "sleep": "", "shutdown": "cross"})
 rxenv.calls.clear(); actions.clear()
 state(0, mask=BIT[PS]); state(0, mask=BIT[PS] | BIT[OPT])
 check(wait_for(lambda: ("k", W.VK_ESCAPE) in rxenv.calls), "PS + Options -> Esc (pauza)")
 check(not S.states[0].mask & BIT[OPT], "Options from the combo does not reach the game")
-state(0, mask=BIT[OPT]); time.sleep(0.2)
+state(0, mask=BIT[OPT]); clock.advance(HOLD + 0.1)
 check(not S.states[0].mask & BIT[OPT], "puszczony PS, trzymany Options dalej zablokowany do puszczenia")
 check(not S.states[0].mask & BIT[PS], "PS used in a combo does not reach the game on release")
 state(0); state(0, mask=BIT[OPT])
@@ -118,35 +121,38 @@ check(S.states[0].mask & BIT[OPT], "after release Options works normally again")
 state(0)
 
 S.game = "ittakestwo.exe"
-state(0, mask=BIT[PS]); state(0, mask=BIT[PS] | BIT[TRI]); time.sleep(0.05); state(0, mask=BIT[PS]); time.sleep(0.3)
+state(0, mask=BIT[PS]); state(0, mask=BIT[PS] | BIT[TRI]); clock.advance(HOLD / 3); state(0, mask=BIT[PS]); clock.advance(HOLD * 2)
 check("close" not in actions, "closing the game: released too early -> nothing")
 state(0, mask=BIT[PS] | BIT[TRI])
+check("close" not in actions, "closing the game: not before HOLD_S")
+clock.advance(HOLD)
 check(wait_for(lambda: "close" in actions), "closing the game: held -> WM_CLOSE")
 state(0)
 S.game = "explorer.exe"; actions.clear()
-state(0, mask=BIT[PS]); state(0, mask=BIT[PS] | BIT[TRI]); time.sleep(0.4); state(0)
+state(0, mask=BIT[PS]); state(0, mask=BIT[PS] | BIT[TRI]); clock.advance(HOLD * 2); state(0)
 check("close" not in actions, "the desktop (explorer) is not closed")
 S.game = None
 pulses.clear(); actions.clear()
-state(1, mask=BIT[PS]); state(1, mask=BIT[PS] | BIT[CROSS]); time.sleep(0.4); state(1)
+state(1, mask=BIT[PS]); state(1, mask=BIT[PS] | BIT[CROSS]); clock.advance(HOLD * 2); state(1)
 check("shutdown" not in actions and (1, "denied") in pulses, "not master: PS + button does nothing")
 import rx_console
 rx_console.power_off = lambda why: actions.append(("console off", why)) or True
-state(0, mask=BIT[PS]); state(0, mask=BIT[PS] | BIT[CROSS])
+state(0, mask=BIT[PS]); state(0, mask=BIT[PS] | BIT[CROSS]); clock.advance(HOLD)
 check(wait_for(lambda: "shutdown" in actions), "master: PS + cross held -> PC shutdown")
 check(actions[-2:] == [("console off", "wyłączanie komputera"), "shutdown"], f"console mode OFF first, then the shutdown: {actions}")
 state(0)
 ok("master actions: pause, closing the game with a hold, shutdown; combo buttons do not reach the game")
 
 # ---------- master takeover: PS + R3 ----------
-rx_master.CLAIM_S = 0.2
+CLAIM = rx_master.CLAIM_S
 settings(pad=A, claim_hold=True)
 pulses.clear()
-state(1, mask=BIT[PS]); state(1, mask=BIT[PS] | BIT[R3]); time.sleep(0.1); state(1)
-time.sleep(0.2)
+state(1, mask=BIT[PS]); state(1, mask=BIT[PS] | BIT[R3]); clock.advance(CLAIM / 2); state(1)
+clock.advance(CLAIM)
 check(rx_settings.cur.master.pad == A, "a short PS + R3 does not take over")
 state(1, mask=BIT[PS]); state(1, mask=BIT[PS] | BIT[R3])
 check(not S.states[1].mask & BIT[R3], "R3 from the combo does not reach the game")
+clock.advance(CLAIM)
 check(wait_for(lambda: rx_settings.cur.master.pad == B), "PS + R3 held CLAIM_S -> pad B is the master")
 state(1)
 def _saved_master():
@@ -155,13 +161,14 @@ def _saved_master():
     except (OSError, ValueError, KeyError):
         return None                  # file being written (rx_settings.cur changes before the write)
 check(wait_for(lambda: (1, "master") in pulses and _saved_master() == B), "gold flash and save to settings.json")
-state(0, mask=BIT[PS]); state(0, mask=BIT[PS] | BIT[R3]); time.sleep(0.05); state(0, mask=BIT[PS]); time.sleep(0.3); state(0)
+state(0, mask=BIT[PS]); state(0, mask=BIT[PS] | BIT[R3]); clock.advance(CLAIM / 4); state(0, mask=BIT[PS]); clock.advance(CLAIM * 2); state(0)
 check(rx_settings.cur.master.pad == B, "R3 released too early does not take over the master")
 settings(pad=B, claim_hold=False)
 state(0, mask=BIT[PS]); state(0, mask=BIT[PS] | BIT[R3])
 check(S.states[0].mask & BIT[R3], "claim_hold off -> R3 is a plain button")
-time.sleep(0.35); state(0)
+clock.advance(CLAIM * 2); state(0)
 check(rx_settings.cur.master.pad == B, "claim_hold off -> holding does nothing")
+timers.__exit__(None, None, None)
 ok("master takeover: PS + R3, save, can be disabled")
 
 # ---------- mouse: click stabilization ----------

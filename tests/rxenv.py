@@ -112,3 +112,55 @@ def no_hm(err="no DLL", **flags):
     def get(cfg_path=""):
         raise rx_hm.HMError(err, **flags)
     rx_hm.get = get
+
+
+import contextlib
+import rx_timers
+
+
+class ManualTimers:
+    """A fake clock for the hold timers of rx_hotkeys / rx_master: a timer fires only when the test calls advance().
+
+    With real threading.Timer a check like "released before HOLD_S -> nothing happens" depends on the test thread waking
+    up in time; on a loaded CI runner the timer could fire first. Here time moves only when the test says so.
+    """
+
+    class Timer:
+        def __init__(self, at, fn, args):
+            self.at, self.fn, self.args, self.cancelled = at, fn, args, False
+
+        def cancel(self):
+            self.cancelled = True
+
+    def __init__(self):
+        self.now, self.pending = 0.0, []
+
+    def start(self, delay, fn, *args):
+        t = self.Timer(self.now + delay, fn, args)
+        self.pending.append(t)
+        return t
+
+    def advance(self, seconds):
+        """Move the clock forward and fire, in time order, every timer that is due and not cancelled."""
+        end = self.now + seconds
+        while True:
+            due = sorted((t for t in self.pending if t.at <= end and not t.cancelled), key=lambda t: t.at)
+            if not due:
+                break
+            t = due[0]
+            self.pending.remove(t)
+            self.now = t.at
+            t.fn(*t.args)
+        self.now = end
+        self.pending = [t for t in self.pending if not t.cancelled]
+
+
+@contextlib.contextmanager
+def manual_timers():
+    """Swap rx_timers.start_timer for a ManualTimers clock inside the block; -> the clock."""
+    clock, real = ManualTimers(), rx_timers.start_timer
+    rx_timers.start_timer = clock.start
+    try:
+        yield clock
+    finally:
+        rx_timers.start_timer = real
