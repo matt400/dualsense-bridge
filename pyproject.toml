@@ -47,3 +47,17 @@ mypy_path = "$MYPY_CONFIG_FILE_DIR/common"
 [[tool.mypy.overrides]]
 module = ["PySide6", "PySide6.*", "shiboken6", "shiboken6.*"]
 follow_imports = "skip"
+
+# Coverage: COVERAGE=1 ./tests/run_tests.sh runs every test under coverage.py and prints the combined report
+[tool.coverage.run]
+source = ["receiver", "sender", "common"]
+parallel = true                 # one data file per test process (they run in parallel), combined at the end
+branch = true
+patch = ["subprocess"]          # also measure the Python processes a test starts
+data_file = ".coverage"
+
+[tool.coverage.report]
+skip_covered = true             # list only the files with something left to cover
+precision = 1
+sort = "Cover"
+fail_under = 88                 # ~91 % at the time this was added; a drop below this fails COVERAGE=1 runs

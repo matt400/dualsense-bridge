@@ -73,11 +73,11 @@ Every module has a docstring with its role; find the file here before opening an
 
 ## Code style
 - Files: `sender_<area>.py`, `rx_<area>.py`, window `rx_qt_<area>.py`; snake_case.
-- Comments and docstrings are in English and explain how the code works (not just what, but how and why); a module docstring describes the module's role (and, in entry-point files, lists the modules). Texts shown in the window stay as `_("...")` keys (in Polish, translated in `rx_i18n`).
+- Comments, docstrings and CLI help are in English (`tests/test_english_source.py` checks comments and `help=`) and explain how the code works (not just what, but how and why); a module docstring describes the module's role (and, in entry-point files, lists the modules). Texts shown in the window stay as `_("...")` keys (in Polish, translated in `rx_i18n`).
 - Receiver: shared state lives in `rx_state` (`S.xxx`, `S.lock`); long-running thread loops go through `rx_state` (run_forever).
 - Sender: asyncio; loops are wrapped in `forever()` (restart after an exception, never kill the process).
 - Configuration: `DEFAULTS` in `sender_config` / `rx_config`, TOML/JSON file, CLI flags override the file.
-- Lint and types: `ruff` and `mypy` per `pyproject.toml` (line length 140, py311). New functions get type annotations; a
+- Lint and types: `ruff` and `mypy` (strict) per `pyproject.toml` (line length 140, py311). New functions get type annotations; a
   return type is required for new code (`-> None` included).
 - Docstrings follow the Google convention (ruff `D`); complexity is capped (C901 max 12, PLR0912 / PLR0915): split a long function instead of adding `noqa`.
 - Per-pad state lists in `rx_state` are empty until `init()` fills them (one entry per slot); a listener that can run earlier checks `if S.states`.
@@ -86,6 +86,7 @@ Every module has a docstring with its role; find the file here before opening an
 ```
 pip install evdev ruff mypy PySide6-Essentials
 ./tests/run_tests.sh          # from the repo root; ruff + mypy + all tests, GUI in Qt offscreen; tests run in parallel (JOBS=N, default the CPU count)
+COVERAGE=1 ./tests/run_tests.sh   # the same under coverage.py (pip install coverage): combined report, coverage.xml, htmlcov/, fail_under in pyproject.toml
 python3 tests/test_x.py receiver|sender                          # one test (e2e / bt take both: ... receiver sender)
 ruff check receiver sender tests                                 # lint only
 (cd receiver && python3 -m mypy --config-file ../pyproject.toml --platform win32 .)   # types; sender: same without --platform
