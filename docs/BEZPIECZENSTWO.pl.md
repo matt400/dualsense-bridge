@@ -21,7 +21,9 @@ Zostaw `key` puste po obu stronach i sparuj w oknie: Ustawienia → Bezpieczeńs
 czasu pasek na ekranie głównym mówi, że parowanie jest wymagane (albo że klucze się różnią); jego przycisk **Sparuj
 teraz** je zaczyna.
 
-1. Okno pokazuje sześć przycisków (krzyżyk, kółko, trójkąt, kwadrat, L1, R1 w jakiejś kolejności).
+1. Okno pokazuje sześć przycisków (krzyżyk, kółko, trójkąt, kwadrat, L1, R1 w jakiejś kolejności), z napisami
+   podłączonych padów: na padzie Xbox to A / B / Y / X / LB / RB (uzbrojenie: View + Menu), na Switch Pro B / A / X / Y /
+   L / R (Minus + Plus), na nieznanym padzie kierunek. Liczy się położenie przycisku, tak jak nadajnik mapuje je w grze.
 2. Na dowolnym padzie przytrzymaj **Create + Options**, aż mrugnie na niebiesko, potem wciśnij te sześć przycisków po
    kolei. Po udanym parowaniu pad mrugnie na zielono, po złym przycisku na czerwono (zacznij od nowa).
 3. Obie strony używają teraz tego samego klucza, zapisanego w `paired.json` obok każdego programu (w nadajniku z prawami

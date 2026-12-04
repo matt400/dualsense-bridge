@@ -87,9 +87,31 @@ rx_pairing._cur = _Run()
 dlg._pair_state()
 assert dlg.pair_btn.isHidden() and not dlg.pair_cancel.isHidden() and not dlg.pair_seq.isHidden()
 assert "2 z 6" in dlg.pair_text.text() and dlg.pair_seq_row.count() == Pa.SAS_LEN + 1      # 6 icons + the stretch
+# another kind of pad: its own labels; with a PlayStation pad as well, icons + named labels
+from proto import PK_XBOX
+
+
+def step_texts():
+    return [[w.text() for w in dlg.pair_seq_row.itemAt(k).widget().findChildren(QLabel) if w.text()]
+            for k in range(Pa.SAS_LEN)]
+
+
+from PySide6.QtWidgets import QLabel
+alive0 = list(S.alive)
+S.alive[0], S.alive[1] = True, False
+S.pad_kind[0] = (PK_XBOX, 0)
+rx_pairing._cur.state = rx_pairing.Status(rx_pairing.WAITING, seq, 0)
+dlg._pair_state()
+assert step_texts() == [["A"], ["B"], ["Y"], ["X"], ["LB"], ["RB"]], step_texts()
+assert "View + Menu" in dlg.pair_text.text() and all(w.isHidden() for w in dlg.pair_arm_icons), dlg.pair_text.text()
+S.alive[1] = True                                   # slot 1: a DualSense (no padkind yet)
+dlg._pair_state()
+assert step_texts()[0] == ["Xbox A"] and "Create + Options (DualSense) / View + Menu (Xbox)" in dlg.pair_text.text()
+assert not dlg.pair_arm_icons[0].isHidden()
+S.alive[:], S.pad_kind[0] = alive0, None
 rx_pairing._cur, rx_pairing._last = None, rx_pairing.Status()
 dlg._pair_state()
-ok("pairing block: offline refusal, failure text, the sequence as icons with progress")
+ok("pairing block: offline refusal, failure text, the sequence as icons with progress, Xbox labels / mixed pads")
 # the main window's pairing bar: no key -> visible, the button only with the sender online; it opens the Security tab and pairs
 win.slow_tick(); pump()
 assert win.pair_bar.isVisible() and "sparowanie" in win.pair_text.text() and not win.pair_now.isEnabled(), win.pair_text.text()

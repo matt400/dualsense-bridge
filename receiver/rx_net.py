@@ -456,6 +456,7 @@ def clear_slot(i: int, forget_id: bool = False) -> None:
         S.sender_info[i] = None
         rx_minimize.reset(i)
         S.pad_kind[i] = None           # the next pad in this slot may be another kind: its padkind packet comes with its ident
+        S.pad_vendor[i] = 0
         S.gyro_cal[i] = None           # the gyro calibration belonged to that pad
         with S.profile_lock:
             S.pad_id[i] = None
@@ -675,6 +676,7 @@ def _on_padkind(i: int, data: bytes) -> None:
     """What kind of pad is in the slot (DualSense / DualShock 4 / Xbox / other): the virtual pad is chosen to match (rx_vpad)."""
     family, features, vendor, product = BODY[T_PADKIND].unpack_from(data, 4)
     kind = (family, features)
+    S.pad_vendor[i] = vendor          # a Nintendo pad is "other" by family: the vendor tells its labels (the pairing sequence)
     if kind != S.pad_kind[i]:
         S.pad_kind[i] = kind
         print(f"Controller {i}: pad kind {family}, features {features:#x}, usb {vendor:04x}:{product:04x}")

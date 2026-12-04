@@ -20,7 +20,9 @@ carries a freshness token, so a recorded packet sent again later is rejected (re
 Leave `key` empty on both sides and pair from the window: Settings → Security → **Pair with the sender**. Until then a
 bar on the main screen says pairing is required (or that the keys differ); its **Pair now** button starts it.
 
-1. The window shows six buttons (cross, circle, triangle, square, L1, R1 in some order).
+1. The window shows six buttons (cross, circle, triangle, square, L1, R1 in some order), labelled for the connected
+   pads: an Xbox pad's are A / B / Y / X / LB / RB (arming: View + Menu), a Switch Pro's B / A / X / Y / L / R (Minus +
+   Plus), an unknown pad's the direction. The buttons count by position, the same way the sender maps them in a game.
 2. On any pad hold **Create + Options** until it flashes blue, then press the six buttons in that order. The pad flashes
    green when it is done, red after a wrong button (start again).
 3. Both sides now use the same key, stored in `paired.json` next to each program (on the sender with mode 0600). Nothing

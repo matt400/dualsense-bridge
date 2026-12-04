@@ -121,6 +121,24 @@ p = pt.plan_for(switch_pro(), pt.classify(switch_pro()))
 check(not p.hat_axes and p.dpad_keys[pt.BTN_DPAD_UP] == (1, -1) and p.trig_keys == {pt.BTN_TL2: pt.L2, pt.BTN_TR2: pt.R2},
       "Switch Pro: the D-pad and the triggers are buttons")
 check(p.scale(ec.ABS_Z, 5) is None, "an axis the plan does not know is ignored")
+
+# ---------- pairing: the labels the window shows for the sequence are the buttons the plan really turns into those bits ----------
+import pairing
+
+
+def pressed_bit(plan, code):
+    return KEY_BIT.get(plan.keys.get(code, 0), 0)
+
+
+# the codes the drivers report for each printed label: xpad / xpadneo by label (BTN_X = 0x133 is X), hid-nintendo by position
+XBOX_CODES = {"A": ec.BTN_A, "B": ec.BTN_B, "X": ec.BTN_X, "Y": ec.BTN_Y, "LB": ec.BTN_TL, "RB": ec.BTN_TR}
+SWITCH_CODES = {"A": ec.BTN_EAST, "B": ec.BTN_SOUTH, "X": ec.BTN_NORTH, "Y": ec.BTN_WEST, "L": ec.BTN_TL, "R": ec.BTN_TR}
+for name, dev, layout, codes in (("Xbox", xpad(), pairing.XBOX, XBOX_CODES), ("Switch Pro", switch_pro(), pairing.NINTENDO, SWITCH_CODES)):
+    plan = pt.plan_for(dev, pt.classify(dev))
+    got = tuple(next(lb for lb, code in codes.items() if pressed_bit(plan, code) == bit) for bit in pairing.SAS_BITS)
+    check(got == pairing.SEQ_LABELS[layout], f"{name}: the pairing labels match the plan ({got})")
+    arm = pressed_bit(plan, ec.BTN_SELECT) | pressed_bit(plan, ec.BTN_START)
+    check(arm == pairing.ARM_BITS, f"{name}: {pairing.ARM_LABELS[layout]} arms pairing")
 w360 = Pad(0x045E, 0x0719, "Xbox 360 Wireless Receiver", {ec.ABS_X: S16, ec.ABS_Y: S16, ec.ABS_RX: S16, ec.ABS_RY: S16,
                                                           ec.ABS_Z: U8, ec.ABS_RZ: U8}, FACE + [pt.BTN_HAPPY1, pt.BTN_HAPPY2, pt.BTN_HAPPY3, pt.BTN_HAPPY4])
 p = pt.plan_for(w360, pt.classify(w360))

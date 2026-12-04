@@ -115,6 +115,24 @@ check(S.states[1].blocked and not S.states[0].blocked, "pairing unblocks only th
 S.set_blocked(1, False)
 RP.reset()
 
+# ---------- labels for the connected pads ----------
+from proto import PK_DS4, PK_OTHER, PK_XBOX
+alive0 = list(S.alive)
+S.alive[:] = [False] * len(S.alive)
+check(RP.pad_layouts() == (RP.DUALSENSE,), "no pad connected: DualSense labels")
+S.alive[0], S.alive[1] = True, True
+S.pad_kind[0], S.pad_kind[1] = (PK_XBOX, 0), (PK_OTHER, 0)
+S.pad_vendor[1] = RP.NINTENDO_VENDOR
+check(RP.pad_layouts() == (RP.XBOX, RP.NINTENDO), f"an Xbox and a Switch Pro: {RP.pad_layouts()}")
+cross, triangle = P.SAS_BITS[0], P.SAS_BITS[2]
+check(RP.seq_label(RP.XBOX, cross) == "A" and RP.seq_label(RP.NINTENDO, cross) == "B" and RP.seq_label(RP.XBOX, triangle) == "Y",
+      "cross = A on Xbox, B on Switch; triangle = Y on Xbox")
+S.pad_vendor[1] = 0
+check(RP.pad_layouts() == (RP.XBOX, RP.GENERIC) and RP.seq_label(RP.GENERIC, cross) == "↓", "an unknown pad: directions")
+S.pad_kind[0], S.pad_kind[1] = (PK_DS4, 0), None
+check(RP.pad_layouts() == (RP.DUALSENSE, RP.DS4) and RP.seq_label(RP.DS4, cross) == "", "PlayStation pads: icons, no labels")
+S.alive[:], S.pad_kind[:], S.pad_vendor[:] = alive0, [None] * len(S.pad_kind), [0] * len(S.pad_vendor)
+
 # ---------- the main window's pairing bar ----------
 C.KEY, C.KEY_FIXED, N.codec = b"", False, Codec()
 check(RP.notice() == RP.NEEDED, "no key: the bar says pairing is needed")

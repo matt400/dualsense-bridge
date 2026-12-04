@@ -22,7 +22,18 @@ RESTORE_RESTART_MS = 1500     # after restoring a backup: the message is visible
 PAIR_POLL_MS = 150            # the pairing block follows rx_pairing this often while a session runs
 PAIR_ICON_PX = 34
 # the sequence buttons (pairing.SAS_BITS, in that order) -> the icons of rx_qt_icons
+PAIR_KIND_NAMES = {rx_pairing.XBOX: "Xbox", rx_pairing.NINTENDO: "Switch"}   # an unknown pad's label is a direction: no name
 PAIR_ICONS = dict(zip(pairing.SAS_BITS, ("cross", "circle", "triangle", "square", "l1", "r1"), strict=True))
+
+
+def _arm_names() -> str:
+    """The arming buttons of the connected pads: "Create + Options", or for several kinds "... (DualSense) / View + Menu (Xbox)"."""
+    layouts = rx_pairing.pad_layouts()
+    if len(layouts) == 1:
+        return rx_pairing.ARM_LABELS[layouts[0]]
+    names = {rx_pairing.DUALSENSE: "DualSense", rx_pairing.DS4: "DS4", rx_pairing.XBOX: "Xbox", rx_pairing.NINTENDO: "Switch",
+             rx_pairing.GENERIC: _("inny pad")}
+    return " / ".join(f"{rx_pairing.ARM_LABELS[k]} ({names[k]})" for k in layouts)
 
 
 def _pair_refusal_text(why: str) -> str:
@@ -156,15 +167,16 @@ class SafetyTabs(TabBase):
         arm = QHBoxLayout(self.pair_arm)
         arm.setContentsMargins(0, 0, 0, 0)
         arm.setSpacing(6)
-        for name in ("share", "options"):
-            arm.addWidget(self._pair_icon(name))
+        self.pair_arm_icons = [self._pair_icon(name) for name in ("share", "options")]   # PlayStation pads only
+        for w in self.pair_arm_icons:
+            arm.addWidget(w)
         arm.addWidget(label(_("przytrzymaj razem, aż pad mrugnie na niebiesko"), "dim"))
         arm.addStretch(1)
         self.pair_seq = QWidget()
         self.pair_seq_row = QHBoxLayout(self.pair_seq)
         self.pair_seq_row.setContentsMargins(0, 0, 0, 0)
         self.pair_seq_row.setSpacing(10)
-        self._pair_shown: tuple[tuple[int, ...], int] | None = None
+        self._pair_shown: tuple[tuple[int, ...], int, tuple[str, ...]] | None = None
         self._pair_timer = QTimer(self, interval=PAIR_POLL_MS)
         self._pair_timer.timeout.connect(self._pair_state)
         box = group(_("PAROWANIE Z NADAJNIKIEM"),
@@ -185,18 +197,41 @@ class SafetyTabs(TabBase):
         lb.setPixmap(pm)
         return lb
 
-    def _pair_sequence(self, sequence: tuple[int, ...], presses: int) -> None:
-        """Show the sequence as icons, the first `presses` dimmed (rebuilt only when it changes)."""
-        if self._pair_shown == (sequence, presses):
+    def _pair_sequence(self, sequence: tuple[int, ...], presses: int, layouts: tuple[str, ...]) -> None:
+        """Show the sequence, the first `presses` dimmed (rebuilt only when something changes).
+
+        A PlayStation pad among the connected ones -> the button icons; every other kind adds its own label under them
+        (Xbox A / B / Y / X, Switch B / A / X / Y, an unknown pad the position). Without a PlayStation pad the labels alone.
+        """
+        if self._pair_shown == (sequence, presses, layouts):
             return
-        self._pair_shown = (sequence, presses)
+        self._pair_shown = (sequence, presses, layouts)
         while self.pair_seq_row.count():
             item = self.pair_seq_row.takeAt(0)
             if (w := item.widget()) is not None:
                 w.deleteLater()
         for k, bit in enumerate(sequence):
-            self.pair_seq_row.addWidget(self._pair_icon(PAIR_ICONS[bit], done=k < presses))
+            self.pair_seq_row.addWidget(self._pair_step(bit, k < presses, layouts))
         self.pair_seq_row.addStretch(1)
+
+    def _pair_step(self, bit: int, done: bool, layouts: tuple[str, ...]) -> QWidget:
+        """One button of the sequence: the PlayStation icon (if such a pad is connected) and the labels of the other pads."""
+        box = QWidget()
+        col = QVBoxLayout(box)
+        col.setContentsMargins(0, 0, 0, 0)
+        col.setSpacing(2)
+        ps = any(k in (rx_pairing.DUALSENSE, rx_pairing.DS4) for k in layouts)
+        others = [k for k in layouts if rx_pairing.seq_label(k, bit)]
+        if ps:
+            col.addWidget(self._pair_icon(PAIR_ICONS[bit], done=done), 0, Qt.AlignmentFlag.AlignHCenter)
+        named = ps or len(others) > 1                    # several kinds: say which label belongs to which pad
+        for k in others:
+            text = rx_pairing.seq_label(k, bit)
+            if named and k in PAIR_KIND_NAMES:
+                text = f"{PAIR_KIND_NAMES[k]} {text}"
+            col.addWidget(label(text, "dim" if done or named else "big"), 0, Qt.AlignmentFlag.AlignHCenter)
+        box.setEnabled(not done)
+        return box
 
     def show_pairing(self) -> None:
         """Open on the Security tab and start pairing (the main window's pairing bar)."""
@@ -232,8 +267,11 @@ class SafetyTabs(TabBase):
         self.pair_cancel.setVisible(running)
         self.pair_arm.setVisible(st.phase == rx_pairing.WAITING)
         self.pair_seq.setVisible(st.phase in (rx_pairing.WAITING, rx_pairing.ARMED))
+        layouts = rx_pairing.pad_layouts()
+        for w in self.pair_arm_icons:
+            w.setVisible(any(k in (rx_pairing.DUALSENSE, rx_pairing.DS4) for k in layouts))
         if st.phase in (rx_pairing.WAITING, rx_pairing.ARMED):
-            self._pair_sequence(st.sequence, st.presses)
+            self._pair_sequence(st.sequence, st.presses, layouts)
         text, level = self._pair_message(st, why)
         self.pair_text.setText(text)
         set_prop(self.pair_text, "level", level)
@@ -245,7 +283,7 @@ class SafetyTabs(TabBase):
         if st.phase == rx_pairing.HELLO:
             return _("Łączenie z nadajnikiem…"), ""
         if st.phase == rx_pairing.WAITING:
-            return _("Na dowolnym padzie przytrzymaj Create + Options, potem wciśnij po kolei:"), ""
+            return _("Na dowolnym padzie przytrzymaj {arm}, potem wciśnij po kolei:").format(arm=_arm_names()), ""
         if st.phase == rx_pairing.ARMED:
             return _("Wciśnij po kolei ({n} z {total}):").format(n=st.presses, total=len(st.sequence)), ""
         if st.phase == rx_pairing.DONE:

@@ -67,6 +67,19 @@ SAS_BITS: Final = (1 << 0, 1 << 1, 1 << 2, 1 << 3, 1 << 4, 1 << 5)
 SAS_BITS_ALL: Final = sum(SAS_BITS)
 ARM_BITS: Final = (1 << 6) | (1 << 7)                   # Create + Options
 
+# What the sequence buttons and the arming pair are called on each kind of pad. The sender translates every pad to the
+# DualSense layout by position (bottom = cross, right = circle, top = triangle, left = square; sender_padtype), so on an Xbox
+# pad cross is A, and on a Switch Pro (hid-nintendo maps by position too: A right, B bottom) it is B. An unknown pad gets
+# the direction. Labels in SAS_BITS order; PlayStation pads need none (the window shows their icons).
+DUALSENSE, DS4, XBOX, NINTENDO, GENERIC = "dualsense", "ds4", "xbox", "nintendo", "generic"
+SEQ_LABELS: Final[dict[str, tuple[str, ...]]] = {
+    XBOX: ("A", "B", "Y", "X", "LB", "RB"),
+    NINTENDO: ("B", "A", "X", "Y", "L", "R"),
+    GENERIC: ("↓", "→", "↑", "←", "L1", "R1"),
+}
+ARM_LABELS: Final[dict[str, str]] = {DUALSENSE: "Create + Options", DS4: "Share + Options", XBOX: "View + Menu",
+                                     NINTENDO: "Minus + Plus", GENERIC: "Select + Start"}
+
 SESSION_LEN, NONCE_LEN, CONFIRM_LEN = 8, 16, 16
 # RFC 3526 group 14: a 2048-bit safe prime p (q = (p - 1) / 2 is prime as well), generator 2
 P: Final = int(

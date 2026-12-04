@@ -110,8 +110,7 @@ EN: Final[dict[str, str]] = {
         "While pairing, the pads control neither the game nor the window.",
     "przytrzymaj razem, aż pad mrugnie na niebiesko": "hold both until the pad flashes blue",
     "Łączenie z nadajnikiem…": "Connecting to the sender…",
-    "Na dowolnym padzie przytrzymaj Create + Options, potem wciśnij po kolei:":
-        "On any pad hold Create + Options, then press in this order:",
+    "Na dowolnym padzie przytrzymaj {arm}, potem wciśnij po kolei:": "On any pad hold {arm}, then press in this order:",
     "Wciśnij po kolei ({n} z {total}):": "Press in this order ({n} of {total}):",
     "✓ Sparowano - pakiety są podpisane kluczem {fp}.": "✓ Paired - packets are signed with key {fp}.",
     "Sparowano, ale receiver nie zapisał klucza ({err}) - po restarcie sparuj ponownie.":

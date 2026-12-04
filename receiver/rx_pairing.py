@@ -11,6 +11,9 @@
   status()         a snapshot for the window
   refusal()        why pairing cannot start now (a key from the configuration, pairing off, the sender offline), or None
   notice()         what the main window's pairing bar says: pairing needed (no key), keys differ, or nothing
+  pad_layouts()    the kinds of the connected pads, for the labels next to the sequence: the sender translates every pad to
+                   the DualSense layout by position (bottom = cross, right = circle, top = triangle, left = square), so an
+                   Xbox pad's cross is A and a Switch Pro's is B (hid-nintendo maps by position too: A right, B bottom)
 
 Nothing is trusted before the confirmation: a reply or status from someone else at most shows a sequence the sender does
 not expect (the first press fails) or a wrong count; only the sender that holds the new key can produce PAIR_DONE's HMAC.
@@ -26,7 +29,8 @@ from typing import Final
 import pairing
 import rx_state as S
 from pairing import (OP_CANCEL, OP_HELLO, OP_REPLY, OP_STATUS, PAIR_ARMED, PAIR_DONE, PAIR_FINAL, PAIR_TIMEOUT_S,
-                     PAIR_WAITING)
+                     PAIR_WAITING, SAS_BITS)
+from proto import PK_DS4, PK_OTHER, PK_XBOX
 from rx_config import C
 
 HELLO_EVERY_S: Final = 0.5          # hello repeats until the reply
@@ -94,6 +98,40 @@ def refusal() -> str | None:
     if S.peer is None or not S.sender_online(time.monotonic()):
         return "offline"
     return None
+
+
+# pad layouts (pad_layouts): which labels the window shows; the tables are in common/pairing.py (the sender's tests check them
+# against its translation plans)
+DUALSENSE, DS4, XBOX, NINTENDO, GENERIC = pairing.DUALSENSE, pairing.DS4, pairing.XBOX, pairing.NINTENDO, pairing.GENERIC
+LAYOUT_ORDER: Final = (DUALSENSE, DS4, XBOX, NINTENDO, GENERIC)
+NINTENDO_VENDOR: Final = 0x057E
+ARM_LABELS: Final = pairing.ARM_LABELS
+
+
+def _layout(i: int) -> str:
+    """The layout of the pad in slot i (from its padkind packet; none yet = a DualSense)."""
+    kind = S.pad_kind[i] if i < len(S.pad_kind) else None
+    family = kind[0] if kind else None
+    if family == PK_DS4:
+        return DS4
+    if family == PK_XBOX:
+        return XBOX
+    if family == PK_OTHER:
+        vendor = S.pad_vendor[i] if i < len(S.pad_vendor) else 0
+        return NINTENDO if vendor == NINTENDO_VENDOR else GENERIC
+    return DUALSENSE
+
+
+def pad_layouts() -> tuple[str, ...]:
+    """The layouts of the connected pads in LAYOUT_ORDER (a DualSense when none is connected)."""
+    found = {_layout(i) for i in range(len(S.alive)) if S.alive[i]}
+    return tuple(k for k in LAYOUT_ORDER if k in found) or (DUALSENSE,)
+
+
+def seq_label(layout: str, bit: int) -> str:
+    """The label of a sequence button on a pad of this layout ("" for a PlayStation pad: its icon says it)."""
+    labels = pairing.SEQ_LABELS.get(layout)
+    return labels[SAS_BITS.index(bit)] if labels else ""
 
 
 MISMATCH_RECENT_S: Final = 5.0      # the codec rejected a packet for a different key this recently -> "pair again"

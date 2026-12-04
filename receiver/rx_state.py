@@ -71,6 +71,7 @@ sender_info: list[tuple | None] = []    # (sender version, rumble ways, reason);
 probe: list[list | None] = []           # drift measurement samples (lx, ly, rx, ry) or None
 gyro_cal: list[tuple | None] = []       # the last calres packet
 pad_kind: list[tuple[int, int] | None] = []   # (family PK_*, features PF_*) from the padkind packet; None = not known yet (a DualSense)
+pad_vendor: list[int] = []              # the pad's USB vendor id from the padkind packet (0 = not known): tells a Nintendo pad apart
 
 
 def new_state() -> PadState:
@@ -82,7 +83,7 @@ def init(store_: RemapStore) -> None:
     """Create the per-slot lists for C.NUM_PADS pads and bind the remap store."""
     global states, wake, want, plugged, last_seen, connected_at, alive, ignore_until, mouse_mode
     global tp_down, swallow, last_v, last_touch, batt_info, pad_id, remap_maps, store
-    global override, active, info, pps, sender_info, probe, gyro_cal, pad_kind, _neutral
+    global override, active, info, pps, sender_info, probe, gyro_cal, pad_kind, pad_vendor, _neutral
     n = C.NUM_PADS
     store = store_
     states = [new_state() for _ in range(n)]
@@ -110,6 +111,7 @@ def init(store_: RemapStore) -> None:
     probe = [None] * n                               # drift measurement (rx_drift): a list of samples (lx, ly, rx, ry) or None
     gyro_cal = [None] * n                            # the last calres packet: (state, flags, saved, current, time, received)
     pad_kind = [None] * n                            # the padkind packet: (family, features); None = not known yet - a DualSense
+    pad_vendor = [0] * n                             # the padkind packet: the USB vendor id (0 = not known)
 
 
 RESTART_PAUSE_STEP_S: Final = 0.2            # the pause before restarting a failed thread grows by this much per error ...
