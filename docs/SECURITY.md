@@ -80,6 +80,14 @@ older version is no longer used and can be deleted.
   so it counts as exposed too. While the folder is exposed the receiver does not run git at all (no update check, the
   Update button explains why) until you secure it. Python installed "for this user only" has the same problem - install
   it for all users.
+- **What runs as administrator.** Every Python the receiver starts (restart, elevation, the autostart and
+  DualSenseBridgeAdmin tasks, pip) gets `-E -s`: no `PYTHON*` variables and no packages from your user profile
+  (`%APPDATA%\Python`), which any of your programs could change. A task made by an older version gets the flags at the
+  next start as administrator; a receiver started by hand as administrator without them is reported in Settings →
+  Security. System tools (schtasks, icacls, shutdown, DisplaySwitch) are run from System32 by full path, and the
+  updater running as administrator uses only Git installed for all users (Program Files), never one from `PATH` or your
+  profile. .NET 10 is not installed by the receiver (winget sits in a folder your programs can write to): Settings →
+  Pads copies the install command for an ordinary terminal, then **Check now** finds it.
 - **Sender folder.** The service runs as root, the code is in your user's folder. `sudo ./install-service.sh --own-root
   ...` gives the repository to root (the Update button keeps working; run `setup-update-key.sh` with `sudo`/`doas`
   afterwards).

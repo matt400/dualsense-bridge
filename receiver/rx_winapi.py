@@ -216,6 +216,42 @@ def is_admin() -> bool:
         return False
 
 
+MAX_PATH: Final = 260
+
+
+def python_cmd(script: str, *args: str) -> list[str]:
+    """The command that runs ``script`` (made absolute) with this interpreter and rx_config.PY_FLAGS."""
+    from rx_config import PY_FLAGS
+    return [sys.executable, *PY_FLAGS, os.path.abspath(script), *args]
+
+
+def started_safely() -> bool:
+    """Tell whether this process ignores PYTHON* variables and the user's site-packages (rx_config.PY_FLAGS or -I)."""
+    return bool(sys.flags.ignore_environment and sys.flags.no_user_site)
+
+
+def system_dir() -> str:
+    r"""The Windows System32 folder as Windows reports it (GetSystemDirectoryW).
+
+    Not %SystemRoot%: an elevated process gets the user's environment too, and a user variable could point a tool the
+    receiver runs as administrator (icacls, schtasks, shutdown) at a folder of the user's.
+    """
+    if os.name == "nt":
+        buf = ctypes.create_unicode_buffer(MAX_PATH)
+        try:
+            n = ctypes.windll.kernel32.GetSystemDirectoryW(buf, MAX_PATH)
+        except _WINAPI_ERRORS:
+            n = 0
+        if 0 < n < MAX_PATH:
+            return str(buf.value)
+    return r"C:\Windows\System32"
+
+
+def system_exe(name: str) -> str:
+    """The full path of a program in System32 (never looked up through PATH or the current folder)."""
+    return ntpath.join(system_dir(), name)
+
+
 def relaunch_admin(cmd: Sequence[str]) -> bool:
     """Run cmd as administrator (ShellExecute "runas" = a UAC prompt).
 
@@ -239,7 +275,7 @@ def relaunch(env: dict[str, str] | None = None, admin: bool = False) -> None:
     Call after releasing the ports and the instance lock. env: extra environment variables for the new process (e.g. the
     console mode state). admin: through UAC; a refusal = an ordinary restart (the receiver must not vanish).
     """
-    cmd = [sys.executable, os.path.abspath(sys.argv[0]), *sys.argv[1:]]
+    cmd = python_cmd(sys.argv[0], *sys.argv[1:])
     if admin:
         if relaunch_admin(cmd):
             print("Restarting as administrator:", subprocess.list2cmdline(cmd))
@@ -489,7 +525,7 @@ def sleep_pc() -> None:
 
 def shutdown_pc(delay_s: int = 10) -> None:
     """A delayed shutdown - until then "shutdown /a" in a console aborts it."""
-    exe = os.path.join(os.environ.get("SystemRoot", r"C:\Windows"), "System32", "shutdown.exe")
+    exe = system_exe("shutdown.exe")
     subprocess.run([exe, "/s", "/t", str(int(delay_s))], timeout=15, check=False,
                    creationflags=NO_WINDOW)
 
@@ -678,7 +714,7 @@ def harden_dir(path: str) -> tuple[bool, str]:
     full, Users - read and execute), files inside inherit from the folder. The receiver (administrator) can still save
     settings and update itself; an ordinary program can no longer replace the code that runs with elevated rights.
     """
-    icacls = os.path.join(os.environ.get("SystemRoot", r"C:\Windows"), "System32", "icacls.exe")
+    icacls = system_exe("icacls.exe")
     steps = ([path, "/setowner", f"*{ADMINS}", "/T", "/C", "/Q"],
              [path, "/reset", "/T", "/C", "/Q"],
              [path, "/inheritance:r", "/grant:r", f"*{ADMINS}:(OI)(CI)F", f"*{SYSTEM}:(OI)(CI)F",

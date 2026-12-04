@@ -5,7 +5,7 @@ import threading
 
 from rx_i18n import _
 from PySide6.QtCore import QTimer
-from PySide6.QtWidgets import (QCheckBox, QLayout, QLineEdit,
+from PySide6.QtWidgets import (QApplication, QCheckBox, QLayout, QLineEdit,
                                QWidget)
 
 import rx_vpad
@@ -47,10 +47,9 @@ class VpadTab(TabBase):
         self.vpad_check = button(_("Sprawdź teraz"), small=True)
         self.vpad_check.setIcon(icon("update"))
         self.vpad_check.clicked.connect(lambda: self._hm_check())
-        self.vpad_net = button(_("Zainstaluj .NET 10"), small=True)
+        self.vpad_net = button(_("Kopiuj polecenie instalacji .NET 10"), small=True)
         self.vpad_net.setIcon(icon("update"))
-        self.vpad_net.clicked.connect(self._net_install)
-        self._net_busy = False
+        self.vpad_net.clicked.connect(self._net_copy)
         self._net_msg = ""
         self._audio_gen = 0         # the newest audio listing; an older one that finishes late is dropped
         self.outputs_listed.connect(self._outputs_ready)
@@ -115,24 +114,28 @@ class VpadTab(TabBase):
         self.pads_count_row.setVisible(self.pads_mode.currentData() == "fixed")
 
     def _hm_check(self) -> None:
-        """Download the pinned HIDMaestro in the background if it is not on disk (minutes); the state is refreshed every 0.5 s."""
-        threading.Thread(target=rx_hm_update.refresh, name="hidmaestro check", daemon=True).start()
+        """Download the pinned HIDMaestro in the background if it is not on disk (minutes); the state is refreshed every 0.5 s.
+
+        Looks for .NET 10 again too (installed by the user meanwhile): when it is there, the pads without a virtual pad retry.
+        """
+        def run() -> None:
+            if rx_hm.need_dotnet() and rx_hm.recheck_dotnet():
+                self._net_msg = _("✓ .NET 10 zainstalowany - wirtualne pady powstają teraz")
+                rx_vpad.retry_failed()
+            rx_hm_update.refresh()
+        threading.Thread(target=run, name="hidmaestro check", daemon=True).start()
         self._hm_timer.start()
         self._vpad_state(busy=True)
 
-    def _net_install(self) -> None:
-        """.NET 10 through winget in the background (several minutes); after the install the pads without a virtual pad try again."""
+    def _net_copy(self) -> None:
+        """Put the .NET 10 install command on the clipboard: the user runs it in an ordinary terminal (see rx_hm.DOTNET_CMD).
 
-        def run() -> None:
-            ok, msg = rx_hm.install_dotnet()
-            self._net_msg = _("✓ .NET 10 zainstalowany - wirtualne pady powstają teraz") if ok \
-                else _("Instalacja .NET 10 nie udała się: {err}").format(err=msg)
-            self._net_busy = False
-            if ok:
-                rx_vpad.retry_failed()
-        self._net_busy, self._net_msg = True, ""
-        threading.Thread(target=run, name="dotnet install", daemon=True).start()
-        self._hm_timer.start()
+        The receiver does not run it: it is an administrator process, and winget sits in a folder any program of the user
+        can change. "Check now" looks for .NET again once it is installed.
+        """
+        QApplication.clipboard().setText(rx_hm.DOTNET_CMD)
+        self._net_msg = _("Skopiowano: {cmd} - wklej w zwykłym terminalu (bez administratora), potem „Sprawdź teraz”.").format(
+            cmd=rx_hm.DOTNET_CMD)
         self._vpad_state()
 
     def _vpad_limits(self) -> None:
@@ -160,9 +163,8 @@ class VpadTab(TabBase):
             lines.append(_("Wersje HIDMaestro, które nie zadziałały: {v}").format(v=", ".join(sorted(bad))))
         need_net = rx_hm.need_dotnet()
         lines += self._net_lines(need_net)
-        self.vpad_net.setVisible(need_net or self._net_busy)
-        self.vpad_net.setEnabled(not self._net_busy)
-        if not busy and not self._net_busy:
+        self.vpad_net.setVisible(need_net)
+        if not busy:
             self._hm_timer.stop()
         self.vpad_check.setEnabled(not busy)
         self._vpad_limits()
@@ -195,12 +197,11 @@ class VpadTab(TabBase):
         return lines
 
     def _net_lines(self, need_net: bool) -> list[str]:
-        """The .NET 10 line: installing now, the result of the last install, or that it is missing."""
-        if self._net_busy:
-            return [_("Instalowanie .NET 10 (winget)…")]
-        if self._net_msg:
+        """The .NET 10 line: the last message (copied command, found after a check), or that it is missing and how to get it."""
+        if self._net_msg and (need_net or self._net_msg.startswith("✓")):
             return [self._net_msg]
-        return [_("Brakuje .NET 10 - HIDMaestro go wymaga.")] if need_net else []
+        return [_("Brakuje .NET 10 - HIDMaestro go wymaga. Zainstaluj go poleceniem (przycisk niżej) albo ze strony {url}.").format(
+            url=rx_hm.DOTNET_URL)] if need_net else []
 
     def _collect_vpad(self) -> VpadConfig:
         """-> the VpadConfig described by the Pads tab."""

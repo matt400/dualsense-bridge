@@ -51,8 +51,15 @@ class PullResult(NamedTuple):
     changed_files: list[str]
 
 
-def find_git() -> str | None:
-    """Locate the git executable: on PATH first, then the usual Windows install locations; None if not found."""
+def find_git(trusted_only: bool = False) -> str | None:
+    """Locate the git executable: on PATH first, then the usual Windows install locations; None if not found.
+
+    trusted_only: only the machine-wide Windows installs (GIT_PATHS, Program Files: writable by administrators only) -
+    for a process running as administrator, which must not run a git.exe that any program of the user could replace
+    (a PATH entry, %LOCALAPPDATA%).
+    """
+    if trusted_only:
+        return next((p for p in GIT_PATHS if os.path.isfile(p)), None)
     if found := shutil.which("git"):
         return found
     per_user = os.path.expandvars(r"%LOCALAPPDATA%\Programs\Git\cmd\git.exe")
