@@ -252,6 +252,37 @@ def system_exe(name: str) -> str:
     return ntpath.join(system_dir(), name)
 
 
+def windows_dir() -> str:
+    r"""The Windows folder as Windows reports it (GetSystemWindowsDirectoryW), for the same reason as system_dir()."""
+    if os.name == "nt":
+        buf = ctypes.create_unicode_buffer(MAX_PATH)
+        try:
+            n = ctypes.windll.kernel32.GetSystemWindowsDirectoryW(buf, MAX_PATH)
+        except _WINAPI_ERRORS:
+            n = 0
+        if 0 < n < MAX_PATH:
+            return str(buf.value)
+    return r"C:\Windows"
+
+
+def open_as_user(url: str) -> None:
+    r"""Open a URL (``steam://...``) with its handler running as the user, never as administrator.
+
+    The handler of a URL scheme is looked up in the registry merged with HKCU\Software\Classes, which any program of the
+    user can write. os.startfile from the elevated receiver would start whatever command was planted there as
+    administrator. Explorer started by an elevated process hands its argument to the running (unelevated) shell and
+    exits, so the handler starts with the user's rights - like a click on the link. Without elevation os.startfile is
+    the same thing and needs no extra process.
+
+    Raises:
+        OSError: Explorer (or the URL) could not be started.
+    """
+    if os.name == "nt" and not is_admin():
+        os.startfile(url)
+        return
+    subprocess.Popen([ntpath.join(windows_dir(), "explorer.exe"), url], close_fds=True)
+
+
 def relaunch_admin(cmd: Sequence[str]) -> bool:
     """Run cmd as administrator (ShellExecute "runas" = a UAC prompt).
 
