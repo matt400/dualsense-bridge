@@ -12,6 +12,7 @@ import rx_net
 import rx_padcal
 import rx_state as S
 from proto import CAL_MAX_S, CMD_GYRO_CAL, CMD_POWER_OFF, CMD_RAW_STICKS
+from rx_config import keyless
 from rx_i18n import _
 
 EXE_RE: Final =  re.compile(r"[a-z0-9_.()+\-][a-z0-9_.()+\- ]{0,78}\.exe")
@@ -66,8 +67,11 @@ def use(slot: int, key: str) -> bool:
 
 
 def power_off(slot: int) -> bool:
-    """Switch the pad off (the sender disconnects its Bluetooth link); False when the pad is not connected."""
-    if not S.alive[slot]:
+    """Switch the pad off (the sender disconnects its Bluetooth link); False when the pad is not connected or there is no key.
+
+    Without an HMAC key the sender refuses it (proto.NO_KEY_CMDS), so it is not sent at all.
+    """
+    if not S.alive[slot] or keyless():
         return False
     rx_net.send_cmd(slot, CMD_POWER_OFF)
     return True

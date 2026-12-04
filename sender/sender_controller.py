@@ -162,6 +162,7 @@ if __name__ == "__main__":
     net.handlers.speaker = sup.dispatch_speaker      # the game's sound on the pad's speaker (sender_speaker)
     net.handlers.scfg = wol.apply_scfg
     net.handlers.bt = sender_bt.bt.on_command        # phone Bluetooth driven from the receiver window (scan, pair, connect)
+    net.handlers.bt_refused = sender_bt.bt.refuse   # a btcmd refused without a key: BTR_NO_KEY in the window
     net.handlers.cfg = sender_remotecfg.on_packet    # settings changed in the receiver window (only v3 with the key)
     net.handlers.pairing = sender_pairing.on_packet  # pairing from the receiver window: the key confirmed on a pad
     # the pad self-test of the receiver window: it asks, the sender answers with what only it can see (v19+)

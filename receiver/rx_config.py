@@ -62,6 +62,14 @@ DEFAULTS: dict[str, Any] = {
 CHOICES: Final = {"ps_hold_action": ("gamebar", "bigpicture", "none"), "ps_share_action": ("screenshot", "capture", "none")}
 
 C = SimpleNamespace()
+
+
+def keyless() -> bool:
+    """Tell whether the receiver runs without an HMAC key (fail-closed: the features in rx_master.KEY_FEATURES are off).
+
+    Read live: pairing sets C.KEY while the receiver runs, which lifts the restriction at once.
+    """
+    return not getattr(C, "KEY", b"")
 HERE = os.path.dirname(os.path.abspath(__file__))
 DEFAULT_CONFIG = "receiver.toml"     # loaded without --config when it lies next to the receiver
 

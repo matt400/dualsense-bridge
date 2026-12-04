@@ -13,8 +13,12 @@ rx_config.init(["--pads", "2", "--remap-file", os.path.join(TMP, "remap.json")])
 from rx_config import C
 C.REMAP_PATH = os.path.join(TMP, "remap.json")
 C.PAIR_FILE = os.path.join(TMP, "paired.json")      # never the developer's receiver/paired.json
+# Receiver tests run "paired": without a key the mouse, master actions, the console mode and the pad audio are off
+# (fail-closed, rx_master.KEY_FEATURES). The test codec (N.codec below) stays unkeyed, so packets are simple v2; a test of
+# the keyless behaviour sets C.KEY = b"" itself.
+TEST_KEY = b"test-key-receiver-tests"
 if not C.KEY_FIXED:
-    C.KEY = b""
+    C.KEY = TEST_KEY
 import rx_winapi as W
 calls = []
 W.send_mouse = lambda f, dx=0, dy=0, data=0: calls.append(("m", f, dx, dy, data))

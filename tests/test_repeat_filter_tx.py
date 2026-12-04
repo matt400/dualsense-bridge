@@ -9,7 +9,7 @@ sys.path.insert(1, sys.argv[1] + "/../common")
 import sender_config; sender_config.init(["127.0.0.1"])      # no key: this checks the number filter, not the v3 codec's repeat memory
 import cfgspec
 import sender_net as net
-from proto import BT_CONNECT, BT_LIST, CFG_SET, CMD_GYRO_CAL, CMD_POWER_OFF, T_BTCMD, T_CFGSET, T_CMD, Codec, SeqFilter
+from proto import BT_CONNECT, BT_LIST, CFG_SET, CMD_GYRO_CAL, CMD_RAW_STICKS, T_BTCMD, T_CFGSET, T_CMD, Codec, SeqFilter
 
 from chk import check, fails
 from fakenet import PacketSock
@@ -50,9 +50,9 @@ got = deliver(new, old)[0]
 check(got == [(HB, 0.06)], f"cfgset: an older value of the same setting after a newer one is rejected ({got})")
 
 # ---------- cmd ----------
-c1, c2 = pc.pack(T_CMD, 0, CMD_GYRO_CAL, 3), pc.pack(T_CMD, 0, CMD_POWER_OFF, 0)
+c1, c2 = pc.pack(T_CMD, 0, CMD_GYRO_CAL, 3), pc.pack(T_CMD, 0, CMD_RAW_STICKS, 0)   # both run without a key (NO_KEY_CMDS)
 got = deliver(c2, c1)[1]
-check({g[1] for g in got} == {CMD_GYRO_CAL, CMD_POWER_OFF}, f"cmd: a repeat of another command after a newer command gets through ({got})")
+check({g[1] for g in got} == {CMD_GYRO_CAL, CMD_RAW_STICKS}, f"cmd: a repeat of another command after a newer command gets through ({got})")
 got = deliver(c1, c2, c1, c2)[1]
 check(len(got) == 2, f"cmd: copies of the same command are rejected ({got})")
 old, new = pc.pack(T_CMD, 0, CMD_GYRO_CAL, 3), pc.pack(T_CMD, 0, CMD_GYRO_CAL, 0)

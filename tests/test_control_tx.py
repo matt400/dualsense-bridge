@@ -24,8 +24,11 @@ c.pad[0] = 200; c.note_input(11.0); assert c.last_input == 11.0
 c.pad[0] = 128; c.mask = 1; c.note_input(12.0); assert c.last_input == 12.0
 print("OK   activity: noise ignored, stick / button counted")
 
-# a command from the PC through the socket: on_readable -> on_command -> bluetoothctl disconnect
-pc = Codec()
+# a command from the PC through the socket: on_readable -> on_command -> bluetoothctl disconnect. Power-off needs a key
+# (fail-closed, proto.NO_KEY_CMDS): both sides get the same one, with clocks that keep the v3 tokens fresh
+KEY = b"control-test-key"
+pc = Codec(KEY, token=lambda: 0, now_ms=lambda: 0)
+net.link.codec = Codec(KEY, token=lambda: 0, now_ms=lambda: 0)
 async def t_cmd():
     state.active.clear(); state.active[mac] = c; c.mask = 0
     net.handlers.command = ctl.on_command

@@ -21,7 +21,7 @@ import rx_ptp
 import rx_settings
 import rx_state as S
 from proto import MOUSE_SCROLL, MOUSE_TAP, MOUSE_TAP_ID_SHIFT, MOUSE_TAP_RIGHT
-from rx_config import C
+from rx_config import C, keyless
 from rx_hidmouse import HWHEEL, LDOWN, LUP, MOVE, RDOWN, RUP, WHEEL   # SendInput MOUSEEVENTF_* flags
 
 TAP_REPEAT_S: Final = 0.5        # a packet with the same tap number inside this window is a redundant copy
@@ -84,9 +84,13 @@ def set_mode(i: int, on: bool) -> bool:
 
     Releases the button and resets the gesture; the game receives a released touchpad click.
 
+    Without an HMAC key the mouse mode cannot be switched on (rx_master.KEY_FEATURES): every mouse path starts here.
+
     Returns:
         True when the mode changed.
     """
+    if on and keyless():
+        on = False
     if S.mouse_mode[i] == on:
         return False
     S.mouse_mode[i] = on
@@ -157,9 +161,10 @@ def _move(i: int, dx: int, dy: int) -> None:
 def mouse_rel(i: int, dx: int, dy: int, flags: int) -> None:
     """Handle a T_MOUSE packet of pad i: taps (once per tap number), two-finger scrolling or cursor movement.
 
-    Ignored while the driver's touchpad serves the pad: Windows makes all of it from the fingers themselves.
+    Ignored while the driver's touchpad serves the pad: Windows makes all of it from the fingers themselves, and without
+    an HMAC key (a second guard behind set_mode: no mouse mode is ever on without one).
     """
-    if rx_ptp.active(i):
+    if rx_ptp.active(i) or keyless():
         return
     if flags & (MOUSE_TAP | MOUSE_TAP_RIGHT) and not _tap(i, flags):
         return
@@ -194,8 +199,10 @@ def _rewind(i: int, now: float) -> None:
 def mouse_button(i: int, btn: int) -> None:
     """Physical touchpad click: 0 = release, 1 = left, 2 = right.
 
-    Changing the button while one is held releases the previous one.
+    Changing the button while one is held releases the previous one. Nothing without an HMAC key (see mouse_rel).
     """
+    if keyless():
+        return
     if rx_ptp.active(i):
         rx_ptp.button(i, btn in BTN)
         return

@@ -427,6 +427,7 @@ ok("receiver: commands 3x, operation in progress (lost one too), result once to 
 N.send_peer = ORIG_SEND_PEER
 C.IN_PORT = 0
 N.init()
+N.codec = proto.Codec()     # no key on either side: list / scan / pair / connect stay allowed (proto.NO_KEY_BT_OPS)
 port = N.in_sock.getsockname()[1]
 threading.Thread(target=N.net_loop, daemon=True).start()
 from sender_config import C as TC

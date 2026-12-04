@@ -89,8 +89,8 @@ def issues() -> list[Issue]:
     """
     out: list[Issue] = []
     if not C.KEY:
-        out.append(Issue("key", _("Brak klucza HMAC: każdy w sieci lokalnej może sterować tym komputerem przez receiver "
-                                  "(mysz, akcje pada master) i wysyłać polecenia do nadajnika. Sparuj nadajnik poniżej "
+        out.append(Issue("key", _("Brak klucza HMAC: mysz z touchpada, akcje systemowe padów, tryb konsoli i dźwięk do pada są "
+                                  "wyłączone, a nadajnik odrzuca z sieci aktualizację i wyłączanie padów. Sparuj nadajnik poniżej "
                                   "albo ustaw ten sam klucz (key) w receiverze i w nadajniku.")))
     if C.DSU_BIND not in LOCAL_HOSTS:
         out.append(Issue("dsu", _("Serwer DSU jest dostępny z sieci (dsu_bind): każdy w sieci lokalnej widzi ruchy "

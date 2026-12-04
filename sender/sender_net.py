@@ -23,9 +23,9 @@ from pairing import PAIR_VER
 import sender_events as events
 import sender_selftest as selftest
 import sender_state as state
-from proto import (BODY, E_NET_DOWN, E_NO_RECEIVER, HAPT_CHUNK, HAPT_DATA_AT, HEADER_LEN, NS_PER_MS, RTT_NONE, SPK_BYTES,
-                   SPK_DATA_AT, T_BTCMD, T_CFGSET, T_CMD, T_FB, T_HAPT, T_LEDS, T_PING, T_PONG2, T_SCFG, T_SPK, T_STCMD,
-                   T_TRIG3, UINT32_MASK, VER3, VER_SHIFT, Codec, EpochClock, Field, SeqFilter)
+from proto import (BODY, E_NET_DOWN, E_NO_RECEIVER, HAPT_CHUNK, HAPT_DATA_AT, HEADER_LEN, NO_KEY_BT_OPS, NO_KEY_CMDS,
+                   NS_PER_MS, RTT_NONE, SPK_BYTES, SPK_DATA_AT, T_BTCMD, T_CFGSET, T_CMD, T_FB, T_HAPT, T_LEDS, T_PING, T_PONG2,
+                   T_SCFG, T_SPK, T_STCMD, T_TRIG3, UINT32_MASK, VER3, VER_SHIFT, Codec, EpochClock, Field, SeqFilter)
 from sender_config import C
 
 # the packet header is 4 bytes (see proto.HDR); the body of every received packet is unpacked right after it
@@ -50,6 +50,7 @@ REPEAT_DELAYS: Final = (0.01, 0.03)   # emit_repeat repeats [s]
 # send errors that only mean "this packet did not go": a full device queue, a neighbour that does not answer (the PC is off)
 DROP_ERRNO: Final = frozenset({errno.ENOBUFS, errno.EHOSTUNREACH})
 MAX_RTT_NS: Final = 1_000_000_000     # a pong later than this answers a stale (replayed) ping, not a measurement
+REFUSED_LOG_S: Final = 10.0           # a request refused without a key is logged at most this often
 RTT_HISTORY: Final = 64
 RTT_RECENT: Final = 8
 
@@ -124,6 +125,7 @@ class Handlers:
     speaker: AudioFn | None = None
     scfg: ScfgFn | None = None
     bt: BtFn | None = None
+    bt_refused: Callable[[int, bytes], None] | None = None   # a btcmd outside NO_KEY_BT_OPS without a key: (op, MAC) -> BTR_NO_KEY
     cfg: CfgFn | None = None
     selftest: SelftestFn | None = None
     pairing: Callable[[bytes], None] | None = None      # a pairing packet (common/pairing.py): not a protocol packet, no codec
@@ -228,6 +230,7 @@ class Net:
         self.fb_filter = SeqFilter(1.0)
         self.scfg_t = 0.0
         self.last_pong = float("-inf")
+        self.refused_t = float("-inf")       # the last "refused without a key" log line (_refused)
 
     def rtt_x10(self) -> int:
         """Return the median of the latest ping measurements in tenths of a ms (for T_INFO); RTT_NONE if no reply for 3 s."""
@@ -240,8 +243,8 @@ class Net:
         # the lambda looks pc_clock up at call time: the clock object is replaced when the sender resynchronises (and in tests)
         self.codec = Codec(C.KEY, token=lambda: self.pc_clock.now_ms(), now_ms=self.clock.ms32)
         if not C.KEY:
-            print("WARNING: no HMAC key - anyone on the local network can send commands to this sender "
-                  "(update, Bluetooth pairing, pad power-off). Set the same key on both sides (docs/SECURITY.md)")
+            print("WARNING: no HMAC key - update, pad power-off and Bluetooth disconnect / forget / power / adapter from the "
+                  "network are refused until the sender is paired from the receiver window (docs/SECURITY.md)")
 
     def open_sock(self, loop: asyncio.AbstractEventLoop) -> bool:
         """(Re)create the UDP socket connected to the receiver and register it with the event loop.
@@ -364,6 +367,16 @@ class Net:
             # authenticated = v3 (HMAC + freshness token, so no replay) AND a key: v3 cannot be parsed without one, the check is explicit
             h.cfg(bool(self.codec.key) and data[0] >> VER_SHIFT == VER3, *BODY[T_CFGSET].unpack_from(data, HEADER_LEN))
 
+    def keyed(self) -> bool:
+        """Tell whether packets are authenticated (an HMAC key is set: with one, only signed v3 packets get through the codec)."""
+        return bool(self.codec.key)
+
+    def _refused(self, what: str, now: float) -> None:
+        """Log a request refused for lack of a key, at most every REFUSED_LOG_S (a spoofing host may send many)."""
+        if now - self.refused_t >= REFUSED_LOG_S:
+            self.refused_t = now
+            print(f"Refused {what} from the network: no HMAC key - pair the sender from the receiver window (docs/SECURITY.md)")
+
     def _on_control(self, t: int, idx: int, sq: int, data: bytes) -> None:
         """Handle feedback, commands, trigger settings, haptics chunks, speaker frames, settings and Bluetooth requests.
 
@@ -380,18 +393,34 @@ class Net:
                 if selftest.armed:          # the self-test is measuring: the write this packet causes is matched by the number
                     selftest.fb_arrived(idx, sq)
                 h.feedback(idx, BODY[T_FB].unpack_from(data, HEADER_LEN))
-        elif t == T_CMD:
-            if fresh(("cmd", idx, data[HEADER_LEN]), sq, now) and h.command is not None:
-                h.command(idx, *BODY[T_CMD].unpack_from(data, HEADER_LEN))
+        elif t in (T_CMD, T_BTCMD):             # a command, the phone's Bluetooth (window): what needs a key is refused there
+            self._on_request(t, idx, sq, data, now)
         elif t == T_TRIG3:
             if fresh(("trig", idx), sq, now) and h.triggers is not None:
                 h.triggers(idx, BODY[t].unpack_from(data, HEADER_LEN))
         elif t in (T_LEDS, T_CFGSET, T_STCMD):  # the game's LEDs, a setting from the window, the pad self-test
             self._on_setting(t, idx, sq, data, now)
-        elif t == T_BTCMD and fresh(("bt", data[HEADER_LEN]), sq, now) and h.bt is not None:   # phone Bluetooth (window)
-            h.bt(*BODY[T_BTCMD].unpack_from(data, HEADER_LEN))
         elif t in (T_HAPT, T_SPK):
             self._on_audio(t, idx, sq, data, now)
+
+    def _on_request(self, t: int, idx: int, sq: int, data: bytes, now: float) -> None:
+        """A command (cmd) or a phone Bluetooth operation (btcmd); without a key only NO_KEY_CMDS / NO_KEY_BT_OPS run (fail-closed)."""
+        h, fresh = self.handlers, self.fb_filter.fresh
+        if t == T_CMD:
+            if fresh(("cmd", idx, data[HEADER_LEN]), sq, now) and h.command is not None:
+                cmd, arg = BODY[T_CMD].unpack_from(data, HEADER_LEN)
+                if self.keyed() or cmd in NO_KEY_CMDS:
+                    h.command(idx, cmd, arg)
+                else:
+                    self._refused(f"command {cmd}", now)
+        elif fresh(("bt", data[HEADER_LEN]), sq, now) and h.bt is not None:
+            op, arg, mac = BODY[T_BTCMD].unpack_from(data, HEADER_LEN)
+            if self.keyed() or op in NO_KEY_BT_OPS:
+                h.bt(op, arg, mac)
+            else:
+                self._refused(f"Bluetooth operation {op}", now)
+                if h.bt_refused is not None:
+                    h.bt_refused(op, mac)
 
     def _on_audio(self, t: int, idx: int, sq: int, data: bytes, now: float) -> None:
         """An HD haptics chunk or a speaker frame: the samples reach the stream as a view of the datagram, never copied here."""

@@ -30,7 +30,7 @@ import rx_settings
 import rx_state as S
 import rx_winapi as W
 from rx_buttons import BIT, BUTTON_CODES, DIRS, pressed_inputs
-from rx_config import C
+from rx_config import C, keyless
 from rx_i18n import _
 from rx_settings import Settings
 from rx_timers import run_detached, start_timer
@@ -98,12 +98,21 @@ def is_master(i: int) -> bool:
     return bool(pad) and S.profile_key(i) == pad
 
 
+# Without an HMAC key anyone on the network can send pad packets, so everything that reaches beyond the game is off
+# (fail-closed): the mouse (also on the UAC prompt), system actions and shortcuts, the console mode, and the game's sound and
+# HD haptics sent to the sender address (which an unsigned packet can take over). What only shapes the game input stays - PS
+# in the game, the trigger effects, the remap profile switch: before pairing the pads still play.
+KEY_FEATURES: Final = frozenset(rx_settings.MASTER_FEATURES) - {"ps_game", "triggers", "profile"}
+
+
 def allowed(i: int, feature: str) -> bool:
     """Tell whether pad i may use `feature`.
 
-    Always when it is not restricted or there is no master; otherwise only the master (or all / nobody when the master
-    is absent, per when_absent).
+    Never for KEY_FEATURES without an HMAC key. Otherwise always when it is not restricted or there is no master; else only
+    the master (or all / nobody when the master is absent, per when_absent).
     """
+    if feature in KEY_FEATURES and keyless():
+        return False
     m = rx_settings.cur.master
     if not m.pad or feature not in m.only_master:
         return True
@@ -123,12 +132,17 @@ def check(i: int, feature: str) -> bool:
     """
     if allowed(i, feature):
         return True
-    print(f"Controller {i}: {feature} - only the master pad can do that")
+    no_key = feature in KEY_FEATURES and keyless()
+    print(f"Controller {i}: {feature} - " + ("needs pairing with the sender (no HMAC key)" if no_key
+                                             else "only the master pad can do that"))
     now = time.monotonic()
     if now - _denied_at.get((i, feature), -DENIED_LOG_GAP_S) >= DENIED_LOG_GAP_S:
         _denied_at[i, feature] = now
-        label = rx_settings.MASTER_FEATURES.get(feature, (feature,))[0]
-        ev.warn(_("{pad}: {feature} - tylko pad master (Ustawienia → Master)").format(pad=ev.pad_name(i), feature=_(label)))
+        label = _(rx_settings.MASTER_FEATURES.get(feature, (feature,))[0])
+        if no_key:
+            ev.warn(_("{pad}: {feature} - wymaga sparowania z nadajnikiem").format(pad=ev.pad_name(i), feature=label))
+        else:
+            ev.warn(_("{pad}: {feature} - tylko pad master (Ustawienia → Master)").format(pad=ev.pad_name(i), feature=label))
     F.pulse(i, "denied")
     return False
 

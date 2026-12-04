@@ -9,7 +9,7 @@ import sender_net as net
 net.link.clock.base = 0   # pings and the PC clock on perf_counter (the test gives the pong2 times)
 import sender_report as RP
 import sender_rumble as R
-from proto import BODY, CAP_TRIGGERS, LAT_NONE, T_CMD, T_PONG2, T_STATE, T_STATE2, T_TRIG3, TFX_OFF, TFX_RES, Codec
+from proto import BODY, CAP_TRIGGERS, CMD_GYRO_CAL, LAT_NONE, T_CMD, T_PONG2, T_STATE, T_STATE2, T_TRIG3, TFX_OFF, TFX_RES, Codec
 from sender_ctrl import Ctrl
 from sender_motion import BtDelay
 
@@ -162,9 +162,9 @@ ok("sender_net: trig3 packet -> callback, pong2 -> PC clock")
 own = net.Net()                                          # a second link: its own socket, codec, handlers and counters
 cmds = []
 own.handlers.command = lambda idx, cmd, arg: cmds.append((idx, cmd, arg))
-own.codec, own.sock = cod, PacketSock([cod.pack(T_CMD, 2, 7, 9)])
+own.codec, own.sock = cod, PacketSock([cod.pack(T_CMD, 2, CMD_GYRO_CAL, 9)])     # allowed without a key (NO_KEY_CMDS)
 own.on_readable()
-assert cmds == [(2, 7, 9)] and net.link.handlers.command is not own.handlers.command and own.pongs == 0
+assert cmds == [(2, CMD_GYRO_CAL, 9)] and net.link.handlers.command is not own.handlers.command and own.pongs == 0
 assert own.pc_clock is not net.link.pc_clock and own.clock is net.link.clock, "one process clock, a PC clock per link"
 ok("sender_net.Net: a separate link has its own state and handlers")
 print("FEATURES TX OK")

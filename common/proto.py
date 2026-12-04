@@ -23,7 +23,8 @@ optionally 8 B of HMAC-SHA256 (when a key is set).
   9 ident   "17s"        sender: a fixed pad identifier (MAC) - the key of the remap profile
  10 cmd     "BB"         PC -> sender: command, argument (CMD_POWER_OFF = switch the pad off; CMD_GYRO_CAL = calibrate
                          the gyro of a pad lying still for arg seconds, 0 = only the status; CMD_RAW_STICKS = sticks without
-                         the sender's deadzone for arg seconds, 0 = end - the drift measurement in the window)
+                         the sender's deadzone for arg seconds, 0 = end - the drift measurement in the window).
+                         Without an HMAC key only NO_KEY_CMDS run (fail-closed)
  11 info    "HHH"        sender -> PC every 1 s: ping x10 [ms] (0xFFFF = none), pad report Hz, motion Hz
  12 version "BBB"        sender -> PC together with ident: SENDER_VERSION, rumble ways and capability bits (RUMBLE_*, CAP_*;
                          0 = none), the reason for no rumble through the HID report (WHY_*)
@@ -88,6 +89,7 @@ packet (idx 255) to the receiver from which scfg arrived; the receiver sends btc
   btcmd   (type 10) "BB6s"      PC -> sender (idx 255): operation BT_*, argument (BT_SCAN_START: seconds, at most
                                BT_SCAN_MAX_S; BT_POWER: 1 / 0; BT_ADAPTER: mode BTA_AUTO / BTA_MANUAL;
                                BT_ADAPTER_USE: the number N of the hciN controller from the btctrl list), the device's MAC (zeros = none).
+                               Without an HMAC key the sender runs only NO_KEY_BT_OPS and answers the rest with BTR_NO_KEY.
                                BT_ADAPTER* only to a sender that reports the mode in btstate. BT_LIST = "panel open":
                                for BT_ACTIVE_S the sender sends the state and the device list every second, afterwards only the state
                                every 5 s
@@ -292,6 +294,9 @@ WHY_OK, WHY_OFF, WHY_ACCESS, WHY_NO_HIDRAW, WHY_NOT_FOUND, WHY_OPEN = range(6)
 # Commands (PC -> sender), gyro calibration, update state, events.
 # ---------------------------------------------------------------------------------------------------------------------
 CMD_POWER_OFF, CMD_UPDATE, CMD_GYRO_CAL, CMD_RAW_STICKS = 1, 2, 3, 4
+# Without an HMAC key anyone on the network can spoof the PC, so the sender runs only the commands that change nothing outside
+# one pad's own measurement (fail-closed); update and power-off need a key (pairing)
+NO_KEY_CMDS: Final = frozenset({CMD_GYRO_CAL, CMD_RAW_STICKS})
 CAL_MAX_S, RAW_STICKS_MAX_S = 10, 30                    # the longest gyro calibration / sticks without a deadzone [s]
 # state in the calres packet: calibrated, the pad moved, too few samples (no motion sensor), just the status (arg 0), running
 CAL_OK, CAL_MOVED, CAL_FEW, CAL_STATUS, CAL_RUNNING = range(5)
@@ -320,6 +325,9 @@ MAC_TEXT_DIGITS: Final = 2 * MAC_BYTES
 # operations
 (BT_LIST, BT_SCAN_START, BT_SCAN_STOP, BT_PAIR, BT_CONNECT, BT_DISCONNECT, BT_REMOVE, BT_POWER, BT_ADAPTER,
  BT_ADAPTER_USE) = range(10)
+# Without an HMAC key: only what the first pad's setup on a sender without a screen needs (list, scan, pair, connect);
+# disconnect, forget, power and the adapter choice need a key (fail-closed, see NO_KEY_CMDS)
+NO_KEY_BT_OPS: Final = frozenset({BT_LIST, BT_SCAN_START, BT_SCAN_STOP, BT_PAIR, BT_CONNECT})
 # choice of the sender's Bluetooth controller: the best (a USB dongle before the built-in one), chosen in the window, unchanged (manual)
 BTA_AUTO, BTA_PICK, BTA_MANUAL = 1, 2, 3
 # btctrl flags: on USB, USB on a fixed port (laptop), in use, blocked (rfkill), chosen manually in the window
@@ -331,8 +339,9 @@ BTS_OK, BTS_OFF, BTS_BLOCKED, BTS_NO_ADAPTER, BTS_NO_SERVICE, BTS_DENIED, BTS_NO
 BTF_SCANNING, BTF_BUSY, BTF_LIST = 1, 2, 4
 BTF_HAS_BUILTIN, BTF_HAS_USB, BTF_ON_USB, BTF_MODE_SHIFT = 8, 16, 32, 6
 # operation result: none, running, succeeded, failed, time exceeded, unknown device, pairing rejected, no permission,
-# adapter off / blocked, adapter busy (another operation)
+# adapter off / blocked, adapter busy (another operation), refused without an HMAC key (NO_KEY_BT_OPS)
 BTR_NONE, BTR_RUNNING, BTR_OK, BTR_FAILED, BTR_TIMEOUT, BTR_NOT_FOUND, BTR_AUTH, BTR_DENIED, BTR_OFF, BTR_BUSY = range(10)
+BTR_NO_KEY: Final = 10
 BTD_PAIRED, BTD_CONNECTED, BTD_TRUSTED, BTD_PAD = 1, 2, 4, 8   # btdev flags (BTD_PAD = a game controller)
 BT_SCAN_MAX_S: Final = 30     # a scan takes the radio from connected pads (delay spikes) - always with a limit
 BT_ACTIVE_S: Final = 6.0      # for this long after the last btcmd the sender sends the device list every second

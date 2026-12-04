@@ -17,6 +17,7 @@ import rx_net
 import rx_state as S
 import rx_update
 from proto import CMD_UPDATE, UPD_RUNNING
+from rx_config import keyless
 from rx_i18n import _
 
 if TYPE_CHECKING:
@@ -63,7 +64,8 @@ class UpdateFlow:
         self._upd_pct = 0
         self._set_progress(0)
         self.note(_("Pobieranie aktualizacji…"), "")
-        self._upd_sender = S.sender_online() and S.sender_build is not None   # a new sender answers with a result
+        # a new sender answers with a result; without a key it refuses the update (proto.NO_KEY_CMDS): only the receiver updates
+        self._upd_sender = S.sender_online() and S.sender_build is not None and not keyless()
         self._upd_seen = time.monotonic()
         self._upd_wait_t0 = 0.0
         self._upd_left = None
@@ -74,7 +76,7 @@ class UpdateFlow:
         S.sender_update_msg = ""                 # the reason from the previous attempt must not describe this one
         if S.sender_build is not None:
             S.sender_build = (*S.sender_build[:2], UPD_RUNNING, time.monotonic())
-        if S.sender_online():
+        if self._upd_sender:
             rx_net.send_cmd(255, CMD_UPDATE)
         threading.Thread(target=self._update_thread, name="update", daemon=True).start()
 

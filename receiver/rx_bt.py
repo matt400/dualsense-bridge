@@ -17,7 +17,7 @@ import rx_net
 import rx_state as S
 from proto import (BODY, BTC_ACTIVE, BTC_BLOCKED, BTC_FIXED, BTC_PICKED, BTC_USB, BTF_BUSY, BTF_HAS_BUILTIN, BTF_HAS_USB, BTF_LIST,
                    BTF_MODE_SHIFT, BTF_ON_USB, BTF_SCANNING, BtDevice,
-                   BTR_AUTH, BTR_BUSY, BTR_DENIED, BTR_FAILED, BTR_NONE, BTR_NOT_FOUND, BTR_OFF, BTR_OK, BTR_RUNNING,
+                   BTR_AUTH, BTR_BUSY, BTR_DENIED, BTR_NO_KEY, BTR_FAILED, BTR_NONE, BTR_NOT_FOUND, BTR_OFF, BTR_OK, BTR_RUNNING,
                    BTR_TIMEOUT, BTS_BLOCKED, BTS_DENIED, BTS_ERROR, BTS_NO_ADAPTER, BTS_NO_SERVICE, BTS_NO_TOOL,
                    BTS_OFF, BTS_OK, BT_ADAPTER, BT_ADAPTER_USE, BT_CONNECT, BT_DISCONNECT, BT_LIST, BT_PAIR,
                    BT_POWER, BT_REMOVE, BT_RSSI_NONE, BT_SCAN_MAX_S, BT_SCAN_START, BT_SCAN_STOP, T_BTCMD, T_BTCTRL,
@@ -46,6 +46,7 @@ RESULT_TEXT = {
     BTR_NOT_FOUND: "nadajnik nie widzi urządzenia - uruchom skanowanie",
     BTR_AUTH: "parowanie odrzucone - włącz tryb parowania na padzie", BTR_DENIED: "brak uprawnień",
     BTR_OFF: "Bluetooth nadajnika wyłączony", BTR_BUSY: "trwa inna operacja - spróbuj za chwilę",
+    BTR_NO_KEY: "wymaga sparowania z nadajnikiem",
 }
 
 

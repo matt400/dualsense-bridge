@@ -36,6 +36,7 @@ import sender_state as state
 from proto import (BODY, EmitFn, BTA_MANUAL, BTA_PICK, BTC_ACTIVE, BTC_BLOCKED, BTC_FIXED, BTC_PICKED, BTC_USB,
                    BTD_CONNECTED, BTD_PAD, BTD_PAIRED, BTD_TRUSTED, BTF_BUSY, BTF_HAS_BUILTIN, BTF_HAS_USB, BTF_LIST,
                    BTF_MODE_SHIFT, BTF_ON_USB, BTF_SCANNING, BTL_LQ, BTL_RSSI, BTR_AUTH, BTR_BUSY, BTR_DENIED, BTR_FAILED, BTR_NONE,
+                   BTR_NO_KEY,
                    BTR_NOT_FOUND, BTR_OFF, BTR_OK, BTR_RUNNING, BTS_BLOCKED, BTS_DENIED, BTS_ERROR,
                    BTS_NO_TOOL, BTS_OFF, BTS_OK, BT_ACTIVE_S, BT_ADAPTER,
                    BT_ADAPTER_USE, BT_CONNECT, BT_DISCONNECT, BT_LIST, BT_PAIR, BT_POWER, BT_REMOVE,
@@ -124,6 +125,11 @@ class Bluetooth:
                 state.spawn(self.stop_scan())
             elif op in OPS:
                 self.start_op(op, arg, mac)
+        self.poke()
+
+    def refuse(self, op: int, mac: bytes) -> None:
+        """The network layer refused a btcmd for lack of an HMAC key (proto.NO_KEY_BT_OPS): the window shows why, not nothing."""
+        self.last = (op, BTR_NO_KEY, mac)
         self.poke()
 
     def poke(self) -> None:

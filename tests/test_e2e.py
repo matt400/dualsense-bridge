@@ -4,12 +4,13 @@ TX = sys.argv[2]
 from rxenv import *
 sys.path.insert(1, TX)
 sys.path.insert(1, TX + "/../common")
-from proto import CMD_POWER_OFF
+from proto import CMD_GYRO_CAL, CMD_POWER_OFF, Codec
 # --- receiver na losowym porcie ---
 N.send_peer = ORIG_SEND_PEER
 N.send_repeat = ORIG_SEND_REPEAT
 C.IN_PORT = 0
 N.init()
+N.codec = Codec()       # both sides without a key (rxenv's C.KEY is only the receiver's policy): v2 packets, fail-closed sender
 port = N.in_sock.getsockname()[1]
 threading.Thread(target=N.net_loop, daemon=True).start()
 threading.Thread(target=F.feedback_thread, args=(N.send_feedback,), daemon=True).start()
@@ -52,9 +53,11 @@ async def main():
     assert len(sev) == 1 and "aa:bb:cc:dd:ee:ff" in sev[0].text, [e.text for e in ev.since(0)]
     assert any(not e.sender and "online" in e.text.lower() for e in ev.since(0)), "sender online in the log"
     N.send_cmd(0, CMD_POWER_OFF)
+    N.send_cmd(0, CMD_GYRO_CAL, 0)
     F.pulse(0, "profile")
     await asyncio.sleep(0.5)
-    assert got["cmd"] == [(0, CMD_POWER_OFF)], got["cmd"]          # 3 copies of the same packet - the sender acts once
+    # 3 copies of each packet - the sender acts once; without a key power-off is refused (proto.NO_KEY_CMDS, fail-closed)
+    assert got["cmd"] == [(0, CMD_GYRO_CAL)], got["cmd"]
     fbv = [v for _, v in got["fb"]]
     assert any(v[1] == 190 for v in fbv) and fbv[-1][:2] == (0, 0), fbv   # before the pulse: the default lightbar colour
     hb.cancel()
@@ -64,6 +67,6 @@ async def main():
     assert not S.alive[0] and not S.want[0].is_set()
     pinger.cancel(); info.cancel()
     print(f"OK   end-to-end UDP: state, ident -> profile, ping {S.info[0] and S.info[0][0]} ms, info, scfg -> wol.json, "
-          f"sender event in the log, power-off (3 copies, done once), confirmation {fbv[0]} -> {fbv[-1]}, bye")
+          f"sender event in the log, keyless: power-off refused, calibration (3 copies) done once, confirmation {fbv[0]} -> {fbv[-1]}, bye")
 asyncio.run(main())
 print("E2E OK")
