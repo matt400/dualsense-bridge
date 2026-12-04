@@ -69,6 +69,27 @@ assert [dlg.tabs.tabText(i) for i in range(dlg.tabs.count())] == ["Tryb konsoli"
 assert dlg.toggle_button == "r2" and "R2" in dlg.pick_name.text() and not dlg.pick_icon.pixmap().isNull()
 assert dlg.auto_on.isChecked(), "default: console mode when the master connects"
 assert not dlg.tabs.tabIcon(2).isNull(), "tabs with icons"
+# pairing block of the Security tab: refused while the sender is offline; the sequence as icons, progress dims them
+import rx_pairing, pairing as Pa
+dlg._pair_state()
+assert not dlg.pair_btn.isEnabled() and "offline" in dlg.pair_text.text() and dlg.pair_seq.isHidden(), dlg.pair_text.text()
+seq = Pa.SAS_BITS[:Pa.SAS_LEN]
+rx_pairing._last = rx_pairing.Status(rx_pairing.FAILED, code=Pa.PAIR_WRONG)
+dlg._pair_state()
+assert "Zły przycisk" in dlg.pair_text.text()
+
+
+class _Run:
+    state = rx_pairing.Status(rx_pairing.ARMED, seq, 2)
+
+
+rx_pairing._cur = _Run()
+dlg._pair_state()
+assert dlg.pair_btn.isHidden() and not dlg.pair_cancel.isHidden() and not dlg.pair_seq.isHidden()
+assert "2 z 6" in dlg.pair_text.text() and dlg.pair_seq_row.count() == Pa.SAS_LEN + 1      # 6 icons + the stretch
+rx_pairing._cur, rx_pairing._last = None, rx_pairing.Status()
+dlg._pair_state()
+ok("pairing block: offline refusal, failure text, the sequence as icons with progress")
 dlg.tabs.setCurrentIndex(1); pump()
 assert not dlg.test_btn.isVisible(), "Test only on the console mode tab"
 dlg.sens.slider.setValue(dlg.sens.slider.maximum()); dlg.freeze.set(250); dlg.rewind.set(0); dlg.drag.set(100)

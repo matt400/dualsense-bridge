@@ -14,6 +14,7 @@ from typing import Any, Final
 from evdev import ecodes as ec
 
 import cfgspec
+import pairing
 import sender_migrate
 import proto
 from proto import clamp
@@ -36,6 +37,7 @@ DEFAULTS: dict[str, Any] = {
     "bt_adapter": "auto",          # Bluetooth controller: auto (USB dongle before the built-in one) | builtin | manual (leave as is)
     "bt_file": "bt.json",          # controller chosen in the receiver window (takes precedence over bt_adapter); "" = do not save
     "remote_cfg_file": "remote_cfg.json",   # settings changed in the receiver window (Sender tab, needs the key); "" = no remote changes
+    "pair_file": "paired.json",    # the key agreed by pairing with the pad (receiver window); used only without key; "" = no pairing
     "grab_pad": True,
     "grab_touch": True,
     "tap_click": True,
@@ -214,6 +216,7 @@ def _apply_network(cfg: dict[str, Any]) -> None:
     C.PORT = _in_range("port", cfg["port"], 1, PORT_MAX)
     C.MAX_PADS = _in_range("max_pads", cfg["max_pads"], 1)
     C.KEY = str(cfg["key"]).encode() if cfg["key"] else b""
+    C.KEY_FIXED = bool(C.KEY)           # a key from the configuration / --key / PADKEY: pairing does not replace it
 
 
 def _apply_files(cfg: dict[str, Any]) -> None:
@@ -223,6 +226,10 @@ def _apply_files(cfg: dict[str, Any]) -> None:
     C.GYRO_CAL_FILE = _beside(cfg["gyro_cal_file"])
     C.BT_ADAPTER, C.BT_FILE = str(cfg["bt_adapter"]), _beside(cfg["bt_file"])
     C.REMOTE_CFG_FILE = _beside(cfg["remote_cfg_file"])
+    C.PAIR_FILE = _beside(cfg["pair_file"])
+    if not C.KEY_FIXED and (paired := pairing.load_key(C.PAIR_FILE)):
+        C.KEY = paired.encode()
+        print(f"HMAC key from pairing ({C.PAIR_FILE}, {pairing.fingerprint(paired)})")
 
 
 def _apply_pad_tuning(cfg: dict[str, Any]) -> None:

@@ -12,6 +12,9 @@ import rx_config
 rx_config.init(["--pads", "2", "--remap-file", os.path.join(TMP, "remap.json")])      # tests run with two slots
 from rx_config import C
 C.REMAP_PATH = os.path.join(TMP, "remap.json")
+C.PAIR_FILE = os.path.join(TMP, "paired.json")      # never the developer's receiver/paired.json
+if not C.KEY_FIXED:
+    C.KEY = b""
 import rx_winapi as W
 calls = []
 W.send_mouse = lambda f, dx=0, dy=0, data=0: calls.append(("m", f, dx, dy, data))

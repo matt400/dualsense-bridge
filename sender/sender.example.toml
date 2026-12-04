@@ -53,5 +53,7 @@
 # cpu_latency_us = 50   # low_latency: the longest CPU wake-up time [µs] (deep states sleep for up to ~6.5 ms)
 # key = ""   # a shared HMAC key (the same in the receiver); without it anyone on the LAN can send commands.
 #   Generate one: python3 -c "import secrets; print(secrets.token_urlsafe(24))". The service: doas ./install-service.sh
-#   moves --key to /etc/dualsense-sender.env (not visible in ps)
+#   moves --key to /etc/dualsense-sender.env (not visible in ps). Easier: leave it empty and pair from the receiver window
+#   (Settings -> Security); a key set here (or --key / PADKEY) is never replaced by pairing.
+# pair_file = "paired.json"   # the key from pairing (0600, used only when key is empty); "" = no pairing
 # stats = false

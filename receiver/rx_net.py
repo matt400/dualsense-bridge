@@ -21,6 +21,7 @@ import rx_latency
 import rx_master as master
 import rx_minimize
 import rx_mouse as mouse
+import rx_pairing
 import rx_selftest
 import rx_sender_cfg
 import rx_ptp
@@ -36,6 +37,8 @@ from proto import (BATT_CHARGING, BATT_UNKNOWN, BODY, CAL_MOVED, CAL_OK, CLICK_P
                    T_MOUSE, T_PADKIND, T_PING, T_PONG2, T_SCFG, T_SPK, T_STATE, T_STATE2, T_STCMD, T_STRES, T_TOUCH, T_TRIG3,
                    T_UPDMSG, TOUCH_MAX_X, TOUCH_MAX_Y,
                    T_VERSION, clamp, cstr, mac_bytes, mac_text)
+from pairing import PAIR_VER
+from proto import VER_SHIFT
 from rx_buttons import BUTTON_CODES, MASK_ALL, PS_BIT, TRIG_ON
 from rx_config import MAX_PADS, C
 from rx_i18n import _
@@ -960,10 +963,14 @@ def net_loop() -> None:
             link.tick(now)
             watch.tick(now)
             check_key(now)
+            rx_pairing.tick(now)
         if received is None:
             continue
         data, addr, arr = received
         if not data or (C.ALLOWED_IP and addr[0] != C.ALLOWED_IP):
+            continue
+        if data[0] >> VER_SHIFT == PAIR_VER:        # pairing works with or without a key: never through the codec
+            rx_pairing.on_packet(data)
             continue
 
         p = codec.parse(data)

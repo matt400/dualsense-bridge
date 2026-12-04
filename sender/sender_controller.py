@@ -14,7 +14,8 @@ Modules: proto.py (shared with the receiver), sender_config.py, sender_state.py,
          sender_wol.py (Wake-on-LAN: PS + button while the receiver is silent), sender_events.py (events for the PC window),
          sender_bt.py (phone Bluetooth driven from the receiver window: scan, pair, connect - busctl / bluetoothctl),
          sender_batt.py (the battery of the device the sender runs on, shown in the window),
-         sender_remotecfg.py (settings changed in the receiver window: checked, applied at once, saved in remote_cfg.json).
+         sender_remotecfg.py (settings changed in the receiver window: checked, applied at once, saved in remote_cfg.json),
+         sender_pairing.py (the key agreed with the receiver window, confirmed by a button sequence on a pad).
 Configuration: --config file.toml|json (keys as in DEFAULTS); CLI flags override the file.
 --stats also prints the real pad report rate and traffic rate (Hz, p99/max gaps).
 Switching a pad off: the "Off" button in the receiver window, or automatically after idle_off_min minutes without
@@ -41,6 +42,7 @@ import sender_config
 import sender_control as control
 import sender_events as events
 import sender_net as net
+import sender_pairing
 import sender_remotecfg
 import sender_rt
 import sender_selftest
@@ -161,6 +163,7 @@ if __name__ == "__main__":
     net.handlers.scfg = wol.apply_scfg
     net.handlers.bt = sender_bt.bt.on_command        # phone Bluetooth driven from the receiver window (scan, pair, connect)
     net.handlers.cfg = sender_remotecfg.on_packet    # settings changed in the receiver window (only v3 with the key)
+    net.handlers.pairing = sender_pairing.on_packet  # pairing from the receiver window: the key confirmed on a pad
     # the pad self-test of the receiver window: it asks, the sender answers with what only it can see (v19+)
     sender_selftest.bind(net.emit, net.link.clock.ns, lambda: net.link.pc_clock.offset_us, state.ctrl_by_idx)
     net.handlers.selftest = sender_selftest.on_command

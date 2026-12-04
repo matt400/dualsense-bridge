@@ -96,9 +96,44 @@ EN: Final[dict[str, str]] = {
     "BEZPIECZEŃSTWO": "SECURITY",
     "Bezpieczeństwo": "Security",
     "Brak klucza HMAC: każdy w sieci lokalnej może sterować tym komputerem przez receiver (mysz, akcje pada master) i "
-    "wysyłać polecenia do nadajnika. Ustaw ten sam klucz (key) w receiverze i w nadajniku.":
+    "wysyłać polecenia do nadajnika. Sparuj nadajnik poniżej albo ustaw ten sam klucz (key) w receiverze i w nadajniku.":
         "No HMAC key: anyone on the local network can control this PC through the receiver (mouse, master pad actions) "
-        "and send commands to the sender. Set the same key on the receiver and the sender.",
+        "and send commands to the sender. Pair the sender below, or set the same key on the receiver and the sender.",
+    # pairing with the sender (rx_qt_console_safety, rx_pairing)
+    "PAROWANIE Z NADAJNIKIEM": "PAIRING WITH THE SENDER",
+    "Sparuj z nadajnikiem": "Pair with the sender",
+    "Zamiast przepisywać klucz: receiver i nadajnik uzgadniają go przez sieć, a Ty potwierdzasz go na padzie sekwencją "
+    "przycisków, którą widać tylko tutaj. Ktoś w sieci jej nie zna, więc nie podszyje się pod żadną stronę. Na czas "
+    "parowania pady nie sterują grą ani oknem.":
+        "Instead of typing a key: the receiver and the sender agree on one over the network, and you confirm it on a pad "
+        "with a button sequence shown only here. Nobody else on the network knows it, so they cannot pose as either side. "
+        "While pairing, the pads control neither the game nor the window.",
+    "przytrzymaj razem, aż pad mrugnie na niebiesko": "hold both until the pad flashes blue",
+    "Łączenie z nadajnikiem…": "Connecting to the sender…",
+    "Na dowolnym padzie przytrzymaj Create + Options, potem wciśnij po kolei:":
+        "On any pad hold Create + Options, then press in this order:",
+    "Wciśnij po kolei ({n} z {total}):": "Press in this order ({n} of {total}):",
+    "✓ Sparowano - pakiety są podpisane kluczem {fp}.": "✓ Paired - packets are signed with key {fp}.",
+    "Sparowano, ale receiver nie zapisał klucza ({err}) - po restarcie sparuj ponownie.":
+        "Paired, but the receiver could not save the key ({err}) - pair again after a restart.",
+    "Klucz jest ustawiony w konfiguracji receivera (key / --key / PADKEY) - parowanie go nie zastępuje.":
+        "The key is set in the receiver configuration (key / --key / PADKEY) - pairing does not replace it.",
+    "Parowanie jest wyłączone (pair_file = \"\" w receiver.toml).": "Pairing is switched off (pair_file = \"\" in receiver.toml).",
+    "Nadajnik jest offline - parowanie zadziała, gdy się połączy.": "The sender is offline - pairing works once it connects.",
+    "Nadajnik nie odpowiada na parowanie - zaktualizuj go (przycisk Aktualizuj) i spróbuj ponownie.":
+        "The sender does not answer pairing - update it (the Update button) and try again.",
+    "Zły przycisk - parowanie przerwane. Spróbuj jeszcze raz.": "Wrong button - pairing stopped. Try again.",
+    "Czas minął - spróbuj jeszcze raz.": "Time is up - try again.",
+    "Nadajnik ma klucz w konfiguracji (sender.toml / --key / PADKEY) - parowanie go nie zastępuje. Usuń go tam albo wpisz "
+    "ten sam klucz w receiverze.":
+        "The sender has a key in its configuration (sender.toml / --key / PADKEY) - pairing does not replace it. Remove it "
+        "there, or enter the same key in the receiver.",
+    "Nadajnik nie mógł zapisać klucza (pair_file) - sprawdź jego log.": "The sender could not save the key (pair_file) - check its log.",
+    "Parowanie przerwane w nadajniku (zaczęte ponownie albo z innego okna).":
+        "Pairing stopped on the sender (started again, or from another window).",
+    "Parowanie jest wyłączone w nadajniku (pair_file = \"\" w sender.toml).":
+        "Pairing is switched off on the sender (pair_file = \"\" in sender.toml).",
+    "Parowanie nie powiodło się.": "Pairing failed.",
     "Folder receivera należy do zwykłego użytkownika: dowolny program uruchomiony bez uprawnień może podmienić kod, "
     "który receiver wykonuje jako administrator. Użyj „Zabezpiecz folder”.":
         "The receiver folder belongs to a regular user: any program running without privileges can replace code that "

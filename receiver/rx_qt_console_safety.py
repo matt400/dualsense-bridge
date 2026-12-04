@@ -1,22 +1,48 @@
-"""Receiver window: the Backups and Security tabs of the settings window."""
+"""Receiver window: the Backups and Security tabs of the settings window (Security also holds pairing with the sender)."""
 from __future__ import annotations
 
 
 from rx_i18n import _
 from PySide6.QtCore import Qt, QTimer
-from PySide6.QtWidgets import (QApplication, QHBoxLayout, QLayout, QVBoxLayout, QWidget)
+from PySide6.QtWidgets import (QApplication, QHBoxLayout, QLabel, QLayout, QVBoxLayout, QWidget)
 
+import pairing
 import rx_backup
+import rx_pairing
 import rx_security
 import rx_update
 from rx_backup import Backup
-from rx_qt_icons import icon
+from rx_qt_icons import icon, pixmap
 from rx_qt_style import set_prop
 from rx_qt_widgets import (ConfirmButton, button, group, label, left)
 from rx_qt_console_util import row_of, TabBase
 
 
 RESTORE_RESTART_MS = 1500     # after restoring a backup: the message is visible this long, then the receiver restarts
+PAIR_POLL_MS = 150            # the pairing block follows rx_pairing this often while a session runs
+PAIR_ICON_PX = 34
+# the sequence buttons (pairing.SAS_BITS, in that order) -> the icons of rx_qt_icons
+PAIR_ICONS = dict(zip(pairing.SAS_BITS, ("cross", "circle", "triangle", "square", "l1", "r1"), strict=True))
+
+
+def _pair_refusal_text(why: str) -> str:
+    """Why the Pair button is disabled (rx_pairing.refusal)."""
+    return {"fixed": _("Klucz jest ustawiony w konfiguracji receivera (key / --key / PADKEY) - parowanie go nie zastępuje."),
+            "disabled": _("Parowanie jest wyłączone (pair_file = \"\" w receiver.toml)."),
+            "offline": _("Nadajnik jest offline - parowanie zadziała, gdy się połączy.")}.get(why, "")
+
+
+def _pair_failure_text(code: int) -> str:
+    """The text of a failed pairing (a PAIR_* status from the sender, or rx_pairing.NO_REPLY)."""
+    return {rx_pairing.NO_REPLY: _("Nadajnik nie odpowiada na parowanie - zaktualizuj go (przycisk Aktualizuj) i spróbuj ponownie."),
+            pairing.PAIR_WRONG: _("Zły przycisk - parowanie przerwane. Spróbuj jeszcze raz."),
+            pairing.PAIR_TIMEOUT: _("Czas minął - spróbuj jeszcze raz."),
+            pairing.PAIR_FIXED_KEY: _("Nadajnik ma klucz w konfiguracji (sender.toml / --key / PADKEY) - parowanie go nie "
+                                      "zastępuje. Usuń go tam albo wpisz ten sam klucz w receiverze."),
+            pairing.PAIR_SAVE_FAILED: _("Nadajnik nie mógł zapisać klucza (pair_file) - sprawdź jego log."),
+            pairing.PAIR_CANCELLED: _("Parowanie przerwane w nadajniku (zaczęte ponownie albo z innego okna)."),
+            pairing.PAIR_DISABLED: _("Parowanie jest wyłączone w nadajniku (pair_file = \"\" w sender.toml).")}.get(
+        code, _("Parowanie nie powiodło się."))
 
 def _backup_reason(b: Backup) -> str:
     """Where a backup came from: an update (old -> new version), before restoring another, manual."""
@@ -116,7 +142,112 @@ class SafetyTabs(TabBase):
                           "dim", wrap=True),
                     self.sec_now, row_of(key, self.sec_harden))
         self._sec_state()
-        return [box]
+        return [box, self._pair_group()]
+
+    def _pair_group(self) -> QWidget:
+        """The pairing block: the button, what to do on the pad, the sequence as button icons and the progress."""
+        self.pair_btn = button(_("Sparuj z nadajnikiem"), small=True)
+        self.pair_btn.setIcon(icon("shield"))
+        self.pair_btn.clicked.connect(self._pair_start)
+        self.pair_cancel = button(_("Anuluj"), small=True)
+        self.pair_cancel.clicked.connect(self._pair_stop)
+        self.pair_text = label("", wrap=True)
+        self.pair_arm = QWidget()
+        arm = QHBoxLayout(self.pair_arm)
+        arm.setContentsMargins(0, 0, 0, 0)
+        arm.setSpacing(6)
+        for name in ("share", "options"):
+            arm.addWidget(self._pair_icon(name))
+        arm.addWidget(label(_("przytrzymaj razem, aż pad mrugnie na niebiesko"), "dim"))
+        arm.addStretch(1)
+        self.pair_seq = QWidget()
+        self.pair_seq_row = QHBoxLayout(self.pair_seq)
+        self.pair_seq_row.setContentsMargins(0, 0, 0, 0)
+        self.pair_seq_row.setSpacing(10)
+        self._pair_shown: tuple[tuple[int, ...], int] | None = None
+        self._pair_timer = QTimer(self, interval=PAIR_POLL_MS)
+        self._pair_timer.timeout.connect(self._pair_state)
+        box = group(_("PAROWANIE Z NADAJNIKIEM"),
+                    label(_("Zamiast przepisywać klucz: receiver i nadajnik uzgadniają go przez sieć, a Ty potwierdzasz "
+                            "go na padzie sekwencją przycisków, którą widać tylko tutaj. Ktoś w sieci jej nie zna, więc "
+                            "nie podszyje się pod żadną stronę. Na czas parowania pady nie sterują grą ani oknem."),
+                          "dim", wrap=True),
+                    self.pair_text, self.pair_arm, self.pair_seq, row_of(self.pair_btn, self.pair_cancel))
+        self._pair_state()
+        return box
+
+    @staticmethod
+    def _pair_icon(name: str, done: bool = False) -> QLabel:
+        """One button icon of the pairing block (a pressed one is dimmed)."""
+        lb = QLabel()
+        pm = pixmap(name, PAIR_ICON_PX * 2, dim=done)
+        pm.setDevicePixelRatio(2)
+        lb.setPixmap(pm)
+        return lb
+
+    def _pair_sequence(self, sequence: tuple[int, ...], presses: int) -> None:
+        """Show the sequence as icons, the first `presses` dimmed (rebuilt only when it changes)."""
+        if self._pair_shown == (sequence, presses):
+            return
+        self._pair_shown = (sequence, presses)
+        while self.pair_seq_row.count():
+            item = self.pair_seq_row.takeAt(0)
+            if (w := item.widget()) is not None:
+                w.deleteLater()
+        for k, bit in enumerate(sequence):
+            self.pair_seq_row.addWidget(self._pair_icon(PAIR_ICONS[bit], done=k < presses))
+        self.pair_seq_row.addStretch(1)
+
+    def _pair_start(self) -> None:
+        """Start pairing and follow it."""
+        if rx_pairing.start():
+            self._pair_timer.start()
+        self._pair_state()
+
+    def _pair_stop(self) -> None:
+        """Cancel the pairing (also when the settings window hides)."""
+        rx_pairing.cancel()
+        self._pair_timer.stop()
+        self._pair_state()
+
+    def _pair_state(self) -> None:
+        """Show the pairing state: the instruction, the sequence and progress, or the outcome."""
+        st = rx_pairing.status()
+        running = st.phase in (rx_pairing.HELLO, rx_pairing.WAITING, rx_pairing.ARMED)
+        if not running:
+            self._pair_timer.stop()
+            if st.phase == rx_pairing.DONE:
+                self._sec_state()          # the "no key" finding is gone
+        why = rx_pairing.refusal()
+        self.pair_btn.setVisible(not running)
+        self.pair_btn.setEnabled(why is None)
+        self.pair_cancel.setVisible(running)
+        self.pair_arm.setVisible(st.phase == rx_pairing.WAITING)
+        self.pair_seq.setVisible(st.phase in (rx_pairing.WAITING, rx_pairing.ARMED))
+        if st.phase in (rx_pairing.WAITING, rx_pairing.ARMED):
+            self._pair_sequence(st.sequence, st.presses)
+        text, level = self._pair_message(st, why)
+        self.pair_text.setText(text)
+        set_prop(self.pair_text, "level", level)
+        self.pair_text.setVisible(bool(text))
+
+    @staticmethod
+    def _pair_message(st: rx_pairing.Status, why: str | None) -> tuple[str, str]:
+        """The pairing block's message and its level for a state."""
+        if st.phase == rx_pairing.HELLO:
+            return _("Łączenie z nadajnikiem…"), ""
+        if st.phase == rx_pairing.WAITING:
+            return _("Na dowolnym padzie przytrzymaj Create + Options, potem wciśnij po kolei:"), ""
+        if st.phase == rx_pairing.ARMED:
+            return _("Wciśnij po kolei ({n} z {total}):").format(n=st.presses, total=len(st.sequence)), ""
+        if st.phase == rx_pairing.DONE:
+            if st.error:
+                return _("Sparowano, ale receiver nie zapisał klucza ({err}) - po restarcie sparuj ponownie.").format(
+                    err=st.error), "warn"
+            return _("✓ Sparowano - pakiety są podpisane kluczem {fp}.").format(fp=st.fingerprint), "ok"
+        if st.phase == rx_pairing.FAILED:
+            return _pair_failure_text(st.code), "bad"
+        return (_pair_refusal_text(why), "warn") if why else ("", "")
 
     def _sec_state(self) -> None:
         """Show the current security findings (or that none were found) and the harden button only when the folder issue exists."""

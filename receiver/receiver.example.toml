@@ -26,6 +26,9 @@
 # key = ""   # a shared HMAC key (or the PADKEY environment variable) - the same in the sender. Without it anyone on the
 #   LAN can control this computer through the receiver (mouse, master pad actions). Generate one:
 #   python -c "import secrets; print(secrets.token_urlsafe(24))"
+#   Easier: leave key empty and pair in the window (Settings -> Security -> Pair with the sender): the key is agreed over
+#   the network and confirmed with a button sequence on the pad. A key set here is never replaced by pairing.
+# pair_file = "paired.json"   # the key from pairing (used only when key is empty); "" = no pairing
 # stats = false   # print packet statistics every second
 # log_file = ""   # e.g. "receiver.log" (useful with pythonw / autostart)
 # remap_file = "remap.json"   # remap profiles (the Save button in the window)

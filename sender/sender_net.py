@@ -14,11 +14,12 @@ import errno
 import socket
 import struct
 import time
-from collections.abc import Sequence
+from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 from typing import Any, Final, Protocol
 
 import sender_config
+from pairing import PAIR_VER
 import sender_events as events
 import sender_selftest as selftest
 import sender_state as state
@@ -125,6 +126,7 @@ class Handlers:
     bt: BtFn | None = None
     cfg: CfgFn | None = None
     selftest: SelftestFn | None = None
+    pairing: Callable[[bytes], None] | None = None      # a pairing packet (common/pairing.py): not a protocol packet, no codec
 
 
 class PcClock:
@@ -424,6 +426,10 @@ class Net:
                 data = s.recv(RECV_SIZE)
             except OSError:               # BlockingIOError / InterruptedError are OSErrors: the queue is drained (or the socket died)
                 return
+            if data and data[0] >> VER_SHIFT == PAIR_VER:     # pairing works with or without a key: never through the codec
+                if self.handlers.pairing is not None:
+                    self.handlers.pairing(data)
+                continue
             p = self.codec.parse(data)
             if p is not None:
                 self._dispatch(p[0], p[1], p[2], data)

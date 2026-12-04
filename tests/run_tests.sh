@@ -24,7 +24,7 @@ for f in $CM/*.py; do n=$(basename "$f")      # common/ is the one copy: no prot
 #   test_*_tx.py  -> the sender           test_*_gui.py -> the window (only with PySide6)
 #   BOTH below    -> receiver and sender  every other test_*.py -> the receiver
 # test_proto_golden.py runs once per side (both import the same proto, from their own sys.path).
-BOTH="test_e2e test_e2e_key test_bt"
+BOTH="test_e2e test_e2e_key test_e2e_pairing test_bt"
 if python3 -c "import PySide6.QtWidgets, PySide6.QtTest" 2>/dev/null; then gui=1; else gui=0; echo "SKIP  *_gui tests (no PySide6)"; fi
 for f in $T/test_*.py; do
   t=$(basename "$f" .py)

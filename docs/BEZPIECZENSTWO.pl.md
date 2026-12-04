@@ -15,7 +15,28 @@ Bez `key` każdy w sieci lokalnej może:
 Z tym samym `key` po obu stronach każdy pakiet jest podpisany (HMAC-SHA256) i wysyłany w **protokole v3**: każdy
 pakiet ma też znacznik świeżości, więc nagrany pakiet wysłany ponownie później jest odrzucany (ochrona przed replay).
 
-## Ustawienie klucza
+## Parowanie (najprościej)
+
+Zostaw `key` puste po obu stronach i sparuj w oknie: Ustawienia → Bezpieczeństwo → **Sparuj z nadajnikiem**.
+
+1. Okno pokazuje sześć przycisków (krzyżyk, kółko, trójkąt, kwadrat, L1, R1 w jakiejś kolejności).
+2. Na dowolnym padzie przytrzymaj **Create + Options**, aż mrugnie na niebiesko, potem wciśnij te sześć przycisków po
+   kolei. Po udanym parowaniu pad mrugnie na zielono, po złym przycisku na czerwono (zacznij od nowa).
+3. Obie strony używają teraz tego samego klucza, zapisanego w `paired.json` obok każdego programu (w nadajniku z prawami
+   0600). Nic nie trzeba uruchamiać ponownie.
+
+Jak to działa: receiver i nadajnik uzgadniają klucz wymianą Diffiego-Hellmana (grupa 2048-bitowa, RFC 3526), której
+podsłuch w sieci nie zamieni w klucz. Ktoś, kto odpowie zamiast którejś strony, dostaje inny klucz z każdą z nich, a
+wtedy nadajnik oczekuje innej sekwencji niż ta w oknie: pierwsze wciśnięcie się nie zgodzi. Sekwencja jest tylko na
+Twoim ekranie, więc zgadnięcie ma szansę 1 na 46 656 na próbę. Nadajnik udowadnia, że zapisał klucz (HMAC tym kluczem),
+zanim receiver się przełączy. Na czas parowania pady nie sterują grą ani oknem, a nadajnik czeka na sekwencję dopiero
+po przytrzymaniu Create + Options, więc przypadkowe żądanie parowania nie zamieni zwykłej gry w zgadywanie.
+
+Klucz ustawiony w `receiver.toml` / `sender.toml` / `--key` / `PADKEY` zawsze wygrywa: parowanie go nie zastępuje (okno
+mówi, po której stronie jest). `pair_file = ""` wyłącza parowanie. Sparować można ponownie w każdej chwili, żeby dostać
+nowy klucz.
+
+## Ręczne ustawienie klucza
 
 1. Wygeneruj: Ustawienia → Bezpieczeństwo → **Kopiuj nowy klucz** albo
    `python -c "import secrets; print(secrets.token_urlsafe(24))"`.

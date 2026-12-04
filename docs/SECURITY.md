@@ -15,7 +15,28 @@ Without `key`, anyone on the local network can:
 With the same `key` on both sides every packet is signed (HMAC-SHA256) and sent in **protocol v3**: each packet also
 carries a freshness token, so a recorded packet sent again later is rejected (replay protection).
 
-## Setting a key
+## Pairing (the easy way)
+
+Leave `key` empty on both sides and pair from the window: Settings → Security → **Pair with the sender**.
+
+1. The window shows six buttons (cross, circle, triangle, square, L1, R1 in some order).
+2. On any pad hold **Create + Options** until it flashes blue, then press the six buttons in that order. The pad flashes
+   green when it is done, red after a wrong button (start again).
+3. Both sides now use the same key, stored in `paired.json` next to each program (on the sender with mode 0600). Nothing
+   to restart.
+
+How it works: the receiver and the sender agree on the key with a Diffie-Hellman exchange (2048-bit group, RFC 3526),
+which someone listening on the network cannot turn into the key. Someone who answers in place of either side ends up
+with a different key on each side, and then the sender expects a different button sequence from the one the window
+shows: the first press fails. The sequence appears only on your screen, so a guess has a 1 in 46 656 chance per
+attempt. The sender proves it saved the key (an HMAC with it) before the receiver switches. While pairing, the pads
+do not control the game or the window, and the sender only listens for the sequence after Create + Options were held,
+so a stray pairing request cannot turn normal play into guesses.
+
+A key set in `receiver.toml` / `sender.toml` / `--key` / `PADKEY` always wins: pairing does not replace it (the window
+says which side has one). `pair_file = ""` switches pairing off. Pair again any time to get a new key.
+
+## Setting a key by hand
 
 1. Generate one: Settings → Security → **Copy a new key**, or
    `python -c "import secrets; print(secrets.token_urlsafe(24))"`.
