@@ -95,10 +95,12 @@ EN: Final[dict[str, str]] = {
         "sender",
     "BEZPIECZEŃSTWO": "SECURITY",
     "Bezpieczeństwo": "Security",
-    "Brak klucza HMAC: każdy w sieci lokalnej może sterować tym komputerem przez receiver (mysz, akcje pada master) i "
-    "wysyłać polecenia do nadajnika. Sparuj nadajnik poniżej albo ustaw ten sam klucz (key) w receiverze i w nadajniku.":
-        "No HMAC key: anyone on the local network can control this PC through the receiver (mouse, master pad actions) "
-        "and send commands to the sender. Pair the sender below, or set the same key on the receiver and the sender.",
+    "Brak klucza HMAC: mysz z touchpada, akcje systemowe padów, tryb konsoli i dźwięk do pada są wyłączone, a "
+    "nadajnik odrzuca z sieci aktualizację i wyłączanie padów. Sparuj nadajnik poniżej albo ustaw ten sam klucz (key) "
+    "w receiverze i w nadajniku.":
+        "No HMAC key: the touchpad mouse, the pads' system actions, the console mode and the pad audio are off, and the "
+        "sender refuses update and pad power-off from the network. Pair the sender below, or set the same key on the "
+        "receiver and the sender.",
     # pairing with the sender (rx_qt_console_safety, rx_pairing)
     "PAROWANIE Z NADAJNIKIEM": "PAIRING WITH THE SENDER",
     "Sparuj z nadajnikiem": "Pair with the sender",
@@ -134,8 +136,10 @@ EN: Final[dict[str, str]] = {
         "Pairing is switched off on the sender (pair_file = \"\" in sender.toml).",
     "Parowanie nie powiodło się.": "Pairing failed.",
     "Sparuj teraz": "Pair now",
-    "Wymagane sparowanie z nadajnikiem: bez tego każdy w sieci lokalnej może sterować tym komputerem.":
-        "Pairing with the sender required: without it anyone on the local network can control this PC.",
+    "Wymagane sparowanie z nadajnikiem: do tego czasu mysz z touchpada, akcje systemowe padów i tryb konsoli są "
+    "wyłączone.":
+        "Pairing with the sender required: until then the touchpad mouse, the pads' system actions and the console mode "
+        "are off.",
     "Receiver i nadajnik mają różne klucze - pady nie działają. Sparuj je ponownie.":
         "The receiver and the sender have different keys - the pads do not work. Pair them again.",
     "(Nadajnik offline - sparujesz, gdy się połączy.)": "(The sender is offline - you can pair once it connects.)",
@@ -160,11 +164,11 @@ EN: Final[dict[str, str]] = {
         "Python is installed for this user only ({dir}) - its files can also be replaced without privileges. Install "
         "Python for all users (Program Files).",
     "Receiver działa jako administrator i przyjmuje polecenia z sieci. Klucz HMAC (key, ten sam po obu stronach) "
-    "podpisuje pakiety i chroni przed powtórzeniem nagranych; bez niego każdy w sieci lokalnej może sterować myszą "
-    "i akcjami pada master. Szczegóły: docs/SECURITY.md.":
+    "podpisuje pakiety i chroni przed powtórzeniem nagranych; bez niego mysz, akcje systemowe padów, tryb konsoli i "
+    "dźwięk do pada są wyłączone (gry działają). Szczegóły: docs/SECURITY.md.":
         "The receiver runs as administrator and accepts commands from the network. The HMAC key (key, the same on both "
-        "sides) signs packets and blocks replayed recordings; without it anyone on the local network can drive the "
-        "mouse and master pad actions. Details: docs/SECURITY.md.",
+        "sides) signs packets and blocks replayed recordings; without it the mouse, the pads' system actions, the console "
+        "mode and the pad audio are off (games work). Details: docs/SECURITY.md.",
     "Serwer DSU jest dostępny z sieci (dsu_bind): każdy w sieci lokalnej widzi ruchy i przyciski padów. Ustaw "
     "dsu_bind = \"127.0.0.1\", jeśli emulator działa na tym komputerze.":
         "The DSU server is reachable from the network (dsu_bind): anyone on the local network sees pad motion and "
@@ -771,6 +775,7 @@ EN: Final[dict[str, str]] = {
     "Błąd obsługi pakietu: {err}": "Packet handling error: {err}",
     "Master: {pad}": "Master: {pad}",
     "{pad}: {feature} - tylko pad master (Ustawienia → Master)": "{pad}: {feature} - master pad only (Settings → Master)",
+    "{pad}: {feature} - wymaga sparowania z nadajnikiem": "{pad}: {feature} - needs pairing with the sender",
     "brak": "none",
     "Tryb konsoli: {what} - błąd: {err}": "Console mode: {what} - error: {err}",
     "Tryb konsoli: przełączenie pominięte - na pierwszym planie {exe}": "Console mode: switch skipped - {exe} in the foreground",
@@ -1057,6 +1062,7 @@ EN: Final[dict[str, str]] = {
     "brak uprawnień": "no permission",
     "Bluetooth nadajnika wyłączony": "the sender's Bluetooth is off",
     "trwa inna operacja - spróbuj za chwilę": "another operation is running - try again in a moment",
+    "wymaga sparowania z nadajnikiem": "needs pairing with the sender",
     "BLUETOOTH NADAJNIKA": "SENDER BLUETOOTH",
     "Bluetooth nadajnika": "Sender Bluetooth",
     "Brak urządzeń - uruchom skanowanie i włącz tryb parowania na padzie.":

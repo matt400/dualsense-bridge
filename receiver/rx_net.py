@@ -194,8 +194,8 @@ def init() -> None:
     global codec, in_sock
     codec = make_codec()
     if not C.KEY:
-        print("WARNING: no HMAC key - anyone on the local network can drive this PC through the receiver "
-              "(mouse, master actions). Set the same key on both sides (docs/SECURITY.md)")
+        print("WARNING: no HMAC key - the mouse, system shortcuts, master actions, console mode and pad audio are off until "
+              "the sender is paired from the window (docs/SECURITY.md)")
     in_sock = bind_udp(C.IN_PORT, "pad events", 1 << 20)
     recv_timeout(in_sock, 0.1)   # lets us detect silence from the sender (the timeout is in the kernel - no select() per packet)
 

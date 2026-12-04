@@ -3,14 +3,19 @@
 **English** | [Polski](BEZPIECZENSTWO.pl.md)
 
 The receiver runs **as administrator** on the PC, the sender runs **as root**, and they talk over UDP on the local
-network. Without a key anyone on that network can send them packets. At home on your own network that may be fine;
-on a shared network (flatmates, guests' Wi-Fi, untrusted smart devices) set a key.
+network. Without a key anyone on that network can send them packets, so both sides run **fail-closed** until they are
+paired (or share a `key`).
 
-## What a key protects
+## What works without a key
 
-Without `key`, anyone on the local network can:
-- move the mouse and click on the PC (touchpad as a mouse) and trigger master pad actions (sleep, shutdown),
-- send commands to the sender: update and restart, pair Bluetooth devices, turn pads off.
+Games keep working: pad input reaches the virtual pads, including PS in the game, trigger effects and switching the
+remap profile. Everything that reaches beyond the game is off:
+- receiver: the touchpad mouse (also on the UAC prompt), PS shortcuts and master pad actions (sleep, shutdown, close
+  the game, swap players), the console mode and minimizing the game, the game's sound and HD haptics sent to the pad;
+- receiver window in TV mode: the pad reaches only the pairing bar and the pairing block in Settings → Security;
+- sender: update and pad power-off from the network are refused; of the Bluetooth operations only list, scan, pair and
+  connect run (so a first pad can still be paired to a sender without a screen) - disconnect, forget, power and the
+  adapter choice answer "needs pairing".
 
 With the same `key` on both sides every packet is signed (HMAC-SHA256) and sent in **protocol v3**: each packet also
 carries a freshness token, so a recorded packet sent again later is rejected (replay protection).
@@ -81,10 +86,10 @@ older version is no longer used and can be deleted.
 
 ## Sender settings from the window
 
-Changing the sender's settings (Settings → Sender) is accepted only in protocol v3 with a valid HMAC: a sender without a key, or a
-packet in v2, answers with a refusal and changes nothing. Without a key the other commands stay open to the network as before,
-but this one is closed. Every value is range-checked by the sender; host, port, key and file paths cannot be changed this way.
-`remote_cfg_file = ""` in `sender.toml` switches the feature off.
+Changing the sender's settings (Settings → Sender) is accepted only in protocol v3 with a valid HMAC: a sender without a
+key, or a packet in v2, answers with a refusal and changes nothing (see also "What works without a key" above). Every
+value is range-checked by the sender; host, port, key and file paths cannot be changed this way. `remote_cfg_file = ""`
+in `sender.toml` switches the feature off.
 
 ## Bluetooth from the window
 

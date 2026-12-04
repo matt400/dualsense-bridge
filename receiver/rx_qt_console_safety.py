@@ -147,9 +147,9 @@ class SafetyTabs(TabBase):
         key.setToolTip(_("Losowy klucz HMAC do schowka - wpisz go jako key w receiver.toml i w sender.toml"))
         key.clicked.connect(self._sec_key)
         box = group(_("BEZPIECZEŃSTWO"),
-                    label(_("Receiver działa jako administrator i przyjmuje polecenia z sieci. Klucz HMAC (key, ten sam "
-                            "po obu stronach) podpisuje pakiety i chroni przed powtórzeniem nagranych; bez niego każdy "
-                            "w sieci lokalnej może sterować myszą i akcjami pada master. Szczegóły: docs/SECURITY.md."),
+                    label(_("Receiver działa jako administrator i przyjmuje polecenia z sieci. Klucz HMAC (key, ten sam po obu "
+                            "stronach) podpisuje pakiety i chroni przed powtórzeniem nagranych; bez niego mysz, akcje systemowe "
+                            "padów, tryb konsoli i dźwięk do pada są wyłączone (gry działają). Szczegóły: docs/SECURITY.md."),
                           "dim", wrap=True),
                     self.sec_now, row_of(key, self.sec_harden))
         self._sec_state()
@@ -185,6 +185,7 @@ class SafetyTabs(TabBase):
                             "nie podszyje się pod żadną stronę. Na czas parowania pady nie sterują grą ani oknem."),
                           "dim", wrap=True),
                     self.pair_text, self.pair_arm, self.pair_seq, row_of(self.pair_btn, self.pair_cancel))
+        self.pair_group = box                 # without a key the pad navigates only inside this block (rx_qt_tv.PadNav)
         self._pair_state()
         return box
 

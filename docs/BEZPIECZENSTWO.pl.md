@@ -3,14 +3,19 @@
 [English](SECURITY.md) | **Polski**
 
 Receiver działa na PC **jako administrator**, nadajnik **jako root**, a rozmawiają przez UDP w sieci lokalnej. Bez
-klucza każdy w tej sieci może im wysyłać pakiety. W domu, we własnej sieci, to może wystarczyć; w sieci wspólnej
-(współlokatorzy, Wi-Fi dla gości, niezaufane urządzenia „smart”) ustaw klucz.
+klucza każdy w tej sieci może im wysyłać pakiety, dlatego do sparowania (albo wspólnego `key`) obie strony działają
+w trybie **fail-closed**.
 
-## Przed czym chroni klucz
+## Co działa bez klucza
 
-Bez `key` każdy w sieci lokalnej może:
-- ruszać myszą i klikać na PC (touchpad jako mysz) oraz wywołać akcje pada master (uśpienie, wyłączenie),
-- wysyłać polecenia do nadajnika: aktualizacja i restart, parowanie urządzeń Bluetooth, wyłączanie padów.
+Gry działają: wejście z padów trafia do wirtualnych padów, razem z PS w grze, efektami spustów i zmianą profilu
+mapowania. Wyłączone jest wszystko, co wychodzi poza grę:
+- receiver: mysz z touchpada (także na oknie UAC), skróty PS i akcje pada master (uśpienie, wyłączenie, zamknięcie
+  gry, zamiana graczy), tryb konsoli i minimalizacja gry, dźwięk gry i haptyka HD wysyłane do pada;
+- okno receivera w trybie TV: pad steruje tylko paskiem parowania i blokiem parowania w Ustawienia → Bezpieczeństwo;
+- nadajnik: aktualizacja i wyłączanie padów z sieci są odrzucane; z operacji Bluetooth działają tylko lista, skan,
+  parowanie i łączenie (żeby pierwszy pad dało się sparować z nadajnikiem bez ekranu) - rozłączanie, usuwanie,
+  zasilanie i wybór kontrolera odpowiadają „wymaga sparowania”.
 
 Z tym samym `key` po obu stronach każdy pakiet jest podpisany (HMAC-SHA256) i wysyłany w **protokole v3**: każdy
 pakiet ma też znacznik świeżości, więc nagrany pakiet wysłany ponownie później jest odrzucany (ochrona przed replay).
@@ -81,10 +86,10 @@ wersji nie jest już używany i można go usunąć.
 
 ## Ustawienia nadajnika z okna
 
-Zmiana ustawień nadajnika (Ustawienia → Nadajnik) jest przyjmowana tylko w protokole v3 z poprawnym HMAC: nadajnik bez klucza
-albo pakiet w v2 dostaje odmowę i nic się nie zmienia. Bez klucza pozostałe polecenia są otwarte dla sieci jak dotąd, ale to
-jest zamknięte. Każdą wartość nadajnik sprawdza pod kątem zakresu; adresu, portu, klucza i ścieżek plików nie da się tak
-zmienić. `remote_cfg_file = ""` w `sender.toml` wyłącza tę funkcję.
+Zmiana ustawień nadajnika (Ustawienia → Nadajnik) jest przyjmowana tylko w protokole v3 z poprawnym HMAC: nadajnik bez
+klucza albo pakiet w v2 dostaje odmowę i nic się nie zmienia (zob. też „Co działa bez klucza” wyżej). Każdą wartość
+nadajnik sprawdza pod kątem zakresu; adresu, portu, klucza i ścieżek plików nie da się tak zmienić. `remote_cfg_file =
+""` w `sender.toml` wyłącza tę funkcję.
 
 ## Bluetooth z okna
 

@@ -348,7 +348,8 @@ class MainWindow(UpdateFlow, ScreenPlacement):
         if kind == rx_pairing.MISMATCH:
             text = _("Receiver i nadajnik mają różne klucze - pady nie działają. Sparuj je ponownie.")
         else:
-            text = _("Wymagane sparowanie z nadajnikiem: bez tego każdy w sieci lokalnej może sterować tym komputerem.")
+            text = _("Wymagane sparowanie z nadajnikiem: do tego czasu mysz z touchpada, akcje systemowe padów i tryb "
+                     "konsoli są wyłączone.")
         if kind is not None and not online:
             text += "  " + _("(Nadajnik offline - sparujesz, gdy się połączy.)")
         self.pair_text.setText("🔒  " + text)

@@ -30,6 +30,14 @@ def init(argv=None):
     C = _init(argv); C.IN_PORT = 25105; C.DSU_PORT = 26899; C.CONSOLE_PATH = os.path.join(tmp, "console.json")
     return C
 rx_config.init = init
+import rx_net
+from proto import Codec as _Codec
+rx_net.make_codec = lambda: _Codec()       # plain v2 packets from this test ...
+_init_c = init
+def init(argv=None):                       # ... with the receiver "paired" (C.KEY): console auto-ON is off without a key
+    C = _init_c(argv); C.KEY = b"restart-test-key"
+    return C
+rx_config.init = init
 import rx_console, rx_winapi, rx_state as S
 rx_console._display = lambda m: None; rx_console._audio = lambda n: None; rx_console._toast = lambda *a: None
 rx_winapi.release_single_instance = lambda: EVENTS.append("release_mutex")

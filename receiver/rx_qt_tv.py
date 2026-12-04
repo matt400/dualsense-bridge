@@ -14,6 +14,9 @@ its buttons (scan, device rows: Pair / Connect / Disconnect, Forget), circle clo
 D-pad up / down scrolls the list.
 In the Test view the tested pad does not control the window (its buttons are being tested); holding circle leaves the test.
 While pairing with the sender (Settings -> Security) no pad controls the window: the sequence is pressed on a pad.
+Without an HMAC key (fail-closed: anyone on the network could send pad packets) the pad reaches only the pairing controls -
+the main window's pairing bar and the pairing block in Settings -> Security: D-pad moves between their buttons, cross
+presses one, circle closes Settings; everything else in the window ignores the pad until the sender is paired.
 A held direction repeats the step (after REPEAT_DELAY_S every REPEAT_EVERY_S).
 """
 from typing import TYPE_CHECKING
@@ -26,7 +29,7 @@ from PySide6.QtWidgets import (QAbstractButton, QAbstractItemView, QAbstractSlid
 import rx_buttons as B
 import rx_pairing
 import rx_state as S
-from rx_config import C
+from rx_config import C, keyless
 
 if TYPE_CHECKING:
     from rx_qt import MainWindow
@@ -143,6 +146,9 @@ class PadNav:
         With an open popup it is translated to keys; otherwise D-pad moves the focus (or changes a slider / combo / tab),
         cross activates, circle goes back and L1 / R1 switch the pad.
         """
+        if keyless():
+            self._act_keyless(root, name)
+            return
         popup = QApplication.activePopupWidget()
         if popup is not None:                                   # an expanded list: arrows, cross selects, circle collapses
             w = popup.focusWidget() or popup
@@ -163,6 +169,27 @@ class PadNav:
             self._back(root, scope)
         elif name in ("l1", "r1") and root is self.win and scope is None:
             self._pad(-1 if name == "l1" else 1)
+
+    def pairing_scope(self, root: QWidget) -> QWidget | None:
+        """The pairing controls of the active window (the bar of the main window, the block in Settings), or None when hidden."""
+        w: QWidget | None = self.win.pair_bar if root is self.win else getattr(root, "pair_group", None)
+        return w if w is not None and w.isVisible() else None
+
+    def _act_keyless(self, root: QWidget, name: str) -> None:
+        """One pad input without an HMAC key: only the pairing controls answer (see the module docstring)."""
+        if name == "circle":
+            if root is not self.win:
+                root.close()                                    # Settings: closing it only cancels a pairing
+            return
+        scope = self.pairing_scope(root)
+        if scope is None or QApplication.activePopupWidget() is not None:
+            return
+        fw = QApplication.focusWidget()
+        inside = fw is not None and fw.window() is root and scope.isAncestorOf(fw)
+        if name in DIRS or (name == "cross" and not inside):
+            move_focus(root, name in ("dpad_down", "dpad_right", "cross"), scope)   # cross first focuses the pairing button
+        elif name == "cross" and isinstance(fw, QAbstractButton):
+            fw.click()
 
     def scope(self, root: QWidget) -> QWidget | None:
         """The open drawer over the window (Bluetooth, shortcuts) that keeps the focus, or None."""

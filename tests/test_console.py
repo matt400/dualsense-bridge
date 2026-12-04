@@ -396,6 +396,15 @@ c = new_console(toggle_button="r2", auto_on_master=False); feed(T_BYE, 1); clock
 feed(T_IDENT, 1, MAC.encode()); idle(c)
 check(not c.on, "auto_on_master = false -> no automation")
 c.close(restart=True)
+C.KEY = b""                                   # fail-closed: without an HMAC key the console mode stays off
+c = new_console(toggle_button="r2"); feed(T_BYE, 1); clock.advance(1.1); feed(T_IDENT, 1, MAC.encode()); idle(c)
+check(not c.on, "no HMAC key: the master connecting does not switch the console mode on")
+for v in (255, 0, 255, 0):
+    state(1, rt=v); clock.advance(0.03)
+idle(c)
+check(not c.on, "no HMAC key: double R2 does not switch it on either")
+C.KEY = TEST_KEY
+c.close(restart=True)
 feed(T_IDENT, 0, b"cc:cc:cc:00:00:09"); clock.advance(0.2)
 c = new_console(toggle_button="r2"); feed(T_BYE, 0); clock.advance(1.1); feed(T_IDENT, 0, b"cc:cc:cc:00:00:09"); idle(c)
 check(not c.on, "a plain pad (not the master) does not turn the mode on")

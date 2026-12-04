@@ -12,7 +12,7 @@ import rx_padcal
 from proto import SeqFilter
 from rx_buttons import apply_remap, apply_sticks, input_pressed, profile_size
 from rx_padstate import PadState
-from rx_config import C
+from rx_config import C, keyless
 from rx_gstick import drive_state
 from rx_buttons import RemapStore
 from rx_shape import Profile, gyro_mouse_velocity, gyro_rates, gyro_stick, merge_triggers, shape_stick, shape_trigger
@@ -95,7 +95,7 @@ def init(store_: RemapStore) -> None:
     connected_at = [None] * n
     alive = [False] * n
     ignore_until = [0.0] * n                         # a short "mute" of the slot after a bye packet
-    mouse_mode = [i in C.MOUSE_PADS for i in range(n)]
+    mouse_mode = [i in C.MOUSE_PADS and not keyless() for i in range(n)]   # no mouse without a key (rx_master.KEY_FEATURES)
     tp_down = [0] * n                                # the last touchpad click value (0/1/2)
     swallow = [False] * n
     last_v = [None] * n                              # the last state / touch packet - repeats are skipped

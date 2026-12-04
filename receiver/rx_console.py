@@ -47,7 +47,7 @@ import rx_state as S
 import rx_winapi as W
 from rx_buttons import BIT, BUTTON_CODES, DIRS, INPUTS, TRIG_ON, pressed_inputs
 from fileio import write_json
-from rx_config import C
+from rx_config import C, keyless
 from rx_i18n import _
 from rx_settings import _bool, _choice, _num
 
@@ -346,7 +346,7 @@ class Console:
         (_skip_auto) and the second would switch the mode on anyway; with a game in the foreground the warning would go
         out twice.
         """
-        if not self.cfg.auto_on_master:
+        if not self.cfg.auto_on_master or keyless():     # without a key the console mode is off (rx_master.KEY_FEATURES)
             return
         if ident and not rx_settings.cur.master.pad:
             return

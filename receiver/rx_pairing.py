@@ -279,10 +279,14 @@ def _adopt(s: _Session, key: str) -> None:
     except OSError as e:
         error = str(e)
         print(f"Pairing: cannot save the key to {C.PAIR_FILE}: {e} - it works until the receiver restarts")
+    was_keyless = not C.KEY
     C.KEY = key.encode()
     rx_net.codec.key = C.KEY
     fp = pairing.fingerprint(key)
     print(f"Pairing done: new HMAC key {fp}" + (f" saved to {C.PAIR_FILE}" if not error else ""))
+    if was_keyless:
+        import rx_master
+        rx_master.mouse_follows_master(force=True)     # the touchpad mouse was off without a key: mouse_pads / the master get it now
     _finish(s, Status(DONE, s.state.sequence, len(s.state.sequence), PAIR_DONE, fp, error))
 
 

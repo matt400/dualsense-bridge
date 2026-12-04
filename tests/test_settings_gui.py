@@ -113,6 +113,7 @@ rx_pairing._cur, rx_pairing._last = None, rx_pairing.Status()
 dlg._pair_state()
 ok("pairing block: offline refusal, failure text, the sequence as icons with progress, Xbox labels / mixed pads")
 # the main window's pairing bar: no key -> visible, the button only with the sender online; it opens the Security tab and pairs
+C.KEY = b""                                         # rxenv runs paired
 win.slow_tick(); pump()
 assert win.pair_bar.isVisible() and "sparowanie" in win.pair_text.text() and not win.pair_now.isEnabled(), win.pair_text.text()
 S.peer, S.last_pkt = ("127.0.0.1", 5005), _t.monotonic()
@@ -128,7 +129,7 @@ dlg._pair_stop()
 C.KEY = b"paired"
 win.slow_tick(); pump()
 assert not win.pair_bar.isVisible(), "a key: no bar"
-C.KEY, S.peer, S.last_pkt = b"", None, 0.0
+C.KEY, S.peer, S.last_pkt = TEST_KEY, None, 0.0     # back to "paired" (rxenv)
 N.send_peer = prev_send_peer
 ok("pairing bar on the main screen: shown without a key, 'Pair now' opens Security and starts pairing")
 dlg.tabs.setCurrentIndex(1); pump()
