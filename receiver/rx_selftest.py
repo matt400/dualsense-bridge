@@ -43,9 +43,10 @@ import rx_latency
 import rx_state as S
 import rx_swap
 import rx_testmode as testmode
-from proto import (BODY, GOVERNORS, HEADER_LEN, PK_DS4, PK_DUALSENSE, PK_OTHER, PK_XBOX, RUMBLE_EVDEV, RUMBLE_HIDRAW,
-                   SR_COUNT, SR_DONE, SR_FB, SR_HAPT, SR_SPK, SR_SYS, SR_WRITES, SRC_REPEAT, SRC_WATCHDOG, SRF_PINNED, SRF_QOS, SRF_RT,
-                   ST_BEGIN, ST_END, ST_HAPTICS, ST_RECORDS, ST_SNAP, ST_SPEAKER, T_STRES, UINT32_MASK, nearest_rank)
+from proto import (BODY, GOVERNORS, HAPT_FRAMES, HAPT_RATE, HEADER_LEN, PK_DS4, PK_DUALSENSE, PK_OTHER, PK_XBOX, RUMBLE_EVDEV,
+                   RUMBLE_HIDRAW, SPK_RATE, SR_COUNT, SR_DONE, SR_FB, SR_HAPT, SR_SPK, SR_SYS, SR_WRITES, SRC_REPEAT, SRC_WATCHDOG,
+                   SRF_PINNED, SRF_QOS, SRF_RT, ST_BEGIN, ST_END, ST_HAPTICS, ST_RECORDS, ST_SNAP, ST_SPEAKER, T_STRES, UINT32_MASK,
+                   nearest_rank)
 
 STEPS: Final = ("meta", "idle", "latency", "vibration", "audio", "cpu", "mic")
 OK, SKIPPED, ABORTED, FAILED, NO_DATA = "ok", "skipped", "aborted", "failed", "no_data"
@@ -206,7 +207,8 @@ def _net() -> Any:
 
 def pc_us(perf_ns: int) -> int:
     """A perf_counter_ns time as the PC clock the sender's records use (the pong2 clock: perf + the process base, us, low 32 bits)."""
-    return ((perf_ns + _net().clock.base) // 1000) & UINT32_MASK
+    base: int = _net().clock.base
+    return ((perf_ns + base) // 1000) & UINT32_MASK
 
 
 def span_us(a: int, b: int) -> int:
@@ -802,7 +804,7 @@ def cpu_dict(box: Inbox) -> dict[str, Any]:
 def _haptics_stream(tone_s: float, sweep_s: float) -> tuple[list[bytes], float]:
     """The haptics test stream (tone, a short silence, a sweep, then the silence that ends it) as chunks, and its length [s]."""
     import rx_haptics as H
-    rate, frames = H.HAPT_RATE, H.HAPT_FRAMES
+    rate, frames = HAPT_RATE, HAPT_FRAMES
     tone = [0.7 * 32768 * math.sin(2 * math.pi * 160 * k / rate) for k in range(round(tone_s * rate))]
     gap = [0.0] * round(SILENCE_S * rate)
     n = round(sweep_s * rate)
@@ -822,8 +824,9 @@ def _speaker_stream(tone_s: float, sweep_s: float) -> tuple[list[Any], float]:
     """The speaker test stream (tone, a short silence, a sweep, silence) as source frames, and its length [s]."""
     from array import array
 
+    import rx_haptics as H
     import rx_speaker as K
-    rate, frame = K.SPK_RATE, K.SRC_FRAME
+    rate, frame = SPK_RATE, K.SRC_FRAME
     tone = [0.4 * 32768 * math.sin(2 * math.pi * 440 * k / rate) for k in range(round(tone_s * rate))]
     gap = [0.0] * round(SILENCE_S * rate)
     n = round(sweep_s * rate)
@@ -836,5 +839,5 @@ def _speaker_stream(tone_s: float, sweep_s: float) -> tuple[list[Any], float]:
     ints = [round(v) for v in values]
     mono = K.mix(ints, ints, 1.0)
     frames: list[Any] = [mono[k:k + frame] for k in range(0, len(mono), frame)]
-    frames += [array("h", bytes(frame * 2))] * (math.ceil(K.H.SILENCE_END_S / K.FRAME_S) + 2)
+    frames += [array("h", bytes(frame * 2))] * (math.ceil(H.SILENCE_END_S / K.FRAME_S) + 2)
     return frames, len(frames) * K.FRAME_S

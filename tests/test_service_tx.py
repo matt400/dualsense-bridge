@@ -49,7 +49,7 @@ unit = open(os.path.join(root, "etc/systemd/system/dualsense-sender.service")).r
 assert f'ExecStart=/usr/bin/python3 -u {TX}/sender_controller.py "192.168.1.4"' in unit and f"WorkingDirectory={TX}" in unit
 assert "@DIR@" not in unit and "@ARGS@" not in unit and "Restart=always" in unit
 assert systemd_argv(unit) == ["/usr/bin/python3", "-u", f"{TX}/sender_controller.py", "192.168.1.4"], systemd_argv(unit)
-ok("systemd: unit z katalogiem i argumentami, restart po awarii")
+ok("systemd: unit with the directory and arguments, restart on failure")
 REPO = os.path.dirname(TX)
 assert "EnvironmentFile=-/etc/dualsense-sender.env" in unit and f"ReadWritePaths={REPO}" in unit and "@REPO@" not in unit
 assert "NoNewPrivileges=yes" in unit and "ProtectSystem=strict" in unit and not os.path.exists(os.path.join(root, "etc/dualsense-sender.env"))

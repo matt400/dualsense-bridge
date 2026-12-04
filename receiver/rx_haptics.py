@@ -85,7 +85,8 @@ SendFn: TypeAlias = Callable[[int, int, int, bytes], None]
 # ---------------- DSP ----------------
 def _dot_fallback(a: Sequence[float], b: Sequence[float]) -> float:
     """Dot product for Python 3.11 (math.sumprod arrived in 3.12 and is ~2x faster)."""
-    return sum(map(mul, a, b))
+    total: float = sum(map(mul, a, b))
+    return total
 
 
 _dot: Callable[[Sequence[float], Sequence[float]], float] = getattr(math, "sumprod", _dot_fallback)

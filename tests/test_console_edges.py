@@ -2,10 +2,10 @@
     python3 tests/test_console_edges.py receiver"""
 import os, sys, time
 sys.path.insert(0, os.path.dirname(__file__))
-from rxenv import *                                              # noqa
+from rxenv import *
 import rx_console
 
-from chk import check, fails, wait_for                                  # noqa: E402  (shared helper, tests/chk.py)
+from chk import check, fails
 
 
 # ---------- console mode: a restart during "Przetestuj" ----------

@@ -6,6 +6,8 @@ from fakedev import SYN, Dev, Ev, frame
 import sender_config; sender_config.init(["127.0.0.1"])
 import sender_net as net, sender_streams as st, sender_ctrl, sender_supervisor as sup
 from sender_ctrl import Ctrl
+import functools
+import operator
 out = []
 def emit(t, i, *v): out.append((time.monotonic(), t, v))
 net.emit = sender_ctrl.net.emit = emit
@@ -25,12 +27,12 @@ run(frame(0, *F(0, 1, 900, 500)) + frame(0.004, *M(0, 902, 501)) + frame(0.05, *
 taps = [m for m in mouse() if m[2] & 5]
 assert len(taps) == 3 and len({m[2] for m in taps}) == 1 and taps[0][2] & 1 and taps[0][2] >> 4 == 1, taps
 assert not [m for m in mouse() if not m[2] & 5], "a tap must not move the cursor"
-print("tap 1 palcem:", taps)
-# tap 2 palcami -> bit2
+print("tap with 1 finger:", taps)
+# two-finger tap -> bit2
 run(frame(0, *F(0, 2, 500, 500), *F(1, 3, 700, 500)) + frame(0.05, *L(0), *L(1)))
 assert all(m[2] & 4 for m in mouse()) and len(mouse()) == 3, mouse()
-print("tap 2 palcami OK")
-# klik fizyczny z 2 palcami -> 2, z 1 palcem -> 1
+print("tap with 2 fingers OK")
+# physical click with 2 fingers -> 2, with 1 finger -> 1
 def click_seq(two):
     evs = frame(0, *F(0, 4, 500, 500), *(F(1, 5, 700, 500) if two else []))
     evs += [(0.01, Ev(ec.EV_KEY, ec.BTN_LEFT, 1)), (0, SYN), (0.03, Ev(ec.EV_KEY, ec.BTN_LEFT, 0)), (0, SYN)]
@@ -39,9 +41,9 @@ def click_seq(two):
 c2, c1 = click_seq(True), click_seq(False)
 assert 2 in c2 and 1 not in c2 and c2[-1] == 0 and 1 in c1 and c1[-1] == 0, (c2, c1)
 assert not [m for m in mouse() if m[2] & 5], "a physical click must not give a tap"
-print("klik fizyczny: 2 palce ->", sorted(set(c2)), " 1 palec ->", sorted(set(c1)))
-# przewijanie 2 palcami
-run(frame(0, *F(0, 6, 500, 500), *F(1, 7, 700, 500)) + sum((frame(0.008, *M(0, 500, 500 + i*10), *M(1, 700, 500 + i*10)) for i in range(1, 8)), []) + frame(0.008, *L(0), *L(1)))
+print("physical click: 2 fingers ->", sorted(set(c2)), " 1 finger ->", sorted(set(c1)))
+# two-finger scrolling
+run(frame(0, *F(0, 6, 500, 500), *F(1, 7, 700, 500)) + functools.reduce(operator.iadd, (frame(0.008, *M(0, 500, 500 + i*10), *M(1, 700, 500 + i*10)) for i in range(1, 8)), []) + frame(0.008, *L(0), *L(1)))
 assert mouse() and all(m[2] == 2 for m in mouse()), mouse()
 print("scroll OK:", len(mouse()), "packets")
 

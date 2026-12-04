@@ -2,10 +2,10 @@
     python3 tests/test_v3_freshness.py receiver"""
 import os, sys
 sys.path.insert(0, os.path.dirname(__file__))
-from rxenv import *                                              # noqa
+from rxenv import *
 from proto import T_BUILD3, T_UPDMSG, Codec
 
-from chk import check, fails                                  # noqa: E402  (shared helper, tests/chk.py)
+from chk import check, fails
 
 
 # ---------- build / updmsg packets with a v3 key go through the freshness check ----------

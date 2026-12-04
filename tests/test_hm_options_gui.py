@@ -4,7 +4,7 @@ with the reason; the HIDMaestro fields stay usable (they are how it gets fixed).
 import io, os, sys
 sys.path.insert(0, os.path.dirname(__file__))
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
-from rxenv import *                                              # noqa
+from rxenv import *
 from PySide6.QtWidgets import QApplication
 
 import rx_vpad, rx_hm, rx_hm_update, rx_ptp, rx_qt_console

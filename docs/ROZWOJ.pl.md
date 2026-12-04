@@ -31,9 +31,13 @@ pip install evdev ruff mypy PySide6-Essentials
 ./tests/run_tests.sh
 ```
 
-`ruff` i `mypy` (reguły w `pyproject.toml`) sprawdzają cały kod przed testami; `mypy` działa osobno dla każdego pakietu
-(receiver jak na Windowsie, sender jak na Linuksie), bo moduły importują się po płaskich nazwach. GitHub Actions uruchamia
-to samo przy każdym pushu i PR (`.github/workflows/tests.yml`).
+`ruff` i `mypy` (reguły w `pyproject.toml`; mypy w trybie ścisłym) sprawdzają cały kod przed testami; `mypy` działa osobno
+dla każdego pakietu (receiver jak na Windowsie, sender jak na Linuksie), bo moduły importują się po płaskich nazwach. GitHub
+Actions uruchamia to samo przy każdym pushu i PR (`.github/workflows/tests.yml`).
+
+`COVERAGE=1 ./tests/run_tests.sh` (wymaga `pip install coverage`) uruchamia każdy test pod coverage.py i wypisuje łączny
+raport oraz `coverage.xml` i `htmlcov/`; kończy się błędem poniżej `fail_under` z `pyproject.toml`. CI mierzy pokrycie na
+Pythonie 3.13, pokazuje raport w podsumowaniu przebiegu i zachowuje go jako artefakt `coverage`.
 
 Testy obejmują:
 - logikę obu stron: touchpad, gesty, limiter, przepełnienie bufora, skróty, profile, gyro, kształtowanie gałek;

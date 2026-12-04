@@ -10,7 +10,7 @@ import sender_config
 from sender_config import C, DEFAULTS, MIN_PERIOD_S
 import sender_net as net
 
-from chk import check, fails                                  # noqa: E402  (shared helper, tests/chk.py)
+from chk import check, fails
 
 
 # ---- the periods of the polling loops are never below MIN_PERIOD_S ----

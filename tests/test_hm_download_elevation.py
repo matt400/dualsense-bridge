@@ -2,15 +2,15 @@
 running as administrator (a marker in the temp folder, a second copy without the UAC prompt, the administrator lock
 seen from an unprivileged process), autostart tasks with their own arguments.
     python3 tests/test_hm_download_elevation.py receiver"""
-import hashlib, io, json, os, sys, tempfile, time, types, zipfile
+import hashlib, io, os, sys, tempfile, types, zipfile
 sys.path.insert(0, os.path.dirname(__file__))
-from rxenv import *                                              # noqa
+from rxenv import *
 import rx_autostart as A
 import rx_config
 import rx_hm_update as U
 import rx_winapi
 
-from chk import check, fails                                  # noqa: E402  (shared helper, tests/chk.py)
+from chk import check, fails
 
 
 # ---------- HIDMaestro: every needed zip file with one Range request ----------
@@ -54,9 +54,9 @@ U.PINNED_SHA256 = {U.DLL: hashlib.sha256(_zip.read("HIDMaestro.Core.dll")).hexdi
                    U.DEPS[1]: hashlib.sha256(_zip.read("HIDMaestroTest\\WinRT.Runtime.dll")).hexdigest()}
 folder, fetched = U.install("v2.0.0", "https://example/zip", opener)
 names = sorted(os.listdir(folder))
-check(names == sorted([U.DLL, *U.DEPS]), f"pliki: {names}")
+check(names == sorted([U.DLL, *U.DEPS]), f"files: {names}")
 check(open(os.path.join(folder, U.DLL), "rb").read() == zipfile.ZipFile(io.BytesIO(ZIP)).read("HIDMaestro.Core.dll"),
-      "DLL bajt w bajt")
+      "DLL byte for byte")
 # 3 files of ~0.3-1.5 MB: ~45 requests of 64 KiB before (~900 in the real zip), now a request per file + the zip directory
 check(len(ranges) <= 8, f"HTTP requests: {len(ranges)} (one per file, not per 64 KiB)")
 check(fetched < len(ZIP) * 0.6, f"without big.bin: downloaded {fetched} of {len(ZIP)} B")
@@ -141,7 +141,7 @@ open(script, "w").close()
 task_args = rx_config.autostart_command(["--config", os.path.join(ROOT, "my.toml")])[1].replace(
     os.path.abspath(sys.argv[0]), script)
 task_xml = A.task_xml(r"C:\Py\pythonw.exe", task_args, ROOT, r"PC\Ala")
-check(A.task_action(task_xml) == (r"C:\Py\pythonw.exe", task_args), f"komenda z XML zadania: {A.task_action(task_xml)}")
+check(A.task_action(task_xml) == (r"C:\Py\pythonw.exe", task_args), f"the command from the task XML: {A.task_action(task_xml)}")
 check(A.task_action(task_xml.replace(script, script + "x")) is None, "the script does not exist (e.g. mangled characters): None")
 check(A.task_action("<Task/>") is None, "XML without an action: None")
 

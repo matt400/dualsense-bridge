@@ -1,7 +1,6 @@
 """Sender: guards compared with time.monotonic() work right after boot; a restarted motion stream keeps the autobias-corrected gyro bias.
     python3 tests/test_boot_and_restart_tx.py sender"""
 import asyncio
-import os
 import sys
 import tempfile
 import time
@@ -18,7 +17,7 @@ import sender_update as UPD
 import sender_wol as W
 
 TMP = tempfile.mkdtemp()
-from chk import check, fails                                  # noqa: E402  (shared helper, tests/chk.py)
+from chk import check, fails
 
 
 # ---------- 6: guards compared with time.monotonic() work right after boot ----------

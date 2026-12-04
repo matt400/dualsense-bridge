@@ -11,11 +11,11 @@ import sender_net as net
 import sender_rt
 import sender_rumble as R
 import sender_selftest as ST
-from proto import (BODY, GOVERNORS, SENDER_VERSION, SR_COUNT, SR_DONE, SR_FB, SR_HAPT, SR_SPK, SR_SYS, SR_WRITES, SRC_PC,
+from proto import (GOVERNORS, SR_COUNT, SR_DONE, SR_FB, SR_HAPT, SR_SPK, SR_SYS, SR_WRITES, SRC_PC,
                    SRC_REPEAT, SRC_WATCHDOG, SRF_RT, ST_BEGIN, ST_END, ST_HAPTICS, ST_MAX_S, ST_RECORDS, ST_SNAP, ST_SPEAKER, T_FB, T_STCMD, T_STRES)
 
 TMP = tempfile.mkdtemp()
-from chk import check, fails                                  # noqa: E402  (shared helper, tests/chk.py)
+from chk import check, fails
 
 OFFSET_US = 5_000_000                       # the PC clock is this far ahead of the sender's
 out = []                                    # (kind, flags, ref, values): what the sender emitted as stres
@@ -129,7 +129,7 @@ async def main():
     check(ST.armed and len(fb) == len(ST._records) and take(SR_DONE)[0][3][0] == len(ST._records), "ST_SNAP / ST_RECORDS sends every rumble record + the closing one and keeps measuring")
     first = fb[0]
     check(first[1] == SRC_PC | 2 << 4 and first[2] == 777, "a record: source and way in the flags, the packet's sequence number as its reference")
-    recv_us, enq_us, done_us, motors, dur_us, err = first[3]
+    recv_us, _enq_us, done_us, motors, dur_us, err = first[3]
     check(recv_us == (recs[0].recv_ns // 1000 + OFFSET_US) & proto.UINT32_MASK and motors == 100 | 200 << 8 and dur_us > 0 and err == 0,
           f"a record: times in the PC clock (offset added), motors packed, write time ({first[3]})")
     check(done_us - recv_us == (rec.done_ns - rec.recv_ns) // 1000 or abs((done_us - recv_us) - (rec.done_ns - rec.recv_ns) // 1000) <= 1, "a record: the difference of two times survives the conversion")

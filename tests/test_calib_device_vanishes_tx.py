@@ -9,12 +9,11 @@ import sender_calib as calib
 import sender_ctrl
 import sender_net
 import sender_state
-import sender_streams as streams
 import sender_motion
 import sender_supervisor as sup
 from proto import CAL_FEW, T_CALRES
 
-from chk import check, fails                                  # noqa: E402  (shared helper, tests/chk.py)
+from chk import check, fails
 
 
 # ---------- calibration: the motion device vanishes while the pad is calibrating ----------

@@ -1,17 +1,17 @@
 """Sender: security review - protocol v3 with a key (freshness token, rejecting replayed recordings
 and signed v2 packets), the PC clock after a receiver restart.
     python3 tests/test_security_tx.py sender"""
-import asyncio, os, sys, tempfile, time
+import sys, time
 sys.path.insert(0, sys.argv[1])
 sys.path.insert(1, sys.argv[1] + "/../common")
 import sender_config; sender_config.init(["127.0.0.1", "--key", "sekret"])
 from sender_config import C
 import proto
 import sender_net as net
-from proto import (BODY, CMD_POWER_OFF, FRESH_PAST_MS, T_CMD, T_PING, T_PONG2, T_STATE, Codec, EpochClock,
+from proto import (CMD_POWER_OFF, FRESH_PAST_MS, T_CMD, T_PING, T_PONG2, T_STATE, Codec, EpochClock,
                    token_fresh)
 
-from chk import check, fails                                  # noqa: E402  (shared helper, tests/chk.py)
+from chk import check, fails
 from fakenet import PacketSock
 
 
@@ -58,7 +58,7 @@ old = Codec(b"sekret", token=lambda: (net.link.clock.ms32() - FRESH_PAST_MS - 20
 cmds.clear(); stale = net.link.codec.stale
 net.link.sock = PacketSock([old.pack(T_CMD, 0, CMD_POWER_OFF, 0)])
 net.on_readable()
-check(not cmds and net.link.codec.stale == stale + 1, "nagranie sprzed kilku sekund (znacznik poza oknem) odrzucone")
+check(not cmds and net.link.codec.stale == stale + 1, "a recording from a few seconds ago (stamp outside the window) is rejected")
 
 other = EpochClock()                              # a recording from a previous sender run: a different clock
 rec = Codec(b"sekret", token=other.ms32)

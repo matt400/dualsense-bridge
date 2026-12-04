@@ -1,7 +1,7 @@
 """Receiver: the numbers behind the Diagnostics tab (rx_diag) and their hooks in rx_net - no Qt."""
 import os, sys, time
 sys.path.insert(0, os.path.dirname(__file__))
-from rxenv import *                                              # noqa  (Windows stubs, TMP, S)
+from rxenv import *
 import rx_diag
 import rx_net
 from proto import BTL_LQ, BTL_RSSI, T_BTLINK, Codec, mac_bytes

@@ -120,7 +120,7 @@ calls = []
 async def written() -> None:
     """Wait until bt.json is on disk: save_mode hands the write to the state-files worker (one thread, FIFO), so a no-op
     queued behind it runs only after it. Reading the file or starting a new Bluetooth right after a command races otherwise."""
-    await asyncio.get_running_loop().run_in_executor(state._file_writer, int)  # noqa: SLF001
+    await asyncio.get_running_loop().run_in_executor(state._file_writer, int)
 
 
 def objects(*names):
@@ -180,7 +180,7 @@ async def main():
         assert b.last[1] == BTR_NOT_FOUND and b.pick.name == "hci0", "non-existent hci7"
         ok("Use: a specific controller, remembered by device id; unknown number = NOT_FOUND")
 
-        fs.drop("hci0"); fs.drop("hci1")                         # restart telefonu: numery zamienione
+        fs.drop("hci0"); fs.drop("hci1")                         # phone restart: numbers swapped
         fs.add("hci0", "usb", **DONGLE); fs.add("hci1", "uart")
         await b.refresh()
         assert b.pick.name == "hci1" and b.pick.label == "Qualcomm WCN3990" and fs.blocked("hci0")
@@ -206,7 +206,7 @@ async def main():
 
         # rfkill write error: the selected one unblocked BEFORE blocking the rest, and a failed change is retried
         fs = Sys(); fs.add("hci0", "uart"); fs.add("hci1", "usb", **DONGLE)
-        A.set_blocked("hci1", True, fs.cls)                       # dongle zablokowany (np. po trybie wbudowanym)
+        A.set_blocked("hci1", True, fs.cls)                       # dongle blocked (e.g. after the built-in mode)
         real_set, fail = A.set_blocked, [True]
 
         def flaky(name, block, sysfs=A.SYSFS):

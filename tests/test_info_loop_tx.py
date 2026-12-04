@@ -17,7 +17,7 @@ async def main():
     state.active[a.key] = a
     task = asyncio.create_task(ctl.info_loop())
     await asyncio.sleep(1.1)
-    b = Ctrl(0, a.key, None, None, None)        # szybki reconnect: nowy Ctrl, liczniki od zera
+    b = Ctrl(0, a.key, None, None, None)        # quick reconnect: a new Ctrl, counters from zero
     state.active[a.key] = b
     await asyncio.sleep(1.1)
     alive = not task.done()

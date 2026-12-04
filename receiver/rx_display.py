@@ -278,15 +278,15 @@ def _ccd_resolution(u: Any, w: int, h: int, rate: tuple[int, int], keep_target: 
     used = compact_modes(paths, modes)
     arr = (MODE_INFO * len(used))(*used)
     flags = SDC_USE_SUPPLIED_DISPLAY_CONFIG | SDC_SAVE_TO_DATABASE | SDC_ALLOW_CHANGES
-    return (u.SetDisplayConfig(len(paths), paths, len(used), arr, flags | SDC_VALIDATE)
-            or u.SetDisplayConfig(len(paths), paths, len(used), arr, flags | SDC_APPLY))
+    return int(u.SetDisplayConfig(len(paths), paths, len(used), arr, flags | SDC_VALIDATE)
+               or u.SetDisplayConfig(len(paths), paths, len(used), arr, flags | SDC_APPLY))
 
 
 def _gdi_resolution(u: Any, device: str, best: Sequence[Any]) -> int:
     """Fallback: exactly the DEVMODE the driver returned (with flags and the output mode), no bare fields."""
     *_, dm = best
     dm.dmFields = DM_PELSWIDTH | DM_PELSHEIGHT | DM_BITSPERPEL | DM_DISPLAYFREQUENCY | DM_DISPLAYFLAGS
-    return u.ChangeDisplaySettingsExW(device, ctypes.byref(dm), None, CDS_UPDATEREGISTRY, None)
+    return int(u.ChangeDisplaySettingsExW(device, ctypes.byref(dm), None, CDS_UPDATEREGISTRY, None))
 
 
 def set_resolution(device: str, w: int, h: int) -> str:

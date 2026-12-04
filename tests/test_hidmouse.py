@@ -2,7 +2,7 @@
     python3 tests/test_hidmouse.py receiver"""
 import os, sys, threading
 sys.path.insert(0, os.path.dirname(__file__))
-from rxenv import *                                              # noqa
+from rxenv import *
 import rx_vpad, rx_mouse, rx_hidmouse as HM
 import rx_state as S
 import rx_winapi as W
@@ -19,7 +19,7 @@ class Ctrl:
 
 sendinput, reports = [], []
 W.send_mouse = lambda *a, **k: sendinput.append(a)
-W.send_click = lambda *a: sendinput.append(("click",) + a)
+W.send_click = lambda *a: sendinput.append(("click", *a))
 rx_vpad.hm_backend = lambda: object()
 HM.create = lambda _b: HM.Device(Ctrl(), lambda _c, *r: reports.append(r))
 

@@ -10,7 +10,7 @@ import sender_config; sender_config.init(["127.0.0.1"])
 import sender_migrate as MIG
 
 TMP = tempfile.mkdtemp()
-from chk import check, fails                                  # noqa: E402  (shared helper, tests/chk.py)
+from chk import check, fails
 
 
 # ---------- 8: the config migration runs once per key ----------

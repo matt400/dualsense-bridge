@@ -126,7 +126,8 @@ class Editor:
     # ---------- changes ----------
     def target_of(self, src: str) -> str | None:
         """What input `src` is replaced with (an input name, or None = disabled)."""
-        return self.prof["buttons"].get(src, src)
+        target: str | None = self.prof["buttons"].get(src, src)
+        return target
 
     def set_button(self, src: str, dst: str | None) -> None:
         """Remap input `src` to `dst`; mapping an input to itself removes the entry."""

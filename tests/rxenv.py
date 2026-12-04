@@ -19,7 +19,7 @@ import rx_winapi as W
 calls = []
 W.send_mouse = lambda f, dx=0, dy=0, data=0: calls.append(("m", f, dx, dy, data))
 W.send_click = lambda d, u: calls.append(("c", d, u))
-W.send_keys = lambda *vks: calls.append(("k",) + vks)
+W.send_keys = lambda *vks: calls.append(("k", *vks))
 W.foreground_exe = lambda: FG[0]
 FG = [None]
 import rx_buttons, rx_state as S, rx_mouse as M, rx_net as N, rx_hotkeys as H, rx_feedback as F
@@ -33,7 +33,7 @@ ORIG_SEND_PEER = N.send_peer
 ORIG_SEND_REPEAT = N.send_repeat
 N.send_repeat = lambda pkt, n: [N.send_peer(pkt) for _ in range(n)]   # tests: copies right away (spacing: test_receiver_core)
 sent = []                                      # packets sent to the sender
-N.send_peer = lambda pkt: sent.append(N.codec.parse(pkt) + (pkt,))
+N.send_peer = lambda pkt: sent.append((*N.codec.parse(pkt), pkt))
 BIT = {c: 1 << k for k, c in enumerate(PAD_KEYS)}
 
 def feed(t, i, *v):

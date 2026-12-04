@@ -2,7 +2,7 @@
 import os, sys, time
 sys.path.insert(0, os.path.dirname(__file__))
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
-from rxenv import *                                              # noqa
+from rxenv import *
 from PySide6.QtGui import QColor
 from PySide6.QtTest import QTest
 

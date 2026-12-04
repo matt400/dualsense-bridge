@@ -42,7 +42,7 @@ open(LOG, "w").close()
 u = Ctrl(1, "usb-0000:00:14.0-1/input3", None, None, None)
 asyncio.run(ctl.power_off(u, "test")); assert open(LOG).read() == ""
 
-# brak bluetoothctl w systemie
+# no bluetoothctl on the system
 path = os.environ["PATH"]; os.environ["PATH"] = "/nonexistent"
 c.powering_off = 0.0
 asyncio.run(ctl.power_off(c, "test")); os.environ["PATH"] = path

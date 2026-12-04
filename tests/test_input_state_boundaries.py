@@ -3,7 +3,7 @@ Test view / output lock counted from the inputs held at that moment (not "as aft
     python3 tests/test_input_state_boundaries.py receiver"""
 import os, sys, threading, time
 sys.path.insert(0, os.path.dirname(__file__))
-from rxenv import *                                              # noqa
+from rxenv import *
 import rx_console
 import rx_hotkeys as Hk
 import rx_master
@@ -13,7 +13,7 @@ import rx_winapi as Wapi
 from rx_buttons import BUTTON_CODES
 from rx_console import Console, ConsoleConfig
 
-from chk import check, fails                                  # noqa: E402  (shared helper, tests/chk.py)
+from chk import check, fails
 
 PS, SHARE, CROSS, OPTIONS = (BIT[BUTTON_CODES[n]] for n in ("ps", "share", "cross", "options"))
 

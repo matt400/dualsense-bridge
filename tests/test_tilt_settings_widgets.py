@@ -3,9 +3,9 @@
 import os, sys
 sys.path.insert(0, os.path.dirname(__file__))
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
-from rxenv import *                                              # noqa
+from rxenv import *
 
-from chk import check, fails                                  # noqa: E402  (shared helper, tests/chk.py)
+from chk import check, fails
 
 
 # 3 + 4. widgets (need Qt)
@@ -27,7 +27,7 @@ sec = QG.TiltSection()
 live, saved = [], []
 sec.changed.connect(live.append)
 sec.committed.connect(lambda slot, cfg: saved.append((slot, cfg)))
-for v in (5, 6, 7, 8, 9):                                        # a slider drag: many steps in a row
+for _v in (5, 6, 7, 8, 9):                                        # a slider drag: many steps in a row
     sec.sl["deadzone"].slider.setValue(sec.sl["deadzone"].slider.value() + 1)
 check(len(live) == 5 and not saved, "tilt: every step reaches the engine, nothing is written yet")
 QTest.qWait(QG.SAVE_DELAY_MS + 150)

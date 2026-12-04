@@ -109,7 +109,7 @@ def uptime_s() -> float | None:
     """Return the seconds since Windows started (GetTickCount64), or None."""
     try:
         k32.GetTickCount64.restype = ctypes.c_uint64
-        return k32.GetTickCount64() / 1000
+        return int(k32.GetTickCount64()) / 1000
     except (AttributeError, OSError, TypeError):
         return None
 

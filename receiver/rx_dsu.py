@@ -56,7 +56,7 @@ dsu: socket.socket | None = None
 _threads: list[threading.Thread] = []
 dsu_clients: dict[tuple[str, int], float] = {}
 dsu_lock = threading.Lock()
-_resend = [False]           # a new subscriber: tx_thread sends the state of all connected pads right away
+_resend = False             # guarded by dsu_lock; a new subscriber: tx_thread sends the state of all connected pads right away
 _cache: dict[int, tuple[int, ...]] = {}
 _acache: dict[tuple[int, int], bytes] = {}
 ANALOG_BITS: Final = ((0, 0x80), (0, 0x40), (0, 0x20), (0, 0x10),               # d-pad: left, down, right, up
@@ -150,6 +150,7 @@ def _recv(sock: socket.socket) -> tuple[bytes, tuple[str, int]] | None:
 
 def _subscribe(addr: tuple[str, int]) -> None:
     """Register (or renew) a data subscription; the number of clients is capped so forged addresses cannot become a stream source."""
+    global _resend
     with dsu_lock:
         new = addr not in dsu_clients
         if new and len(dsu_clients) >= C.DSU_MAX_CLIENTS:
@@ -157,7 +158,7 @@ def _subscribe(addr: tuple[str, int]) -> None:
         dsu_clients[addr] = time.monotonic()
         S.dsu_active = True
         if new:
-            _resend[0] = True
+            _resend = True
     if new:
         S.dsu_wake.set()       # a new client gets the state at once
 
@@ -222,6 +223,7 @@ class _TxState:
 
 def _live_clients() -> tuple[list[tuple[str, int]], bool]:
     """Drop expired subscriptions; return the remaining clients and whether a new one asked for the state."""
+    global _resend
     with dsu_lock:
         if dsu_clients:
             t_now = time.monotonic()
@@ -229,7 +231,7 @@ def _live_clients() -> tuple[list[tuple[str, int]], bool]:
                 del dsu_clients[a]
         clients = list(dsu_clients)
         S.dsu_active = bool(clients)
-        resend, _resend[0] = _resend[0], False
+        resend, _resend = _resend, False
     return clients, resend
 
 

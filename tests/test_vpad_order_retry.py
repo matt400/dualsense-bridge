@@ -5,10 +5,10 @@ even when its PnP is the slower one. A slot that failed and waits for a change i
 import os, sys, threading, time
 from dataclasses import replace
 sys.path.insert(0, os.path.dirname(__file__))
-from rxenv import *                                              # noqa
+from rxenv import *
 import rx_vpad, rx_settings
 import rx_state as S
-from chk import check, fails, wait_for                        # noqa: E402
+from chk import check, fails, wait_for
 
 
 class Slow(FakePad):

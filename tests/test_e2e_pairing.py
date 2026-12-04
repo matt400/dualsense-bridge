@@ -4,7 +4,7 @@ protocol v3; a wrong press and a sender with a configured key change nothing; pa
 import asyncio, os, stat, sys, threading
 sys.path.insert(0, os.path.dirname(__file__))
 TX = sys.argv[2]
-from rxenv import *                              # noqa  (receiver: argv[1])
+from rxenv import *
 sys.path.insert(1, TX)
 sys.path.insert(1, TX + "/../common")
 import pairing as P
@@ -120,7 +120,7 @@ async def main():
     # 3. pairing again (both sides already have a key): a new key replaces the old one
     await pair(c)
     await wait(lambda: RP.status().phase == RP.DONE, "re-paired")
-    assert TC.KEY == C.KEY and TC.KEY != key
+    assert TC.KEY == C.KEY and key != TC.KEY
     c.pad[0] = 99; c.send_state(True)
     await wait(lambda: S.states[0].lx == 99, "state with the new key")
     print("OK   pairing again with keys already set: both switch to the new key")
@@ -130,7 +130,7 @@ async def main():
     before = C.KEY
     assert RP.start()
     await wait(lambda: RP.status().phase == RP.FAILED, "refused")
-    assert RP.status().code == P.PAIR_FIXED_KEY and C.KEY == before
+    assert RP.status().code == P.PAIR_FIXED_KEY and before == C.KEY
     TC.KEY_FIXED = False
     print("OK   a sender with a configured key refuses, nothing changes")
     pinger.cancel(); hb.cancel()

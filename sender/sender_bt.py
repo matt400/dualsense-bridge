@@ -79,7 +79,7 @@ class Bluetooth:
         self.adapter_count = 0                       # how many adapters BlueZ sees
         self.devices: list[Device] = []
         self.last = (BTR_NONE, BTR_NONE, b"")       # the last operation: (BT_*, BTR_*, MAC 6 B)
-        self.busy: asyncio.Task | None = None       # the operation's task (tests wait for it)
+        self.busy: asyncio.Task[Any] | None = None      # the operation's task (tests wait for it)
         self.running = False                         # an operation is in progress (until its end, before the result is sent)
         self.scan: asyncio.subprocess.Process | None = None
         # scan start / stop one after another: a start is several calls (refresh, power, starting bluetoothctl) - a second

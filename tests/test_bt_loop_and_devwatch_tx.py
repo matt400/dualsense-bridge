@@ -7,7 +7,7 @@ import sender_config; sender_config.init(["127.0.0.1"])
 import sender_bt as SB
 import sender_supervisor as sup
 
-from chk import check, fails                                  # noqa: E402  (shared helper, tests/chk.py)
+from chk import check, fails
 
 
 # ---------- Bluetooth.loop: wake cleared before the work ----------

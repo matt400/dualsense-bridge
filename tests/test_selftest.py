@@ -4,10 +4,10 @@ simulated sender that answers like sender_selftest does (the old sender: no pack
 import json, os, re, sys, threading, time
 from datetime import datetime
 sys.path.insert(0, os.path.dirname(__file__))
-from rxenv import *                                              # noqa
+from rxenv import *
 
 import proto
-from chk import check, fails, wait_for                          # noqa: E402  (shared helper, tests/chk.py)
+from chk import check, fails, wait_for
 from proto import (BODY, PK_DUALSENSE, RUMBLE_HIDRAW, SENDER_VERSION, SR_COUNT, SR_DONE, SR_FB, SR_HAPT, SR_SPK, SR_SYS, SR_WRITES,
                    SRC_PC, SRC_REPEAT, SRC_WATCHDOG, SRF_PINNED, SRF_RT, ST_BEGIN, ST_END, ST_HAPTICS, ST_RECORDS, ST_SNAP, ST_SPEAKER,
                    T_STCMD, T_STRES)

@@ -7,10 +7,10 @@ import contextlib, io, os, stat, sys, tempfile
 sys.path.insert(0, sys.argv[1])
 sys.path.insert(1, sys.argv[1] + "/../common")
 import sender_config; sender_config.init(["127.0.0.1"])
-import proto, sender_migrate
+import sender_migrate
 import fileio
 
-from chk import check, fails                                  # noqa: E402  (shared helper, tests/chk.py)
+from chk import check, fails
 
 def mode(path):
     return stat.S_IMODE(os.stat(path).st_mode)

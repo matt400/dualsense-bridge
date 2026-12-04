@@ -3,14 +3,14 @@ entries), versions in separate folders, the pin file with SHA-256 of every file,
     python3 tests/test_hm_update.py receiver"""
 import hashlib, io, json, os, sys, tempfile, time, zipfile
 sys.path.insert(0, os.path.dirname(__file__))
-from rxenv import *                                              # noqa
+from rxenv import *
 import rx_hm, rx_hm_update as U
 
 REAL_PIN = (U.PINNED_TAG, dict(U.PINNED_SHA256))
 REAL_MIN = rx_hm.MIN_VERSION
 rx_hm.MIN_VERSION = (1, 0, 0)                  # the download / rollback cases below use small v1.x tags; the real floor is checked at the end
 
-from chk import check, fails, ok, raises                      # noqa: E402  (shared helper, tests/chk.py)
+from chk import check, fails, ok, raises
 
 sha = lambda b: hashlib.sha256(b).hexdigest()
 
@@ -275,7 +275,7 @@ try:
         RC.elevate()
         check(False, "no administrator: exit after starting through UAC")
     except SystemExit as e:
-        check(e.code == 0 and ran and ran[-1][-2:] == ["--autostart", "on"], f"UAC z tymi samymi argumentami: {ran}")
+        check(e.code == 0 and ran and ran[-1][-2:] == ["--autostart", "on"], f"UAC with the same arguments: {ran}")
     rx_winapi.relaunch_admin = lambda cmd: False
     RC.elevate()
     ok("refused in UAC: the receiver keeps running")
@@ -303,9 +303,9 @@ try:
         rx_hm._load_clr("x.dll")
         check(False, "no .NET 10: an error before the CLR is loaded")
     except rx_hm.HMError as e:
-        check(e.need_dotnet and "8.0.20" in str(e) and "9.0.9" in str(e), f"komunikat z znalezionymi wersjami: {e}")
+        check(e.need_dotnet and "8.0.20" in str(e) and "9.0.9" in str(e), f"the message lists the versions found: {e}")
     rx_hm.net_runtimes = lambda: [RT("8.0.20"), RT("10.0.2"), RT("10.0.12"), RT("11.0.0-preview")]
-    check(rx_hm.best_runtime().version == "11.0.0-preview" or rx_hm.best_runtime().version.startswith("1"), "najnowszy >= 10")
+    check(rx_hm.best_runtime().version == "11.0.0-preview" or rx_hm.best_runtime().version.startswith("1"), "the newest >= 10")
     rx_hm.os.name = "nt"
     rx_hm.net_runtimes = lambda: [RT("8.0.20")]
     check(rx_hm.need_dotnet(), "window: .NET 10 needs to be installed")
@@ -330,6 +330,21 @@ try:
             check(False, "no pythonnet: error")
         except rx_hm.HMError as e:
             check(not e.need_dotnet and "pythonnet" in str(e), f"no pythonnet: a message about pythonnet: {e}")
+    # a RuntimeError from pythonnet.load is a failed runtime start, not "already loaded" (load() returns quietly then): it surfaces
+    rx_hm.net_runtimes = lambda: [RT("10.0.12")]
+    rx_hm._clr_ready = False
+    def failing_load(*a, **kw):
+        raise RuntimeError("Failed to initialize Python.Runtime.dll")
+    real_pn = sys.modules.get("pythonnet")
+    sys.modules["pythonnet"] = _t.SimpleNamespace(load=failing_load)
+    try:
+        raises(rx_hm.HMError, lambda: rx_hm._load_clr("x.dll"), "pythonnet.load RuntimeError -> HMError, not swallowed")
+        check(not rx_hm._clr_ready, "a failed load does not mark the CLR as ready")
+    finally:
+        if real_pn is None:
+            sys.modules.pop("pythonnet", None)
+        else:
+            sys.modules["pythonnet"] = real_pn
 finally:
     rx_hm.net_runtimes, rx_hm._clr_ready, subprocess.run, rx_hm.os.name = real_rt, real_clr, real_run, real_os
 

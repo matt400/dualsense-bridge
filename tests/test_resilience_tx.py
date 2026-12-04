@@ -20,7 +20,7 @@ async def run():
     alive = not task.done()
     task.cancel()
     try: await task
-    except (asyncio.CancelledError, Exception): pass
+    except (asyncio.CancelledError, Exception): pass   # noqa: BLE001  (the loop's own error is what the test injects)
     check(alive and beats["n"] >= 2, f"the sender keeps running after an error in the heartbeat loop {beats}")
 asyncio.run(run())
 sys.exit(1 if fails else 0)

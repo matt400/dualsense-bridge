@@ -4,7 +4,7 @@ inside the panel, ✕ clicks, ○ closes, focus goes back to the icon). Screensh
 import sys, os, time
 sys.path.insert(0, os.path.dirname(__file__))
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
-from rxenv import *                                              # noqa
+from rxenv import *
 import rxenv
 from PySide6.QtCore import QPoint, Qt
 from PySide6.QtTest import QTest
@@ -90,7 +90,7 @@ bt_state(st=BTS_NO_TOOL); win.slow_tick()
 assert win.bt_btn.icon().cacheKey() == status_icon("bad").cacheKey() and "busctl" in win.bt_btn.toolTip()
 ok("header: Bluetooth icon with a dot (grey / green / blue while scanning / yellow / red) and a state description")
 
-# ---------- panel: otwieranie, keepalive, lista ----------
+# ---------- panel: opening, keepalive, list ----------
 bt_list(DEVS)
 rxenv.sent.clear()
 win.bt_btn.click(); settle_drawers(win)
@@ -107,7 +107,7 @@ QTest.qWait(int(RB.KEEPALIVE_S * 1000) + 300)
 assert (BT_LIST, 0, bytes(6)) in cmds(), "keepalive co KEEPALIVE_S"
 ok("panel: slides in from the right over the window, list keepalive, rows with signal, state and the right action")
 
-# ---------- akcje ----------
+# ---------- actions ----------
 rs[1].btn.click()
 assert without_list(cmds()) == [(BT_PAIR, 0, mac_bytes(PAD))] * 3
 drawer.refresh()
@@ -173,7 +173,7 @@ def press(name):
 bt_list(DEVS)                    # a fresh list: on a slow runner the last one can be older than RB.STALE_S by now
 win.bt_btn.setFocus(Qt.FocusReason.TabFocusReason)
 press("cross"); settle_drawers(win)
-assert drawer.is_open() and drawer.isAncestorOf(QApplication.focusWidget()), "✕ na ikonie otwiera panel z fokusem w nim"
+assert drawer.is_open() and drawer.isAncestorOf(QApplication.focusWidget()), "✕ on the icon opens the panel with the focus inside"
 seen = []
 for _k in range(12):
     press("dpad_down")

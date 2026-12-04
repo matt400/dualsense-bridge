@@ -8,7 +8,7 @@ import gitupdate
 import proto
 
 TMP = tempfile.mkdtemp()
-from chk import check, fails                                  # noqa: E402  (shared helper, tests/chk.py)
+from chk import check, fails
 
 
 # git pull: list of changed files with names containing spaces (requirements in a folder with a space etc.)

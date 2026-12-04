@@ -3,14 +3,14 @@ thread sends to the sender (gating by version, repeats, refresh), and the mute b
     python3 tests/test_leds.py receiver"""
 import os, sys, time
 sys.path.insert(0, os.path.dirname(__file__))
-from rxenv import *                                              # noqa
+from rxenv import *
 import proto
 import rx_hm
 import rx_report
 from rx_buttons import BUTTON_CODES
 from proto import LEDS_MUTE, LEDS_PLAYER, MUTE_BIT, MUTE_ON, MUTE_PULSE, T_FB, T_LEDS, Codec
 
-from chk import check, fails                                  # noqa: E402  (shared helper, tests/chk.py)
+from chk import check, fails
 
 # ---------- parse_leds: the bytes of hid-playstation's struct dualsense_output_report_common ----------
 data = bytearray(47)
@@ -18,7 +18,7 @@ check(rx_hm.parse_leds(0x02, data) is None, "without validity flags no LED chang
 data[1], data[8], data[43] = 0x01, 2, 0x15
 check(rx_hm.parse_leds(0x02, data) == (2, None), "flag 0x01 = mute LED (byte 8), player LEDs without a flag = None")
 data[1] = 0x10
-check(rx_hm.parse_leds(0x02, data) == (None, 0x15), "flaga 0x10 = diody gracza (bajt 43)")
+check(rx_hm.parse_leds(0x02, data) == (None, 0x15), "flag 0x10 = player LEDs (byte 43)")
 data[1] = 0x11 | 0x04
 check(rx_hm.parse_leds(0x02, data) == (2, 0x15), "both flags (together with the lightbar colour)")
 check(rx_hm.parse_leds(0x05, data) is None and rx_hm.parse_leds(0x02, data[:46]) is None, "another report / too short: ignored")
@@ -95,17 +95,17 @@ check(Codec().parse(pkts[0][0])[0] == T_LEDS if not N.codec.key else True, "reco
 
 # ---------- the mute button: state packet -> s.mute -> bit 2 of buttons[2] in the DualSense report ----------
 state(0)
-check(S.states[0].mute is False, "start: mute puszczony")
+check(S.states[0].mute is False, "start: mute released")
 state(0, mask=MUTE_BIT)
 check(S.states[0].mute is True and S.states[0].mask == 0 and S.states[0].raw[0] == 0,
       "mute bit from the sender: s.mute = True, and the button mask (remap, shortcuts, master) does not see it")
 rep = rx_report.build_ds5_report(S.output(0), 0, False)
-check(rep[9] & 0x04 == 0x04 and rep[9] & 0x03 == 0, f"raport DualSense: buttons[2] bit 2 = mute ({rep[9]:#x})")
+check(rep[9] & 0x04 == 0x04 and rep[9] & 0x03 == 0, f"DualSense report: buttons[2] bit 2 = mute ({rep[9]:#x})")
 state(0, mask=BIT[BUTTON_CODES["cross"]] | MUTE_BIT)
 rep = rx_report.build_ds5_report(S.output(0), 0, False)
 check(rep[9] == 0x04 and rep[7] & 0xF0, f"mute together with a button: the mute bit in buttons[2], the button in buttons[0] ({rep[7]:#x} {rep[9]:#x})")
 state(0)
-check(S.states[0].mute is False and rx_report.build_ds5_report(S.output(0), 0, False)[9] & 0x04 == 0, "puszczony mute znika z raportu")
+check(S.states[0].mute is False and rx_report.build_ds5_report(S.output(0), 0, False)[9] & 0x04 == 0, "a released mute leaves the report")
 check(rx_report.build_ds5_report(S.NEUTRAL_OUT, 0, False)[9] == 0, "neutral report (Test view, new pad) without mute")
 state(0, mask=MUTE_BIT)
 with_mute = bytes(rx_report.build_report(S.output(0), 5, False))

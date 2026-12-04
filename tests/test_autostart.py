@@ -3,7 +3,7 @@ migration of the old entry, a Run entry as the fallback when schtasks fails, dis
 import os, sys, types
 import xml.etree.ElementTree as ET
 sys.path.insert(0, os.path.dirname(__file__))
-from rxenv import *                                              # noqa
+from rxenv import *
 import rx_autostart as A
 from chk import ok
 NS = {"t": "http://schemas.microsoft.com/windows/2004/02/mit/task"}

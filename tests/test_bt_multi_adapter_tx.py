@@ -111,7 +111,7 @@ async def t_power():
         ctl.sender_bt.bt = SB.Bluetooth(run=bus, emit=lambda *a: None)
         await ctl.power_off(C(), "test")
         assert not [c for c in bus.calls if "Disconnect" in c] and f"disconnect {PAD}" in open(LOG).read()
-        open(LOG, "w").close()                          # brak busctl -> zapas: bluetoothctl
+        open(LOG, "w").close()                          # no busctl -> fallback: bluetoothctl
         ctl.sender_bt.bt = SB.Bluetooth(run=Bus(missing=True), emit=lambda *a: None)
         await ctl.power_off(C(), "test")
         assert f"disconnect {PAD}" in open(LOG).read()

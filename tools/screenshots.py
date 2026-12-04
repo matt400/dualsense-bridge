@@ -18,7 +18,7 @@ OUT = Path(sys.argv[1] if len(sys.argv) > 1 else ROOT / "docs" / "img").resolve(
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 os.environ["PATH"] = f"{ROOT / 'tests' / 'fakebin'}{os.pathsep}{os.environ['PATH']}"   # no real bluetoothctl
 sys.path.insert(0, str(ROOT / "tests"))
-sys.argv[1:] = [str(ROOT / "receiver")]                          # rxenv bierze katalog receivera z argv[1]
+sys.argv[1:] = [str(ROOT / "receiver")]                          # rxenv takes the receiver folder from argv[1]
 
 from rxenv import BIT, C, N, S, TMP, F, feed, state, store      # noqa: E402
 

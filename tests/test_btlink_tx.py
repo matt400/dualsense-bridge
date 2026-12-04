@@ -8,12 +8,12 @@ import sender_bt as SB
 import sender_btlink as BL
 from proto import BODY, BTD_CONNECTED, BTD_PAD, BTD_PAIRED, BTL_LQ, BTL_RSSI, T_BTLINK, mac_bytes
 
-from chk import check, fails, raises                          # noqa: E402  (shared helper, tests/chk.py)
+from chk import check, fails, raises
 
 
 PAD, PAD2, OTHER = "aa:bb:cc:dd:ee:01", "aa:bb:cc:dd:ee:02", "11:22:33:44:55:66"
 
-# ---------- ramki HCI ----------
+# ---------- HCI frames ----------
 check(BL.hci_command(BL.OPCODE_RSSI, 0x2A).hex() == "010514022a00", "Read RSSI: packet 01 | opcode 0x1405 LE | length 2 | handle")
 check(BL.hci_command(BL.OPCODE_LINK_QUALITY, 0x0102).hex() == "010314020201", "Read Link Quality: opcode 0x1403")
 
@@ -126,7 +126,7 @@ raw = BL.RawHci(d)
 raw.query = DummySock([])
 BL.fcntl.ioctl, real_ioctl = fake_ioctl, BL.fcntl.ioctl
 try:
-    check(raw.handle(3, PAD) == 42 and raw.handle(3, OTHER) is None, "RawHci.handle: uchwyt z HCIGETCONNLIST")
+    check(raw.handle(3, PAD) == 42 and raw.handle(3, OTHER) is None, "RawHci.handle: the handle from HCIGETCONNLIST")
 finally:
     BL.fcntl.ioctl = real_ioctl
 

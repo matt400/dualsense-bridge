@@ -15,10 +15,11 @@ import sender_rumble as R
 import sender_state as state
 import sender_supervisor as sup
 from evdev import ecodes as ec
-from proto import CAP_HAPTICS, HAPT_CHUNK, HAPT_END, HAPT_START, T_HAPT, TRIG2_OFF, Codec, SeqFilter
+from proto import CAP_HAPTICS, HAPT_CHUNK, HAPT_END, HAPT_START, T_HAPT, Codec, SeqFilter
 from fakedev import common, crc_ok, new_hidraw, reports
 
 from chk import ok
+import itertools
 KEY = b"0123456789abcdef"
 
 
@@ -175,7 +176,7 @@ async def scenarios():
     assert len(last) == 142 and last[13:77] == chunk(1) and crc_ok(last)
     out = reports(path)
     seqs = [x[1] >> 4 for x in out]
-    assert all((b - a) & 0x0F == 1 for a, b in zip(seqs, seqs[1:])), f"one sequence counter for 0x31 and 0x32: {seqs}"
+    assert all((b - a) & 0x0F == 1 for a, b in itertools.pairwise(seqs)), f"one sequence counter for 0x31 and 0x32: {seqs}"
     r.haptics_end()
     c = common(reports(path)[-1])
     # the PC set the triggers above (power 0 = full): every report now carries the motor power flag too
@@ -353,7 +354,7 @@ assert sender_config.C.HAPTICS_BUFFER_MS == 20.0 and sender_config.C.HAPTICS_MOT
 for given, want_ms, want_motors in ((5000, 200.0, "haptics"), (1, 10.0, "haptics"), (35, 35.0, "rumble")):
     cfg.update(haptics_buffer_ms=given, haptics_motors={"rumble": "Rumble "}.get("rumble") if want_motors == "rumble" else "nonsense")
     sender_config._apply_runtime(cfg)
-    assert sender_config.C.HAPTICS_BUFFER_MS == want_ms and sender_config.C.HAPTICS_MOTORS == want_motors, (given, sender_config.C.HAPTICS_BUFFER_MS)
+    assert want_ms == sender_config.C.HAPTICS_BUFFER_MS and want_motors == sender_config.C.HAPTICS_MOTORS, (given, sender_config.C.HAPTICS_BUFFER_MS)
 sender_config._apply_runtime(dict(sender_config.DEFAULTS))
 ok("settings: haptics_buffer_ms clamped to 10-200 ms, haptics_motors falls back to haptics")
 print("HAPTICS TX OK")

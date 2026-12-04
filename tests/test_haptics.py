@@ -1,17 +1,17 @@
 """Receiver: game haptics (HD haptics) - decimation 48 kHz -> 3 kHz (Goertzel, DC, clipping), T_HAPT packets, the link (START / END,
 silence = no traffic, pacing, queue), the CAP_HAPTICS gate, master, composite fallback, per-pad setting, default audio output.
     python3 tests/test_haptics.py receiver"""
-import math, os, struct, sys, types
+import math, os, struct, sys
 from array import array
 from dataclasses import replace
 sys.path.insert(0, os.path.dirname(__file__))
-from rxenv import *                                              # noqa  (Windows stubs, TMP, store, sent)
-import rx_audio, rx_haptics as H, rx_master, rx_settings
+from rxenv import *
+import rx_audio, rx_haptics as H, rx_settings
 import rx_state as S
-from proto import CAP_HAPTICS, HAPT_CHUNK, HAPT_END, HAPT_FRAMES, HAPT_START, T_CMD
+from proto import CAP_HAPTICS, HAPT_CHUNK, HAPT_END, HAPT_FRAMES, HAPT_START
 import proto
 
-from chk import check, fails                                  # noqa: E402  (shared helper, tests/chk.py)
+from chk import check, fails
 
 
 def pcm(fn, n, rate=48000, ch=4, amp=16000):
@@ -59,7 +59,7 @@ for a, b in ((0, 7), (7, 1000), (1000, 1001), (1001, 4800)):
     l, r = d.feed(data[a * fb:b * fb])
     parts[0].extend(l)
     parts[1].extend(r)
-check(len(one[0]) == len(parts[0]) and max(abs(x - y) for x, y in zip(one[0], parts[0])) < 1e-6, "filter state kept between calls")
+check(len(one[0]) == len(parts[0]) and max(abs(x - y) for x, y in zip(one[0], parts[0], strict=False)) < 1e-6, "filter state kept between calls")
 # silence after sound: the same phase and result as the full FIR
 d1, d2 = H.Decimator(), H.Decimator()
 sig = pcm(lambda k: math.sin(0.05 * k), 2000) + bytes(8 * 6000)
@@ -67,18 +67,19 @@ l1, _r = d1.feed(sig)
 l2 = []
 for k in range(0, 8000, 400):
     l2 += d2.feed(sig[k * 8:(k + 400) * 8])[0]
-check(len(l1) == len(l2) and max(abs(x - y) for x, y in zip(l1, l2)) < 1e-6 and l1[-1] == 0.0, "the fast silence path changes neither the result nor the phase")
+check(len(l1) == len(l2) and max(abs(x - y) for x, y in zip(l1, l2, strict=False)) < 1e-6 and l1[-1] == 0.0, "the fast silence path changes neither the result nor the phase")
 
 # clipping
 big = H.quantize([32767.0, -32768.0, 20000.0, 100.0, 0.0], 2.0)
 check(big[0] == 127 and big[1] == -127 and big[4] == 0 and -127 <= big[2] <= 127, f"soft clip, no wrap-around: {big}")
-check(H.quantize([256.0 * 50], 1.0) == [50] and H.quantize([1e9, -1e9], 2.0) == [127, -127], "liniowo do kolana, ekstremum nasyca")
+check(H.quantize([256.0 * 50], 1.0) == [50] and H.quantize([1e9, -1e9], 2.0) == [127, -127], "linear up to the knee, the extremes saturate")
 check(H.quantize([30000.0], 0.0) == [0], "strength 0 % = zero")
 
 # ---------- packet ----------
 ch = H.make_chunk(list(range(32)), [-v for v in range(32)])
-check(len(ch) == HAPT_CHUNK == 64 and ch[0] == 0 and ch[1] == 0 and ch[2] == 1 and ch[3] == 255, "chunk: 32 ramki stereo s8, lewy pierwszy")
+check(len(ch) == HAPT_CHUNK == 64 and ch[0] == 0 and ch[1] == 0 and ch[2] == 1 and ch[3] == 255, "chunk: 32 stereo s8 frames, left first")
 import rx_net
+import itertools
 got = []
 rx_net.send_peer = lambda pkt: got.append(pkt)
 rx_net.send_haptics(0, 2 ** 32 + 5, HAPT_START, ch)
@@ -124,10 +125,10 @@ n_tone = len(sent_pk)
 check(n_tone >= 40, f"sound = a packet stream ({n_tone})")
 check(sent_pk[0][3] == HAPT_START and all(p[3] == 0 for p in sent_pk[1:n_tone]), "START only on the first")
 nums = [p[2] for p in sent_pk]
-check(all(b - a == HAPT_FRAMES for a, b in zip(nums, nums[1:])), "continuous numbering, +32, no repeats")
-gaps = [b[0] - a[0] for a, b in zip(sent_pk[10:], sent_pk[11:n_tone])]
+check(all(b - a == HAPT_FRAMES for a, b in itertools.pairwise(nums)), "continuous numbering, +32, no repeats")
+gaps = [b[0] - a[0] for a, b in itertools.pairwise(sent_pk)]
 check(gaps and sum(gaps) / len(gaps) > 0.0095 and max(gaps) < 0.03, f"audio clock pacing (mean {1000 * sum(gaps) / len(gaps):.1f} ms)")
-check(all(p[1] == 0 and len(p[4]) == 64 for p in sent_pk), "pad fizyczny 0, chunk 64 B")
+check(all(p[1] == 0 and len(p[4]) == 64 for p in sent_pk), "physical pad 0, chunk 64 B")
 check(any(p[4][2:] != bytes(62) for p in sent_pk[:n_tone]), "the chunks carry a signal")
 run_link(0.6, lambda k: bytes(480 * 8))
 end_pk = [p for p in sent_pk if p[3] & HAPT_END]
@@ -135,7 +136,7 @@ check(len(end_pk) == 1 and sent_pk[-1] is end_pk[0], "after silence exactly one 
 quiet_from = len(sent_pk)
 run_link(1.0, lambda k: bytes(480 * 8))
 check(len(sent_pk) == quiet_from, "no traffic in silence")
-tail = [p for p in sent_pk if p[3] & HAPT_END][0]
+tail = next(p for p in sent_pk if p[3] & HAPT_END)
 check((tail[0] - sent_pk[n_tone - 1][0]) < 0.4, "END after a short silence (under 400 ms)")
 before = len(sent_pk)
 run_link(0.1, tone)
@@ -158,7 +159,7 @@ for _ in range(400):
     now[0] += 0.0025
     lk2.step(now[0])
 check(lk2.dropped > 0, f"too long a chunk: the oldest chunks dropped ({lk2.dropped}), the numbering has a gap")
-check(all(b[0] - a[0] > 0.008 for a, b in zip(sent_pk, sent_pk[1:] if len(sent_pk) > 1 else [])), "no packet burst")
+check(all(b[0] - a[0] > 0.008 for a, b in zip(sent_pk, sent_pk[1:] if len(sent_pk) > 1 else [], strict=False)), "no packet burst")
 check(sent_pk and sent_pk[0][2] == HAPT_START, "START on the first one sent")
 
 # ---------- bramki ----------
@@ -240,7 +241,7 @@ S.sender_info[0] = S.sender_info[1] = (proto.SENDER_VERSION, 3 | CAP_HAPTICS, 0)
 H.links[:] = []
 why = H.test(1)
 check(why is not None and "master" in why and not H.link(1)._inject, f"haptics test: a non-master pad gets a reason, nothing waits in the queue ({why!r})")
-check(H.test(0) is None and H.link(0)._inject, "test haptyki: master dostaje ton")
+check(H.test(0) is None and H.link(0)._inject, "haptics test: the master gets the tone")
 H.link(0)._inject.clear()
 # a tone queued before it was forbidden (settings changed meanwhile): the queue is cleared, the tone does not play "later"
 sent_pk.clear()

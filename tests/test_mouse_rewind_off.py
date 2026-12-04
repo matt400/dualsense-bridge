@@ -1,7 +1,7 @@
 """Touchpad mouse: with click_rewind_ms = 0 (the rewind off) a click undoes no movement, even one from the same clock tick."""
 import os, sys
 sys.path.insert(0, os.path.dirname(__file__))
-from rxenv import *                                              # noqa
+from rxenv import *
 import rxenv
 import rx_mouse, rx_settings
 from proto import T_CLICK, T_MOUSE

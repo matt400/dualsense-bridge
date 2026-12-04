@@ -4,12 +4,12 @@ report, a DLL change in the settings, no pad (and a clear reason) when HIDMaestr
 import os, sys, threading, time, types
 from dataclasses import replace
 sys.path.insert(0, os.path.dirname(__file__))
-from rxenv import *                                              # noqa
+from rxenv import *
 import rx_vpad, rx_events as ev, rx_feedback as F, rx_hm, rx_report as R, rx_settings
 import rx_state as S
 from rx_padstate import PadState
 
-from chk import check, fails                                  # noqa: E402  (shared helper, tests/chk.py)
+from chk import check, fails
 
 
 def vpad(**kw):
@@ -62,7 +62,7 @@ check(rx_vpad.kinds[0] == rx_vpad.kinds[1] == "ds5", "pad kind in kinds (window)
 S.want[0].set(); S.wake[0].set()
 time.sleep(0.3)
 check(pad_id(0) == first0 and pad_id(1) == first1, "pad 1 joins the existing placeholder - no switching")
-# pad 2 wychodzi: slot 1 znika, slot 0 zostaje (to pad 1)
+# pad 2 leaves: slot 1 goes away, slot 0 stays (that is pad 1)
 S.want[1].clear(); S.wake[1].set()
 check(wait(lambda: not S.plugged[1]) and S.plugged[0] and pad_id(0) == first0, "pad 2 disconnected: slot 0 stays")
 # pad 2 comes back, pad 1 leaves: slot 0 becomes the placeholder, does not vanish (pad 2 stays player 2)
@@ -248,13 +248,13 @@ open(os.path.join(d, rx_hm.DLL), "wb").close()
 check(rx_hm.find_dll(d) == os.path.join(d, rx_hm.DLL), "hm_dll may point to a folder")
 
 
-# ---------- raport DualSense ----------
+# ---------- DualSense report ----------
 s = PadState(lx=1, ly=2, rx=3, ry=4, lt=5, rt=255, hx=1, hy=0, mask=BIT[304] | BIT[310] | R.PS_BIT,
          gyro=(0, 0, 0), acc=(1, 2, 3), touch=((1, 7, 1919, 1079), (0, 0, 0, 0)), tp=True, batt_ds5=0x10 | 5)
 b = R.build_ds5_report(s, 300, False)
 check(len(b) == 63 and b[:7] == bytes((1, 2, 3, 4, 5, 255, 300 & 0xFF)), f"sticks, triggers, counter: {b[:7].hex()}")
 check(b[7] == (2 | 0x20) and b[8] == (0x01 | 0x04 | 0x08) and b[9] == 0x03, f"D-pad + cross, L1 + L2 and R2 digital, PS + click: {b[7:10].hex()}")
-check(b[21:27] == bytes((1, 0, 2, 0, 3, 0)), "akcelerometr w bajtach 21..26")
+check(b[21:27] == bytes((1, 0, 2, 0, 3, 0)), "accelerometer in bytes 21..26")
 check(b[32] == 7 and b[33] == 0x7F and (b[34] & 0x0F) == 0x07 and ((b[34] >> 4) | (b[35] << 4)) == 1079,
       "the touch goes to the DualSense as it is (1920x1080)")
 b4 = R.build_report(s, 1, False)
@@ -267,7 +267,7 @@ check(N.ds5_batt_byte(100, 1) == 0x2A, "full on the cable")
 # the pad battery in 10 % steps (kernel: level * 10 + 5) comes back unchanged in the game: 35 % does not drop to 25 %, 75 % does not rise to 85 %
 check([N.ds5_batt_byte(p, 0) & 0x0F for p in range(5, 100, 10)] == list(range(10)), "level = pct // 10 for every pad step")
 check([N.ds5_batt_byte(p, 0) * 10 + 5 for p in (35, 75)] == [35, 75], "35 % and 75 % without distortion")
-check(N.ds5_batt_byte(100, 0) == 10 and N.ds5_batt_byte(0, 0) == 0, "100 % = poziom 10, 0 % = poziom 0")
+check(N.ds5_batt_byte(100, 0) == 10 and N.ds5_batt_byte(0, 0) == 0, "100 % = level 10, 0 % = level 0")
 check(N.ds5_batt_byte(55, 1) == 0x15 and N.ds5_batt_byte(255, 0) == 0x2A, "charging; unknown level (pad on USB) = full")
 b = R.build_ds5_report(s, 1, True)
 check(b[9] == 0x01 and b[32] & 0x80, "mouse mode: no touchpad click and no touch in the game")

@@ -35,7 +35,7 @@ def _eviocgmtslots(nslots: int) -> int:
     return ioc(IOC_READ, EVIOC_MAGIC, EVIOCGMTSLOTS_NR, INT32_BYTES * (nslots + 1))
 
 
-def read_mt(dev: InputDevice, nslots: int = 2) -> list[tuple[int, int, int]]:
+def read_mt(dev: InputDevice[str], nslots: int = 2) -> list[tuple[int, int, int]]:
     """Read the current finger state straight from the kernel.
 
     Needed after SYN_DROPPED - the events were lost, but the kernel still knows which fingers are down and where.
@@ -105,7 +105,7 @@ class _Session:
         self.pend = [0, 0]            # movement held back until touch_start_move is exceeded
 
 
-def _touch_range(dev: InputDevice | None) -> tuple[int, int]:
+def _touch_range(dev: InputDevice[str] | None) -> tuple[int, int]:
     """Return the largest X / Y the touchpad reports; the DualSense defaults when there is no device or it cannot say."""
     if dev is None:
         return TOUCH_DEFAULT_MAX_X, TOUCH_DEFAULT_MAX_Y
@@ -220,7 +220,7 @@ def _frame_tap(c: Ctrl, sess: _Session, now: float) -> None:
         c.send_tap(MOUSE_TAP)
 
 
-def _kernel_slots(dev: InputDevice | None, n: int) -> Sequence[tuple[int, int | None, int | None]]:
+def _kernel_slots(dev: InputDevice[str] | None, n: int) -> Sequence[tuple[int, int | None, int | None]]:
     """Read the multitouch slot state from the kernel ``[(tracking_id, x, y)]``.
 
     Without the ioctl (another platform, tests) the fingers are lifted and the position is unknown (None).

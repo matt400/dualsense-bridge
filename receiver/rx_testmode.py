@@ -172,7 +172,7 @@ def may_escape(i: int) -> bool:
     return m.when_absent == "all" if ms is None else i == ms
 
 
-def on_state(i: int, raw: tuple) -> bool:
+def on_state(i: int, raw: tuple[int, int, int, int, int]) -> bool:
     """Raw buttons of slot i changed (network thread), raw = (mask, hx, hy, lt, rt) before they are stored in the state.
 
     Detects the rising edge of Options + Create on a pad that may escape. -> True when the exit has just been performed.
@@ -191,7 +191,7 @@ def on_state(i: int, raw: tuple) -> bool:
     return True
 
 
-def escape(i: int, raw: tuple | None = None) -> None:
+def escape(i: int, raw: tuple[int, int, int, int, int] | None = None) -> None:
     """Forced exit from the Test view through pad i: end the block, neutral inputs until released, the window leaves.
 
     raw: the state of pad i from the packet that triggered the exit - stored at once because the combination is in it

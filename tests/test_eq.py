@@ -5,13 +5,13 @@ import json, math, os, sys, tempfile, time
 from array import array
 from dataclasses import replace
 sys.path.insert(0, os.path.dirname(__file__))
-from rxenv import *                                              # noqa  (Windows stubs, TMP, store, sent)
+from rxenv import *
 import rx_eq as E, rx_haptics as H, rx_settings, rx_speaker as K
 import rx_state as S
 from proto import CAP_SPEAKER, SPK_BYTES
 import proto
 
-from chk import check, fails, raises                          # noqa: E402  (shared helper, tests/chk.py)
+from chk import check, fails, raises
 
 RATE = 48000
 
@@ -90,7 +90,7 @@ check(max(abs(v) for v in keep.process([0.0] * 50)) > 1.0, "changing another ban
 # ---------- settings: clamping, presets ----------
 check(E.clamp((20, -20, 1.4, 2.6, 0)) == (12, -12, 1, 3, 0), "clamp: ±12 dB range, rounding")
 for bad in ((1, 2, 3), (1, 2, 3, 4, "x"), (1, 2, 3, 4, True), (1, 2, 3, 4, 5, 6)):
-    raises(ValueError, lambda: E.clamp(bad), f"clamp odrzuca {bad!r}")
+    raises(ValueError, lambda bad=bad: E.clamp(bad), f"clamp refuses {bad!r}")
 check(all(E.preset_of(v) == k and len(v) == E.NUM_BANDS and all(E.GAIN_DB[0] <= d <= E.GAIN_DB[1] for d in v) for k, v in E.PRESETS.items()),
       "presets: valid and recognized by their values")
 check(E.preset_of((1, 0, 0, 0, 0)) == "custom", "other values = custom")
@@ -215,7 +215,7 @@ sp_s.link.write(memoryview(w.tobytes()), len(w) * 2)
 sp_s.step(silent_clock[0])
 check(all(z == [0.0, 0.0] for z in sp_s._eq._z), "a block of digital silence zeroes the filter state (no click on resume)")
 
-# ---------- przycisk testu ----------
+# ---------- test button ----------
 apply_eq(band(2, 12))
 plain = K.SpeakerLink(0)
 plain.ensure_thread = lambda: None
@@ -223,7 +223,7 @@ boost = K.SpeakerLink(0)
 boost.ensure_thread = lambda: None
 plain.test(1.0)
 boost.test(1.0, band(2, 12))
-check(len(plain._inject) == len(boost._inject) and list(plain._inject)[0] != list(boost._inject)[0],
+check(len(plain._inject) == len(boost._inject) and next(iter(plain._inject)) != next(iter(boost._inject)),
       "the speaker test plays with the given equalizer (a different sound than flat)")
 check(max(abs(v) for fr in boost._inject for v in fr) <= 32767, "the jingle with a boost fits in int16")
 rx_state_calls = []

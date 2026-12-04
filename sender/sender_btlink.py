@@ -128,7 +128,7 @@ def find_handle(buf: bytes, mac: str) -> int | None:
         at = CONN_LIST_HEAD + k * CONN_ENTRY
         if len(buf) < at + CONN_ENTRY or buf[at + ENTRY_ADDR_AT:at + ENTRY_ADDR_AT + 6] != want:
             continue
-        handle = struct.unpack_from("<H", buf, at + ENTRY_HANDLE_AT)[0]
+        handle: int = struct.unpack_from("<H", buf, at + ENTRY_HANDLE_AT)[0]
         if buf[at + ENTRY_TYPE_AT] == ACL_LINK:
             return handle
         found = found if found is not None else handle      # a LE / SCO entry only when there is no ACL one

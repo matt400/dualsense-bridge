@@ -470,12 +470,13 @@ def indicator_button(on_click: Callable[[], None]) -> tuple[QPushButton, Callabl
     """A button with the Bluetooth icon and a status dot for the window header. -> (the button, a refresh function(now))."""
     btn = icon_button("bluetooth", _("Bluetooth nadajnika"))
     btn.clicked.connect(on_click)
-    last: list[tuple[str, str] | None] = [None]
+    last: tuple[str, str] | None = None
 
     def refresh(now: float) -> None:
+        nonlocal last
         level, text = BT.indicator(now)
-        if (level, text) != last[0]:
-            last[0] = (level, text)
+        if (level, text) != last:
+            last = (level, text)
             btn.setIcon(status_icon(level))
             btn.setToolTip(text + "\n" + _("Kliknij: skanowanie, parowanie i łączenie padów z nadajnikiem"))
     return btn, refresh

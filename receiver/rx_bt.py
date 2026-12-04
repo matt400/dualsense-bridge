@@ -172,7 +172,7 @@ def on_packet(t: int, data: bytes, now: float | None = None) -> None:
         _on_ctrl(v)
 
 
-def _on_state(v: tuple, now: float) -> None:
+def _on_state(v: tuple[Any, ...], now: float) -> None:
     """Store the new state; a BTF_LIST state starts (or, with 0 devices, clears) a device round; log a finished operation."""
     global status, devices, _round, controllers
     st, flags, left, conn, n, gen, op, res, mac = v
@@ -189,7 +189,7 @@ def _on_state(v: tuple, now: float) -> None:
     _log_result(status)
 
 
-def _on_dev(v: tuple) -> None:
+def _on_dev(v: tuple[Any, ...]) -> None:
     """Add a device to the current round; the list is replaced only when all `total` devices of that round have arrived."""
     global devices, _round
     gen, k, total, mac, rssi, flags, name = v
@@ -201,7 +201,7 @@ def _on_dev(v: tuple) -> None:
         devices, _round = tuple(r.got[i] for i in range(total)), None
 
 
-def _on_ctrl(v: tuple) -> None:
+def _on_ctrl(v: tuple[Any, ...]) -> None:
     """A controller round: the list is replaced only when it is complete (like devices)."""
     global controllers, _cround
     gen, k, total, flags, index, name = v

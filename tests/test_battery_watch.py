@@ -1,7 +1,7 @@
 """Receiver: the pad low-battery rule (rx_status.BatteryWatch) and the tray tooltip line - no Qt."""
 import os, sys
 sys.path.insert(0, os.path.dirname(__file__))
-from rxenv import *                                              # noqa  (Windows stubs, TMP, S)
+from rxenv import *
 import rx_status as ST
 from proto import STATE_CHARGING
 

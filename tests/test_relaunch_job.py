@@ -19,7 +19,7 @@ W.subprocess.Popen = popen
 refuse = False
 W._spawn(["python", "x.py"], {"creationflags": W.DETACHED_PROCESS | W.CREATE_NEW_PROCESS_GROUP})
 assert started == [W.DETACHED_PROCESS | W.CREATE_NEW_PROCESS_GROUP | W.CREATE_BREAKAWAY_FROM_JOB], started
-ok("restart: nowy proces startuje z CREATE_BREAKAWAY_FROM_JOB (zachowuje inne flagi)")
+ok("restart: the new process starts with CREATE_BREAKAWAY_FROM_JOB (other flags kept)")
 
 started.clear(); W._spawn(["python", "x.py"], {})
 assert started == [W.CREATE_BREAKAWAY_FROM_JOB], started

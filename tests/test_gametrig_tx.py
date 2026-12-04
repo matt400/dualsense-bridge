@@ -1,7 +1,7 @@
 """Sender: trigger effects set by the game (trig3 packet) - raw 11 B to the pad on a trigger with no effect in the profile,
 the profile wins, trig2 / close / watchdog release them, packet encoding and receiving.
     python3 tests/test_gametrig_tx.py sender"""
-import asyncio, os, sys, tempfile, time
+import asyncio, os, sys, tempfile
 sys.path.insert(0, sys.argv[1])
 sys.path.insert(1, sys.argv[1] + "/../common")
 import sender_config; sender_config.init(["127.0.0.1"])

@@ -30,6 +30,7 @@ goes through Rumble._write.
 Parts: ``Rumble`` (this module: the ways, the timers, the HID transport and its error counting), ``sender_ffrumble.FFRumble`` (the
 evdev FF effect), ``sender_trigfx.TriggerFx`` (trigger effect state), ``sender_report`` (the report bytes).
 """
+from __future__ import annotations
 
 import asyncio
 import contextlib
@@ -109,7 +110,7 @@ class Rumble(AudioMode):
         tfx: The trigger effects (sender_trigfx).
     """
 
-    def __init__(self, idx: int, pad_dev: InputDevice, mode: str = MODE_AUTO,
+    def __init__(self, idx: int, pad_dev: InputDevice[str], mode: str = MODE_AUTO,
                  hidraw: tuple[str, bool] | None = None, haptics_motors: str = MOTORS_HAPTICS,
                  writer_loop: asyncio.AbstractEventLoop | None = None) -> None:
         """Open the available rumble ways of a pad.

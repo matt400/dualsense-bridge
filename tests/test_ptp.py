@@ -3,8 +3,8 @@
 import os, sys
 sys.path.insert(0, os.path.dirname(__file__))
 from dataclasses import replace
-from rxenv import *                                              # noqa
-import rx_vpad, rx_mouse, rx_net, rx_ptp, rx_settings
+from rxenv import *
+import rx_vpad, rx_mouse, rx_ptp, rx_settings
 import rx_state as S
 import rx_winapi as W
 from chk import check, fails

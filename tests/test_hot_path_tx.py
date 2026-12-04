@@ -5,14 +5,13 @@ import asyncio, builtins, contextlib, errno, io, json, os, sys, tempfile, thread
 sys.path.insert(0, sys.argv[1])
 sys.path.insert(1, sys.argv[1] + "/../common")
 import sender_config; sender_config.init(["127.0.0.1"])
-from sender_config import C
 from evdev import InputDevice
 import sender_net as net, sender_ctrl, sender_state as state, sender_streams as st, sender_supervisor as sup
 import sender_evread as evr, sender_motion, sender_padstream
 from sender_ctrl import Ctrl
-from proto import T_BYE, T_CLICK, T_MOUSE, T_STATE, T_STATE2, T_TOUCH
+from proto import T_BYE, T_CLICK, T_TOUCH
 
-from chk import check, fails                                  # noqa: E402  (shared helper, tests/chk.py)
+from chk import check, fails
 
 TMP = tempfile.mkdtemp()
 

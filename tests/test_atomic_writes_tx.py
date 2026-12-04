@@ -8,12 +8,11 @@ import sender_config; sender_config.init(["127.0.0.1"])
 from sender_config import C
 import sender_calib as calib
 import sender_report as RP
-import sender_rumble as R
 import sender_state as state
 import sender_supervisor as sup
 import sender_wol
 
-from chk import check, fails                                  # noqa: E402  (shared helper, tests/chk.py)
+from chk import check, fails
 
 TMP = tempfile.mkdtemp()
 
@@ -24,13 +23,13 @@ os.fsync = lambda fd: synced.append(fd) or real_fsync(fd)
 C.SLOTS_FILE = os.path.join(TMP, "slots.json")
 state.saved_slots = {"aa:bb:cc:dd:ee:01": 1}
 sup._save_slots()
-check(json.load(open(C.SLOTS_FILE)) == {"aa:bb:cc:dd:ee:01": 1} and len(synced) == 1, "slots.json zapisany z fsync")
+check(json.load(open(C.SLOTS_FILE)) == {"aa:bb:cc:dd:ee:01": 1} and len(synced) == 1, "slots.json written with fsync")
 C.GYRO_CAL_FILE = os.path.join(TMP, "gyro.json")
 check(calib.save("AA:BB:CC:DD:EE:01", [1.04, 2, 3]) and json.load(open(C.GYRO_CAL_FILE))["aa:bb:cc:dd:ee:01"]["bias"] == [1.0, 2, 3],
-      "kalibracja gyro zapisana")
+      "gyro calibration saved")
 wol = os.path.join(TMP, "wol.json")
 sender_wol.save(wol)
-check("learned_mac" in json.load(open(wol)) and len(synced) == 3, "wol.json zapisany z fsync")
+check("learned_mac" in json.load(open(wol)) and len(synced) == 3, "wol.json written with fsync")
 os.fsync = real_fsync
 check(not [n for n in os.listdir(TMP) if n.endswith(".tmp")], "no .tmp files")
 
@@ -60,14 +59,14 @@ async def main():
     async def job():
         done.append(1)
     t = state.spawn(job())
-    check(t in state.bg_tasks, "zadanie w tle trzymane w bg_tasks")
+    check(t in state.bg_tasks, "the background task is kept in bg_tasks")
     await t
     await asyncio.sleep(0)
     check(done == [1] and t not in state.bg_tasks, "removed from bg_tasks when done")
 asyncio.run(main())
 
 # ---------- trigger Off effect: the same bytes as before ----------
-check(RP.OFF_EFFECT == bytes([RP.TRIG_OFF]) + bytes(10) and len(RP.OFF_EFFECT) == RP.TRIGGER_LEN, "efekt Off: 0x05 + 10 zer")
+check(bytes([RP.TRIG_OFF]) + bytes(10) == RP.OFF_EFFECT and len(RP.OFF_EFFECT) == RP.TRIGGER_LEN, "Off effect: 0x05 + 10 zeros")
 check(RP.trigger_effect(0, 0) == RP.weapon_effect(9, 3) == RP.vibration_effect(0, 0, 9) == RP.OFF_EFFECT, "bad parameters -> Off")
 check(RP.trigger_effect(3, 6)[0] == RP.TRIG_FEEDBACK and RP.weapon_effect(5, 6)[0] == RP.TRIG_WEAPON, "effects as before")
 

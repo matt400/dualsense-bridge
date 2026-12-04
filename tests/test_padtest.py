@@ -2,7 +2,7 @@
 (rx_padcal), game output lock (neutral DS4 / DSU report, no mouse and no shortcuts) and the gyro calibration result."""
 import json, math, os, sys, time
 sys.path.insert(0, os.path.dirname(__file__))
-from rxenv import *                                              # noqa
+from rxenv import *
 import proto
 import rx_drift as D
 import rx_padcal
@@ -71,7 +71,7 @@ p = rx_padcal.apply_drift(normalize_profile({"tuning": {"left": {"dz": 0.0, "out
 assert p["tuning"]["left"]["outer"] == 0.53, "range always beyond the dead zone"
 assert rx_padcal.apply_drift(normalize_profile({"sticks": {"left": {"src": "none"}}}), {"left": 0.1})["tuning"] == {}
 rx_padcal.reload()
-assert P.drift(0) == {"left": 0.07}, "korekcja wczytana z pliku po restarcie"
+assert P.drift(0) == {"left": 0.07}, "the correction is loaded from the file after a restart"
 P.set_drift(0, {"left": 0})
 assert P.drift(0) == {} and json.load(open(rx_padcal.path()))["pads"] == {} and S.remap_maps[0]["tuning"] == {}
 open(rx_padcal.path(), "w").write("[zły")
@@ -95,11 +95,11 @@ store.set_live(A, {"gyro": {"mode": "mouse"}}); S.reload_profile(0)
 state(0, gyro=(0, 9000, 0))
 assert S.states[0].gyro_vel is None and not S.states[0].gyro_on, "the gyro mouse does not move the cursor"
 S.mouse_mode[0] = True
-import rxenv; mcalls = rxenv.calls                                  # `calls` testu to inna lista (linia 27)
+import rxenv; mcalls = rxenv.calls                                  # the test's `calls` is a different list (line 27)
 mcalls.clear()
-mv = lambda: [c for c in mcalls if c[0] == "m"]                     # (m, flagi SendInput, dx, dy, data): 1 = ruch, 2 = LDOWN, 4 = LUP
+mv = lambda: [c for c in mcalls if c[0] == "m"]                     # (m, SendInput flags, dx, dy, data): 1 = move, 2 = LDOWN, 4 = LUP
 feed(T_MOUSE, 0, 30, 5, 0); feed(T_CLICK, 0, 1)
-assert any(c[1] == 1 and c[2] > 0 for c in mv()) and any(c[1] == 2 for c in mv()), "test: mysz touchpada dalej steruje oknem"
+assert any(c[1] == 1 and c[2] > 0 for c in mv()) and any(c[1] == 2 for c in mv()), "test: the touchpad mouse still drives the window"
 assert S.states[0].rtp == 1, "the click is visible in mouse mode too"
 feed(T_CLICK, 0, 0)
 assert any(c[1] == 4 for c in mv()), "klik puszczony"
@@ -114,7 +114,7 @@ S.mouse_mode[0] = False
 TM.stop_capture()
 assert not TM.start_capture(0), "DS4 touch (no mouse) needs no capture"
 S.mouse_mode[0] = True
-feed(T_CLICK, 0, 1)                                                  # klik trzymany w chwili startu
+feed(T_CLICK, 0, 1)                                                  # a click held at the moment of the start
 mcalls.clear()
 assert TM.start_capture(0) and any(c[1] == 4 for c in mv()), "trzymany klik puszczony na starcie przechwytu"
 mcalls.clear()
@@ -134,7 +134,7 @@ assert TM.capture_left(0) > TM.CAPTURE_IDLE_S - 1, "finger movement too"
 TM._capture_t -= TM.CAPTURE_IDLE_S + 1
 assert not TM.capturing(0) and TM.capture_slot is None and TM.capture_left(0) == 0.0, "without a touch the capture ends by itself"
 mcalls.clear(); feed(T_MOUSE, 0, 30, 5, 0)
-assert any(c[1] == 1 for c in mv()), "po przechwycie kursor znowu rusza"
+assert any(c[1] == 1 for c in mv()), "after the capture the cursor moves again"
 assert TM.start_capture(0)
 state(0, mask=BIT[316]); state(0)
 assert TM.capture_slot is None, "PS on the pad ends the capture"
@@ -196,7 +196,7 @@ P.set_drift(0, {"left": 0})
 ok("pad card: drift correction does not count as a profile change")
 
 # ---------- Test view: pad shortcuts paused, the master's Options + Create leaves ----------
-import rx_master, rx_settings, rx_testmode as TM
+import rx_settings, rx_testmode as TM
 from rx_settings import MasterConfig, MouseConfig, Settings
 B_ = "bb:bb:bb:bb:bb:02"
 PS, TRI, RIGHT = BIT[316], BIT[307], (1, 0)
@@ -209,7 +209,7 @@ def out(i):
 escapes = []
 TM.on_escape = lambda: escapes.append(1)
 feed(T_IDENT, 0, A.encode()); feed(T_IDENT, 1, B_.encode()); state(0); state(1)
-settings(pad=A)                                      # slot 0 = master, slot 1 = testowany pad
+settings(pad=A)                                      # slot 0 = master, slot 1 = the pad under test
 store.save(f"{A}@game.exe", {"buttons": {"cross": "circle"}})
 TM.set_active(True); P.block(1, True)
 state(0, mask=PS); state(0, mask=PS, hat=RIGHT); state(0, mask=PS); state(0); time.sleep(0.1)

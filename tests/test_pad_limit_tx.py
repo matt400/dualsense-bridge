@@ -14,7 +14,7 @@ import sender_supervisor as sup
 import sender_wol as wol
 from proto import E_NO_SLOT
 
-from chk import check, fails                                  # noqa: E402  (shared helper, tests/chk.py)
+from chk import check, fails
 
 
 C.SLOTS_FILE = ""
@@ -72,7 +72,7 @@ asyncio.run(supervise())
 
 # ---------- Wake-on-LAN broadcast outside the asyncio loop ----------
 def slow_broadcast(ip, ip_output=None):
-    time.sleep(0.4)                       # `ip addr` na wolnym telefonie
+    time.sleep(0.4)                       # `ip addr` on a slow phone
     return "10.0.0.255"
 
 
@@ -88,7 +88,7 @@ async def bcast():
     check(wol.auto_bcast() is None and wol._bcast_pending == "10.0.0.7", "a second read in progress does not start a second one")
     await asyncio.sleep(0.6)
     check(wol.auto_bcast() == "10.0.0.255", "after the read in the thread - broadcast from memory")
-    check("10.0.0.255" in wol.targets(), "magic packet idzie na broadcast sieci")
+    check("10.0.0.255" in wol.targets(), "the magic packet goes to the network broadcast")
 
 asyncio.run(bcast())
 

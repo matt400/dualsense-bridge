@@ -4,16 +4,15 @@ atomic writes, settings unchanged after a failed write, SO_EXCLUSIVEADDRUSE.
     python3 tests/test_report_hardening_writes.py receiver"""
 import ctypes, json, os, socket, sys, tempfile, threading, time, types
 sys.path.insert(0, os.path.dirname(__file__))
-from rxenv import *                                              # noqa  (Windows stubs, TMP, store, sent)
+from rxenv import *
 import rx_backup
 import rx_buttons
-import rx_hm_update as U
 import rx_security
 import rx_settings
 import rx_winapi
 from rx_hm import Pad
 
-from chk import check, fails                                  # noqa: E402  (shared helper, tests/chk.py)
+from chk import check, fails
 
 
 # ---------- virtual DualSense: the first report is neutral, not all zeros ----------
@@ -94,7 +93,7 @@ real_bw = rx_backup.write_json
 rx_backup.write_json = lambda p, obj, **kw: (metas.append(os.path.basename(p)), real_bw(p, obj, **kw))
 b = rx_backup.create("manual", "abcdef0123", "")
 rx_backup.write_json = real_bw
-check(metas == [rx_backup.META] and b is not None and b.commit == "abcdef0", f"meta.json zapisany atomowo (write_json): {metas}")
+check(metas == [rx_backup.META] and b is not None and b.commit == "abcdef0", f"meta.json written atomically (write_json): {metas}")
 
 
 # ---------- bind_udp: exclusive access to the address (Windows) ----------

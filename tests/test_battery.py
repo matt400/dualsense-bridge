@@ -1,7 +1,7 @@
 """Receiver: the sender device's battery (build3 -> S.sender_batt)."""
 import os, socket, sys, time
 sys.path.insert(0, os.path.dirname(__file__))
-from rxenv import *                                              # noqa  (Windows stubs, TMP, S)
+from rxenv import *
 import rx_events as ev
 import rx_net
 from proto import BATT_CHARGING, BATT_UNKNOWN, T_BUILD3, Codec

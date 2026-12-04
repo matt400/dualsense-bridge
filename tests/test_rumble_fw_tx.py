@@ -10,7 +10,7 @@ import sender_config; sender_config.init(["127.0.0.1"])
 import sender_rumble as R
 import sender_hidraw as H
 
-from chk import check, fails                                  # noqa: E402  (shared helper, tests/chk.py)
+from chk import check, fails
 
 answer: dict[str, object] = {}
 

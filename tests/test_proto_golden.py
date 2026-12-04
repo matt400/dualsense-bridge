@@ -15,6 +15,7 @@ sys.path.insert(1, sys.argv[1] + "/../common")
 import fileio
 import gitupdate
 import proto
+import itertools
 
 PACKETS = {0: {'fmt': '!HBBH56s',
      'high': 'ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff',
@@ -543,7 +544,7 @@ def check_plain_packets():
         assert codec.parse(pkt) == (ptype, IDX, (pkt[2] << 8) | pkt[3]), (ptype, name)
     seqs = [codec.pack(proto.T_CLICK, 0, 1)[2:4] for _ in range(3)]
     values = [int.from_bytes(s, "big") for s in seqs]
-    assert [(b - a) & 0xFFFF for a, b in zip(values, values[1:], strict=False)] == [1, 1], "sequence must increase by one"
+    assert [(b - a) & 0xFFFF for a, b in itertools.pairwise(values)] == [1, 1], "sequence must increase by one"
 
 
 def check_signed_v2_packets():

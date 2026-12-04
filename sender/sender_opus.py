@@ -169,7 +169,7 @@ class OpusEncoder:
         if not self._state or not self._out_addr:
             return False
         n = self._lib.opus_encode(self._state, self._pcm_addr, SPK_FRAME, self._out_addr, self.size)
-        return n == self.size
+        return int(n) == self.size
 
     def close(self) -> None:
         """Free the encoder (safe to call twice)."""

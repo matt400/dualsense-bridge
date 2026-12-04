@@ -1,7 +1,7 @@
 """Translations: every text from _("...") in the receiver code has an English version, and the {..} templates match."""
 import ast, glob, os, re, sys
 sys.path.insert(0, os.path.dirname(__file__))
-from rxenv import RX                                                  # noqa  (Windows stubs)
+from rxenv import RX
 import rx_i18n
 from rx_buttons import LABELS
 from rx_editor import GYRO_MODES, NEW_GAME_HINT, STICK_NAME

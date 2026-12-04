@@ -318,7 +318,7 @@ class HttpRange(io.RawIOBase):
         with self._get(self.url, {"Range": f"bytes={start}-{start + n - 1}"}) as r:
             if r.status != HTTP_PARTIAL:              # 200 = the whole file from the start: the bytes are not from this place
                 raise OSError(f"server ignored Range (HTTP {r.status})")
-            data = r.read(n)
+            data: bytes = r.read(n)
         self.requests += 1
         self.fetched += len(data)
         return data

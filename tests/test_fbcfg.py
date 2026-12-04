@@ -3,7 +3,7 @@
     python3 tests/test_fbcfg.py receiver"""
 import os, sys
 sys.path.insert(0, os.path.dirname(__file__))
-from rxenv import *                                              # noqa  (Windows stubs, TMP, store, sent)
+from rxenv import *
 from dataclasses import replace
 import proto
 import rx_fbcfg as FB

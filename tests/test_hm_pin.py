@@ -4,10 +4,10 @@ cross-check that refuses a pin the notes do not confirm, --check against a repla
 import hashlib, importlib.util, io, os, sys, tempfile, zipfile
 from pathlib import Path
 sys.path.insert(0, os.path.dirname(__file__))
-from rxenv import *                                              # noqa
+from rxenv import *
 import rx_hm_update as U
 
-from chk import check, fails, ok                              # noqa: E402  (shared helper, tests/chk.py)
+from chk import check, fails, ok
 
 spec = importlib.util.spec_from_file_location("hm_pin", Path(__file__).resolve().parents[1] / "tools" / "hm_pin.py")
 P = importlib.util.module_from_spec(spec)

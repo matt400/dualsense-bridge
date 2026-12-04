@@ -7,14 +7,13 @@ sys.path.insert(0, sys.argv[1])
 sys.path.insert(1, sys.argv[1] + "/../common")
 import sender_config
 sender_config.init(["127.0.0.1"])
-import proto
 import fileio
 import sender_calib as calib
 import sender_state as state
 import sender_supervisor as sup
 from sender_config import C
 
-from chk import check, fails, raises                          # noqa: E402  (shared helper, tests/chk.py)
+from chk import check, fails, raises
 
 TMP = tempfile.mkdtemp()
 
@@ -30,7 +29,7 @@ def put(name, obj):
 check(fileio.read_json_object(put("ok.json", {"a": 1})) == {"a": 1}, "an object is returned as a dict")
 for name, content in (("list.json", [1, 2]), ("num.json", 5), ("bad.json", "{not json")):
     path = put(name, content)
-    raises(ValueError, lambda: fileio.read_json_object(path), f"{name}: refused with ValueError")
+    raises(ValueError, lambda path=path: fileio.read_json_object(path), f"{name}: refused with ValueError")
 raises(FileNotFoundError, lambda: fileio.read_json_object(os.path.join(TMP, "missing.json")), "a missing file raises FileNotFoundError")
 
 # ---- gyro_cal.json: a bad entry does not throw away the good ones ----

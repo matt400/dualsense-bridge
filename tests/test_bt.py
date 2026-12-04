@@ -4,7 +4,7 @@ over UDP on localhost.   python3 tests/test_bt.py receiver sender"""
 import asyncio, json, os, stat, sys, tempfile, threading, time
 sys.path.insert(0, os.path.dirname(__file__))
 TX = sys.argv[2]
-from rxenv import *                                              # noqa  (receiver: argv[1])
+from rxenv import *
 sys.path.insert(1, TX)
 sys.path.insert(1, TX + "/../common")
 import proto
@@ -33,7 +33,7 @@ ok("protocol: btcmd / btstate / btdev as longer variants of cmd / version / iden
 
 # ---------- sender: BlueZ through busctl (substituted runner) ----------
 import sender_config; sender_config.init(["127.0.0.1"])
-import sender_bt as SB, sender_net as net, sender_state as state
+import sender_bt as SB, sender_net as net
 
 def var(sig, v): return {"type": sig, "data": v}
 
@@ -71,7 +71,7 @@ class FakeBlueZ:
             await asyncio.sleep(s.delay)
         if cmd[-1] == "GetManagedObjects":
             return (1, "", s.fail["objects"]) if "objects" in s.fail else (0, s.objects(), "")
-        mac = next((m for m in s.devs if cmd[2 if cmd[0] == "set-property" else 2] == SB.dev_path("/org/bluez/hci0", m)), None)
+        mac = next((m for m in s.devs if cmd[2] == SB.dev_path("/org/bluez/hci0", m)), None)
         if cmd[0] == "set-property":
             if cmd[4] in s.fail:
                 return 1, "", s.fail[cmd[4]]
@@ -184,7 +184,7 @@ async def t_ops():
     bz.delay = 0.2; b.dups.clear()
     b.on_command(BT_CONNECT, 0, mac_bytes(PAD)); await settle(3)
     b.on_command(BT_DISCONNECT, 0, mac_bytes(PAD2))
-    assert b.last == (BT_DISCONNECT, BTR_BUSY, mac_bytes(PAD2)), "druga operacja w trakcie pierwszej"
+    assert b.last == (BT_DISCONNECT, BTR_BUSY, mac_bytes(PAD2)), "a second operation while the first one runs"
     await b.busy; bz.delay = 0
     ok("BlueZ errors: pairing rejected, already paired, timeout, operation during another one = BUSY")
 
@@ -269,7 +269,7 @@ async def t_ops():
 
 asyncio.run(t_ops())
 
-# ---------- skan: bluetoothctl --timeout N scan on (limit, przerwanie, brak programu) ----------
+# ---------- scan: bluetoothctl --timeout N scan on (limit, interruption, missing program) ----------
 BIN = tempfile.mkdtemp()
 LOG = os.path.join(BIN, "args.log")
 fake = os.path.join(BIN, "bluetoothctl")

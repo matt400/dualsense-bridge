@@ -24,7 +24,7 @@ for key, bad in (("stick_deadzone", '"abc"'), ("rescan_s", '""'), ("pad_min_dt",
     except Exception as e:                                       # noqa: BLE001
         check(False, f"{key} = {bad} does not raise (got {e!r})")
         continue
-    check(c.PORT == D["port"] and c.STICK_DZ == D["stick_deadzone"] and c.GRAB_PAD is True and c.MAX_PADS == D["max_pads"],
+    check(D["port"] == c.PORT and D["stick_deadzone"] == c.STICK_DZ and c.GRAB_PAD is True and D["max_pads"] == c.MAX_PADS,
           f"{key} = {bad}: the defaults are used")
 
 c = load("stick_deadzone = 5\nrescan_s = 3\ntap_max_s = 0.3\ngrab_pad = false\nport = 6000\ntouch_coalesce_ms = 1.5\n")

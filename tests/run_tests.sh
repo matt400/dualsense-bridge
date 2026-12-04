@@ -1,5 +1,6 @@
 #!/bin/sh
 # Tests on Linux (stubs for Windows and the evdev devices): ./tests/run_tests.sh   (from the repo root)   JOBS=N: N tests at once (default: the CPU count, JOBS=1 = one by one)
+# COVERAGE=1: run every test under coverage.py (pip install coverage) and print the combined report (+ coverage.xml, htmlcov/)
 # Requirements: python3 >= 3.11, pip install evdev ruff mypy (or pyflakes); the window: pip install PySide6-Essentials (offscreen, no Xvfb).
 set -u
 cd "$(dirname "$0")/.."
@@ -7,6 +8,10 @@ T=tests; RX=receiver; TX=sender; CM=common
 export QT_QPA_PLATFORM="${QT_QPA_PLATFORM:-offscreen}"      # the window tests need no display
 export PATH="$PWD/$T/fakebin:$PATH"
 fail=0
+PY=python3
+if [ "${COVERAGE:-0}" = 1 ]; then      # settings in pyproject.toml ([tool.coverage.*]); stale data from an earlier run is dropped first
+  python3 -m coverage erase && PY="python3 -m coverage run --rcfile=pyproject.toml" || { echo "FAIL  COVERAGE=1 needs coverage (pip install coverage)"; exit 1; }
+fi
 JOBS="${JOBS:-$(nproc 2>/dev/null || echo 1)}"      # tests run in parallel (each is its own process with its own temp dir)
 OUT=$(mktemp -d)
 # run NAME CMD...: queue one test; the queue runs after the lint / type checks, the results print in queue order
@@ -28,14 +33,14 @@ BOTH="test_e2e test_e2e_key test_e2e_pairing test_bt"
 if python3 -c "import PySide6.QtWidgets, PySide6.QtTest" 2>/dev/null; then gui=1; else gui=0; echo "SKIP  *_gui tests (no PySide6)"; fi
 for f in $T/test_*.py; do
   t=$(basename "$f" .py)
-  case " $BOTH " in *" $t "*) run $t python3 $f $RX $TX; continue;; esac
+  case " $BOTH " in *" $t "*) run $t $PY $f $RX $TX; continue;; esac
   case "$t" in
-    *_tx) run $t python3 $f $TX;;
-    *_gui) [ $gui -eq 1 ] && run $t python3 $f $RX;;
-    *) run $t python3 $f $RX;;
+    *_tx) run $t $PY $f $TX;;
+    *_gui) [ $gui -eq 1 ] && run $t $PY $f $RX;;
+    *) run $t $PY $f $RX;;
   esac
 done
-run test_proto_golden_tx python3 $T/test_proto_golden.py $TX
+run test_proto_golden_tx $PY $T/test_proto_golden.py $TX
 # one job: its own BTLOG (the fake bluetoothctl's call log), output kept in a file per test
 xargs -P "$JOBS" -L 1 sh -c '
   name=$1; shift; res="$0/res.$name"
@@ -48,4 +53,8 @@ while read -r name _rest; do
   grep -q '^FAIL' "$OUT/res.$name" 2>/dev/null && fail=1
 done < "$OUT/jobs"
 rm -rf "$OUT"
+if [ "${COVERAGE:-0}" = 1 ]; then
+  python3 -m coverage combine --quiet --rcfile=pyproject.toml && python3 -m coverage report --rcfile=pyproject.toml \
+    && python3 -m coverage xml --quiet --rcfile=pyproject.toml && python3 -m coverage html --quiet --rcfile=pyproject.toml || fail=1
+fi
 [ $fail -eq 0 ] && echo "ALL OK" || { echo "FAILURES"; exit 1; }

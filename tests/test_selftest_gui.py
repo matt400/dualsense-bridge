@@ -4,8 +4,7 @@ that says why, stopping by the button / leaving the view / another pad, the repo
 import os, sys, time
 sys.path.insert(0, os.path.dirname(__file__))
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
-from rxenv import *                                              # noqa
-from PySide6.QtCore import Qt
+from rxenv import *
 from PySide6.QtTest import QTest
 from PySide6.QtWidgets import QApplication, QScrollArea
 
@@ -14,8 +13,8 @@ import rx_qt
 import rx_qt_selftest as QS
 import rx_selftest as T
 import rx_testmode
-from proto import PK_DUALSENSE, RUMBLE_HIDRAW, T_IDENT
-from chk import check, fails                           # noqa: E402  (shared helper, tests/chk.py)
+from proto import PK_DUALSENSE, T_IDENT
+from chk import check, fails
 
 pump = lambda ms=40: QTest.qWait(ms)
 

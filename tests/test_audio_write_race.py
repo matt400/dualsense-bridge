@@ -3,10 +3,10 @@ rx_speaker.detach() clears on_write from another thread; two reads (the check an
     python3 tests/test_audio_write_race.py receiver"""
 import os, sys
 sys.path.insert(0, os.path.dirname(__file__))
-from rxenv import *                                              # noqa  (Windows stubs, TMP, store, sent)
+from rxenv import *
 import rx_haptics as H
 
-from chk import check, fails                                  # noqa: E402  (shared helper, tests/chk.py)
+from chk import check, fails
 
 calls = []
 

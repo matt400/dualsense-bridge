@@ -1,18 +1,18 @@
 """Receiver: an exception in the update thread, mouse sliders keep the values of settings.json, the sender's update failure reason reaches the window.
     python3 tests/test_window_edges.py receiver"""
-import os, sys, time, types
+import os, sys, types
 sys.path.insert(0, os.path.dirname(__file__))
-from rxenv import *                                              # noqa
+from rxenv import *
 import rx_settings
 from rx_settings import MouseConfig
 
-from chk import check, fails, wait_for                                  # noqa: E402  (shared helper, tests/chk.py)
+from chk import check, fails
 
 
 # ---------- window: an exception in the update thread ----------
 try:
     import rx_qt
-except Exception as e:                              # no PySide6 - skip only this part
+except Exception as e:                              # no PySide6 - skip only this part   # noqa: BLE001  (a skip: no PySide6 / no display)
     print(f"SKIP update from the window ({e!r})")
 else:
     import rx_update
@@ -32,8 +32,8 @@ try:
     from PySide6.QtWidgets import QApplication
     app = QApplication.instance() or QApplication([])
     import rx_qt_console
-except Exception as e:
-    print(f"SKIP suwaki myszy ({e!r})")
+except Exception as e:   # noqa: BLE001  (a skip: no PySide6 / no display)
+    print(f"SKIP mouse sliders ({e!r})")
 else:
     d = rx_qt_console.ConsoleSettings()
     hi = {k: v[1] for k, v in rx_settings.MOUSE_LIMITS.items()}

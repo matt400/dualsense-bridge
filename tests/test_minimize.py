@@ -1,7 +1,7 @@
 """Minimise the game from the pad (rx_minimize): double press detection, console mode / master gating, toggle logic, settings."""
 import json, os, sys, time
 sys.path.insert(0, os.path.dirname(__file__))
-from rxenv import *                                              # noqa
+from rxenv import *
 from dataclasses import replace
 import rx_console, rx_minimize as MZ, rx_settings
 from rx_console import Console, ConsoleConfig

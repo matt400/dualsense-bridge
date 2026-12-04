@@ -8,7 +8,7 @@ import os
 import re
 import time
 from collections.abc import Coroutine, Sequence
-from typing import Any, Final, Literal
+from typing import Any, Final, Literal, TypeAlias
 
 import evdev
 from evdev import InputDevice
@@ -18,7 +18,7 @@ import sender_events as events
 import sender_padtype as padtype
 import sender_state as state
 import sender_streams as streams
-from proto import CAL_FEW, E_ERROR, E_NO_SLOT, E_PAD_OFF, E_PAD_ON, LAT_NONE, T_BYE, TRIG2_OFF
+from proto import CAL_FEW, E_ERROR, E_NO_SLOT, E_PAD_OFF, E_PAD_ON, LAT_NONE, PF_MOTION, PF_TOUCHPAD, T_BYE, TRIG2_OFF
 from fileio import read_json_object
 from sender_config import BURST_DELAYS, C, IDLE_TP, SETTLE_S
 from sender_ctrl import Ctrl
@@ -27,7 +27,7 @@ from sender_net import emit_repeat
 from sender_rumble import Rumble
 
 Kind = Literal["pad", "motion", "touch"]
-Group = dict[str, InputDevice]          # {"pad" | "motion" | "touch": device} of one physical pad
+Group: TypeAlias = "dict[str, InputDevice[str]]"   # {"pad" | "motion" | "touch": device} of one physical pad
 
 _MAC = re.compile(r"^[0-9a-f]{2}(:[0-9a-f]{2}){5}$", re.IGNORECASE)
 _not_pads: dict[str, tuple[int, int] | None] = {}   # path -> node identifier (inode, ctime) of a device that is not a pad
@@ -60,7 +60,7 @@ def _node_id(path: str) -> tuple[int, int] | None:
     return st.st_ino, st.st_ctime_ns
 
 
-def event_num(dev: InputDevice) -> int:
+def event_num(dev: InputDevice[str]) -> int:
     """Return the trailing number of the device path (/dev/input/event7 -> 7), or 0 if there is none; used for ordering."""
     m = re.search(r"(\d+)$", os.fsdecode(dev.path))
     return int(m.group(1)) if m else 0
@@ -221,7 +221,7 @@ def dispatch_speaker(idx: int, frame: int, flags: int, data: memoryview) -> None
         c.on_speaker(frame, flags, data)
 
 
-def grab(dev: InputDevice, label: str) -> None:
+def grab(dev: InputDevice[str], label: str) -> None:
     """Take exclusive access to an evdev device, so the phone's own system stops reacting to the pad's input."""
     try:
         dev.grab()
@@ -230,7 +230,7 @@ def grab(dev: InputDevice, label: str) -> None:
         print(f"{label}: grab failed: {e}")
 
 
-def attach(c: Ctrl, kind: Kind, dev: InputDevice) -> None:
+def attach(c: Ctrl, kind: Kind, dev: InputDevice[str]) -> None:
     """Attach a motion / touchpad device to a running pad (also when it appears later than the pad).
 
     The device is stored on the Ctrl and its reading loop runs as a separate task, kept in c.extra, so losing that
@@ -290,7 +290,7 @@ def _reset_lost_stream(c: Ctrl, kind: Kind) -> None:
         c.send_state(force=True)
 
 
-async def _run_extra(c: Ctrl, kind: Kind, dev: InputDevice, coro: Coroutine[Any, Any, None]) -> None:
+async def _run_extra(c: Ctrl, kind: Kind, dev: InputDevice[str], coro: Coroutine[Any, Any, None]) -> None:
     """Run a motion / touchpad stream; its end (the device disappeared) detaches only that device.
 
     The pad keeps working, and the supervisor attaches the device again when it returns.
@@ -331,7 +331,7 @@ def incomplete(c: Ctrl) -> bool:
     inotify.
     """
     features = c.kind.features
-    return bool((features & padtype.PF_MOTION and c.motion_dev is None) or (features & padtype.PF_TOUCHPAD and c.touch_dev is None))
+    return bool((features & PF_MOTION and c.motion_dev is None) or (features & PF_TOUCHPAD and c.touch_dev is None))
 
 
 def _announce(c: Ctrl) -> None:
@@ -548,7 +548,7 @@ class DevWatch:
 
 def next_scan_s(now: float) -> float:
     """Return how long until the next scan: rescan_s, or sooner when an incomplete pad waits for its other devices (SETTLE_S)."""
-    wait = C.RESCAN_S
+    wait: float = C.RESCAN_S
     if _first_seen:
         wait = min(wait, max(MIN_SCAN_WAIT_S, SETTLE_S - (now - min(_first_seen.values())) + SCAN_SLACK_S))
     return wait
@@ -600,7 +600,7 @@ def _attach_late_devices(c: Ctrl, group: Group) -> None:
 def _complete(group: Group) -> bool:
     """Whether every device the pad will ever have is here: motion + touchpad for a Sony pad, the pad node alone for any other."""
     pad = group.get("pad")
-    if pad is not None and not padtype.kind_of(pad).features & padtype.PF_MOTION:
+    if pad is not None and not padtype.kind_of(pad).features & PF_MOTION:
         return True
     return "motion" in group and "touch" in group
 

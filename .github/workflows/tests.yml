@@ -21,10 +21,11 @@ jobs:
       - name: System libraries for Qt (offscreen)
         run: sudo apt-get update && sudo apt-get install -y --no-install-recommends libegl1 libxkbcommon0 libfontconfig1 libdbus-1-3 libopus0
       - name: Python packages
-        run: pip install evdev ruff==0.16.8 mypy==2.3.1 PySide6-Essentials
+        run: pip install evdev ruff==0.16.8 mypy==2.3.1 PySide6-Essentials coverage==7.18.0
       - name: Tests (sender, receiver with Windows stubs, GUI offscreen)
         env:
           QT_QPA_PLATFORM: offscreen
+          COVERAGE: ${{ matrix.python-version == '3.13' && '1' || '0' }}    # measured once; 3.12 only differs in the timer path
         shell: bash
         run: |
           set -o pipefail
@@ -33,6 +34,19 @@ jobs:
             grep -v '^OK' test-output.txt | tail -c 3500 | sed ':a;N;$!ba;s/%/%25/g;s/\r/%0D/g;s/\n/%0A/g' | sed 's/^/::error title=tests::/'
             exit 1
           }
+      - name: Coverage summary
+        if: always() && matrix.python-version == '3.13' && hashFiles('coverage.xml') != ''
+        run: |
+          { echo '### Coverage'; echo '```'; python -m coverage report --rcfile=pyproject.toml --format=text | tail -n 40; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+      - name: Coverage report
+        if: always() && matrix.python-version == '3.13' && hashFiles('coverage.xml') != ''
+        uses: actions/upload-artifact@v4
+        with:
+          name: coverage
+          path: |
+            coverage.xml
+            htmlcov/
+          retention-days: 14
 
   windows-imports:
     # the Linux tests replace ctypes / pythonnet / COM with stubs; this imports every receiver module against the real packages

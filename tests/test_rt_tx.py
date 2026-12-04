@@ -66,7 +66,7 @@ R.setup(True, 50, 0)
 assert abs(_sys.getswitchinterval() - R.SWITCH_INTERVAL_S) < 1e-9, "low_latency shortens the GIL switch interval"
 _sys.setswitchinterval(_old_interval)
 ok("SCHED_FIFO with RESET_ON_FORK; without doas everything is skipped without an error")
-# ---------- musl (postmarketOS): funkcja libc zwraca ENOSYS -> syscall wprost ----------
+# ---------- musl (postmarketOS): the libc function returns ENOSYS -> a direct syscall ----------
 import errno
 R._sched_syscall(os.SCHED_OTHER, 0)                      # a real syscall: the number fits this architecture
 def nosys(*a):

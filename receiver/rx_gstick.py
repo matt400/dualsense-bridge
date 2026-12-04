@@ -36,7 +36,7 @@ FEEDBACKS = {"off": "Wyłączony", "haptic": "Wibracja", "led": "Kolor lightbara
 CLUTCHES = ("always", *INPUTS)                          # the input that has to be held ("always" = no clutch)
 SPRINTS = ("none", *(n for n in BUTTON_CODES if n != "ps"))   # virtual button pressed at the edge of the range
 # ranges shared by file validation and the window sliders: name -> (min, max)
-LIMITS = {"deadzone": (0.0, 20.0),      # martwa strefa [°]
+LIMITS = {"deadzone": (0.0, 20.0),      # deadzone [°]
           "outer": (10.0, 80.0),        # tilt giving full deflection [°]
           "smoothing": (0.0, 100.0),    # EMA smoothing [%]: 0 = none, 100 = time constant SMOOTH_MAX_S
           "ratio": (0.5, 2.0),          # vertical sensitivity relative to horizontal (wrists don't tilt equally)

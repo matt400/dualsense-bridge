@@ -3,12 +3,11 @@ the thread error counter reset after quiet operation, TV mode: releasing PS befo
     python3 tests/test_touchpad_tv_mode.py receiver"""
 import contextlib, io, os, sys, time, types
 sys.path.insert(0, os.path.dirname(__file__))
-from rxenv import *                                              # noqa
-import rx_net as N
+from rxenv import *
 import rx_state as S
 from proto import T_CLICK
 
-from chk import check, fails                                  # noqa: E402  (shared helper, tests/chk.py)
+from chk import check, fails
 
 
 # ---------- touchpad click and the output lock (Test view) ----------
@@ -18,7 +17,7 @@ feed(T_CLICK, 0, 1)
 check(S.states[0].tp and S.output(0).tp, "touchpad click pressed - the game sees it")
 S.set_blocked(0, True)
 check(not S.output(0).tp, "Test view: the game gets a neutral state")
-feed(T_CLICK, 0, 0)                            # puszczony w trakcie testu
+feed(T_CLICK, 0, 0)                            # released during the test
 S.set_blocked(0, False)
 check(not S.output(0).tp, "after the test a click released meanwhile does not stay pressed in the game")
 feed(T_CLICK, 0, 0)
@@ -97,7 +96,7 @@ else:
     step(PS); step(PS | CROSS); step(CROSS); step()
     check(acts == [], f"PS + ✕ (master action), PS released first: ✕ does not click in the window: {acts}")
     step(0, (1, 0)); step()
-    check(acts == ["dpad_right"], f"samo → dalej przesuwa fokus: {acts}")
+    check(acts == ["dpad_right"], f"→ alone still moves the focus: {acts}")
     acts.clear()
     step(0, (1, 0))
     for _k in range(20):                        # held -> repeats

@@ -1,6 +1,6 @@
 import sys, os, time, json
 sys.path.insert(0, os.path.dirname(__file__))
-from rxenv import *                              # noqa
+from rxenv import *
 import rx_i18n; rx_i18n.set_lang("en")              # assertions on the English window texts
 import rx_editor, rx_profiles as P, rx_status as ST
 from proto import T_CMD
@@ -42,7 +42,7 @@ assert ed.prof["buttons"] == {"cross": "circle"} and not ed.modified()
 ed.apply(False); assert S.remap_maps[0]["buttons"] == {"cross": "circle"}
 ok("editor: status, live apply, save to file, revert")
 
-# ---------- profile gier ----------
+# ---------- game profiles ----------
 assert ed.new_game("nonsense name with / slash")[0] is False
 okk, msg = ed.new_game("EldenRing"); key = base + "@eldenring.exe"
 assert okk and ed.key == key and "save it" in msg and store.has(key) and not store.in_file(key)
@@ -97,6 +97,6 @@ assert "loss" not in ST.link_text(0, now)
 assert [ST.battery_level(*a) for a in ((50, True, 15), (10, False, 15), (25, False, 15), (80, False, 15))] == ["charge", "bad", "warn", "ok"]
 S.batt_info[0] = (10, 0); assert ST.is_low(0, 15)
 S.batt_info[0] = (10, 1); assert not ST.is_low(0, 15)           # it loads
-S.batt_info[0] = (255, 0); assert not ST.is_low(0, 15)          # nieznany
+S.batt_info[0] = (255, 0); assert not ST.is_low(0, 15)          # unknown
 S.alive[1] = False; S.batt_info[1] = (5, 0); assert not ST.is_low(1, 15)
 ok("rx_status: link lines, levels, battery")

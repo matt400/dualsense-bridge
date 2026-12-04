@@ -2,7 +2,7 @@
 settings for the sender (scfg, build2), lightbar from the battery (rx_lightbar, rx_feedback) and the new sections of settings.json."""
 import json, os, socket, sys, time
 sys.path.insert(0, os.path.dirname(__file__))
-from rxenv import *                                              # noqa  (Windows stubs, TMP, store, sent)
+from rxenv import *
 import rx_vpad
 import rx_events as ev
 import rx_latency as L
@@ -49,7 +49,7 @@ assert S.states[0].blat == (ARR, 700, 100, 400), "the oldest button change waits
 ok("handle: button -> game measurement only for buttons / triggers past the threshold, the oldest pending change")
 
 
-from rx_report import build_ds5_report  # noqa: E402
+from rx_report import build_ds5_report
 
 o = rx_vpad.Out(FakePad(0, None, "ds5", build_ds5_report))
 arr = time.perf_counter_ns() - 1_000_000
@@ -77,7 +77,7 @@ S.alive[0] = True
 rx_net.clear_slot(0)
 assert L.buttons(0) is not None, "a state reset after silence keeps the presses of the same pad"
 rx_net.clear_slot(0, forget_id=True)
-assert L.buttons(0) is None, "inny pad w slocie - od zera"
+assert L.buttons(0) is None, "another pad in the slot - starts from zero"
 ok("rx_latency.buttons: the last 100 presses without a time limit, reset on a pad change")
 
 # ---------- event log ----------
@@ -160,7 +160,7 @@ rx_net.on_build(cod.pack(T_BUILD3, 255, b"abc1234", 5, 0, bytes(6), bytes(4), 25
 assert S.sender_wol == ("", "")
 ok("build3: the MAC and broadcast the sender will use")
 
-# ---------- settings.json: nowe sekcje ----------
+# ---------- settings.json: new sections ----------
 path = os.path.join(TMP, "s_extras.json")
 s = R.Settings(lightbar=R.LightbarConfig(20, {"*": R.PadLight("battery", "", True),
                                              "aa:bb:cc:dd:ee:ff": R.PadLight("solid", "#ff8800", False)}),
@@ -267,7 +267,6 @@ assert len(reds) >= 2 and len(offs) >= 1, ("blinking: the loop wakes up for the 
 S.stop.set(); th.join(2)
 ok("feedback loop: battery colour at once, blinking at the BLINK_PERIOD_S rhythm")
 R.apply(R.defaults())
-import rx_master
 from dataclasses import replace
 ev.clear(); S.pad_id[0] = "aa:bb:cc:dd:ee:ff"
 R.apply(replace(R.cur, master=replace(R.cur.master, pad="aa:bb:cc:dd:ee:ff")))

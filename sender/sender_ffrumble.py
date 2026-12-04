@@ -4,6 +4,7 @@ One FF_RUMBLE effect is uploaded once and updated in place (the same effect id) 
 "play 0" of that effect. The effect lasts EFFECT_MS - longer than the receiver's refresh period - so the refreshes and Rumble's
 watchdog decide when the motors really stop. The motor strengths are scaled from 0..255 to the 16-bit range of the API.
 """
+from __future__ import annotations
 
 import contextlib
 from typing import Final
@@ -26,7 +27,7 @@ class FFRumble:
 
     __slots__ = ("dev", "ff_id")
 
-    def __init__(self, dev: InputDevice) -> None:
+    def __init__(self, dev: InputDevice[str]) -> None:
         """Nothing is uploaded until the first rumble."""
         self.dev = dev
         self.ff_id: int | None = None

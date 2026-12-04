@@ -2,11 +2,11 @@
     python3 tests/test_settings_update_races.py receiver"""
 import os, sys, threading, time
 sys.path.insert(0, os.path.dirname(__file__))
-from rxenv import *                                              # noqa
+from rxenv import *
 import rx_settings
 from dataclasses import replace
 
-from chk import check, fails                                  # noqa: E402  (shared helper, tests/chk.py)
+from chk import check, fails
 
 
 # Each thread keeps replacing its own section with a new object. update() is a read-modify-write: without the lock a thread

@@ -133,18 +133,18 @@ def set_autostart(on: bool) -> None:
 
 
 def _parse_args(argv: Sequence[str] | None) -> argparse.Namespace:
-    """Define and parse the command line (the help texts are the user-facing Polish ones)."""
+    """Define and parse the command line."""
     ap = argparse.ArgumentParser(description="DualSense UDP receiver -> HIDMaestro virtual pads + DSU")
-    ap.add_argument("--config", help=f"plik konfiguracji .toml / .json (domyślnie {DEFAULT_CONFIG} obok receivera, "
-                                     "jeśli jest; --config \"\" = bez pliku)")
-    ap.add_argument("--allow", help="akceptuj pakiety tylko z tego IP")
-    ap.add_argument("--key", help="wspólny klucz HMAC (uwierzytelnianie pakietów)")
-    ap.add_argument("--pads", type=int, help="liczba slotów padów (1-4)")
-    ap.add_argument("--remap-file", dest="remap_file", help="plik z profilami remapowania (domyślnie remap.json)")
-    ap.add_argument("--stats", action="store_true", default=None, help="pokazuj statystyki pakietów")
-    ap.add_argument("--no-gui", action="store_true", default=None, help="bez okna")
-    ap.add_argument("--no-elevate", action="store_true", help="bez ponownego uruchomienia jako administrator (UAC)")
-    ap.add_argument("--autostart", choices=["on", "off"], help="włącz/wyłącz uruchamianie z Windows i wyjdź")
+    ap.add_argument("--config", help=f"configuration file (.toml / .json; default: {DEFAULT_CONFIG} next to the receiver "
+                                     "if present; --config \"\" = no file)")
+    ap.add_argument("--allow", help="accept packets only from this IP")
+    ap.add_argument("--key", help="shared HMAC key (packet authentication)")
+    ap.add_argument("--pads", type=int, help="number of pad slots (1-4)")
+    ap.add_argument("--remap-file", dest="remap_file", help="remap profiles file (default: remap.json)")
+    ap.add_argument("--stats", action="store_true", default=None, help="print packet statistics")
+    ap.add_argument("--no-gui", action="store_true", default=None, help="run without the window")
+    ap.add_argument("--no-elevate", action="store_true", help="do not relaunch as administrator (UAC)")
+    ap.add_argument("--autostart", choices=["on", "off"], help="turn starting with Windows on / off and exit")
     return ap.parse_args(argv)
 
 

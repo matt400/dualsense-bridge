@@ -2,10 +2,10 @@
     python3 tests/test_update_vs_check.py receiver"""
 import os, sys, time
 sys.path.insert(0, os.path.dirname(__file__))
-from rxenv import *                                              # noqa
+from rxenv import *
 
 import threading
-from chk import check, fails, wait_for                                  # noqa: E402  (shared helper, tests/chk.py)
+from chk import check, fails
 
 
 # ---------- git: the background check and the update do not run at the same time ----------

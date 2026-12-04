@@ -17,6 +17,7 @@ import sender_speaker as S
 from proto import HAPT_CHUNK, HAPT_END, HAPT_FRAMES, HAPT_START, SPK_BYTES, SPK_START
 
 from chk import ok
+import itertools
 REAL_MONOTONIC = time.monotonic
 P = S.PERIOD_S
 
@@ -145,14 +146,14 @@ async def scenarios():
                         assert not pad.hs.active, "the burst has ended"
                         t += 0.5
                 out = pad.dev.out
-                gaps = [b[0] - a[0] for a, b in zip(out, out[1:], strict=False)]
+                gaps = [b[0] - a[0] for a, b in itertools.pairwise(out)]
                 assert min(gaps) > P - 1e-6, f"a report squeezed in (offset {offset}, haptics first {first}): {min(gaps) * 1000:.3f} ms"
                 assert max(gaps) < P + 1e-6, f"a report late (offset {offset}, haptics first {first}): {max(gaps) * 1000:.3f} ms"
                 st = pad.sp.stats
                 assert st.underruns == 0 and st.dropped == 0, (offset, first, st.text())
                 assert any(h for _, _, h in out), "the haptics did play"
                 played = [v for _, v, _ in out if v]
-                steps = {(b - a) % 200 for a, b in zip(played, played[1:], strict=False)}
+                steps = {(b - a) % 200 for a, b in itertools.pairwise(played)}
                 assert steps == {1}, f"every report plays the next speaker frame, none skipped: {sorted(steps)}"
                 depth = pad.sp.ring.depth
                 assert pad.sp.target <= depth <= pad.sp.target + 1, f"no frame is lost: the buffer stays at its depth ({depth})"
@@ -173,12 +174,12 @@ async def scenarios():
                     pad.stop_haptics()
                     pad.run(5001.0)
                 out = pad.dev.out
-                gaps = [b[0] - a[0] for a, b in zip(out, out[1:], strict=False)]
-                assert P - 1e-6 < min(gaps) and max(gaps) < P + 1e-6, f"one clock all along ({gap}, {first}): {min(gaps)}..{max(gaps)}"
+                gaps = [b[0] - a[0] for a, b in itertools.pairwise(out)]
+                assert min(gaps) > P - 1e-6 and max(gaps) < P + 1e-6, f"one clock all along ({gap}, {first}): {min(gaps)}..{max(gaps)}"
                 st = pad.sp.stats
                 assert st.underruns == 0 and st.dropped == 0, (gap, first, st.text())
                 played = [v for _, v, _ in out if v]
-                assert played[0] == 1 and {(b - a) % 200 for a, b in zip(played, played[1:], strict=False)} == {1}, played[:5]
+                assert played[0] == 1 and {(b - a) % 200 for a, b in itertools.pairwise(played)} == {1}, played[:5]
                 assert pad.sp.target <= pad.sp.ring.depth + 1, "the buffer was filled before the first frame played"
         ok("sound starting during haptics: the buffer is primed first (no underrun), and the speaker keeps the haptics clock at their end")
 
@@ -196,8 +197,8 @@ async def scenarios():
                 pad.stop_haptics()
                 pad.run(6001.2)
             out = pad.dev.out
-            gaps = [b[0] - a[0] for a, b in zip(out, out[1:], strict=False)]
-            assert P - 1e-6 < min(gaps) and max(gaps) < P + 1e-6, f"one clock ({first}): {min(gaps)}..{max(gaps)}"
+            gaps = [b[0] - a[0] for a, b in itertools.pairwise(out)]
+            assert min(gaps) > P - 1e-6 and max(gaps) < P + 1e-6, f"one clock ({first}): {min(gaps)}..{max(gaps)}"
             first_hapt = 6000.0 + pad.hs.target / H.HAPT_RATE
             steps = (first_hapt - out[0][0]) / P
             assert steps >= 1 and abs(steps - round(steps)) < 1e-6, "the speaker starts first, on the grid of the haptics' first tick"

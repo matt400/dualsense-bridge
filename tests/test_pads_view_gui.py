@@ -3,7 +3,7 @@ import sys, os, json
 from dataclasses import replace
 sys.path.insert(0, os.path.dirname(__file__))
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
-from rxenv import *                                              # noqa
+from rxenv import *
 from PySide6.QtTest import QTest
 from PySide6.QtCore import QSettings
 
@@ -14,6 +14,7 @@ from proto import T_IDENT
 from rx_console import Console, ConsoleConfig
 from rx_settings import UiConfig
 from chk import ok
+import itertools
 pump = lambda ms=40: QTest.qWait(ms)
 
 
@@ -90,7 +91,7 @@ win.open_settings(); dlg = win.settings_dlg; pump()
 tabs = dlg.tabs
 assert tabs.count() == 11 and tabs.tabText(6) == "Pady"
 btns = tabs._buttons
-assert len({b.x() for b in btns}) == 1 and all(a.y() < b.y() for a, b in zip(btns, btns[1:])), "tabs one under another on the left"
+assert len({b.x() for b in btns}) == 1 and all(a.y() < b.y() for a, b in itertools.pairwise(btns)), "tabs one under another on the left"
 assert btns[0].x() < tabs._stack.x(), "tabs left of the content"
 assert all(not b.text().startswith(" ") and b.text() for b in btns)
 tabs.setCurrentIndex(6); pump()

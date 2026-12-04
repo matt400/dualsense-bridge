@@ -3,7 +3,7 @@ confirmation, the key file, the pads blocked while pairing.
     python3 tests/test_pairing.py receiver"""
 import os, stat, sys, time
 sys.path.insert(0, os.path.dirname(__file__))
-from rxenv import *                                              # noqa  (Windows stubs, TMP, C, S, N)
+from rxenv import *
 import pairing as P
 import rx_pairing as RP
 from pairing import OP_HELLO, OP_REPLY, OP_STATUS, PAIR_ARMED, PAIR_DONE, PAIR_FIXED_KEY, PAIR_WAITING, PAIR_WRONG
@@ -90,7 +90,7 @@ RP.on_packet(P.pack(OP_STATUS, 4, P.new_session(), PAIR_DONE, 6, P.confirmation(
 check(RP.active(), "a status of another session is ignored")
 RP.on_packet(P.pack(OP_STATUS, 5, session, PAIR_DONE, 6, P.confirmation(d.key, session)))
 st = RP.status()
-check(st.phase == RP.DONE and C.KEY == d.key.encode() and N.codec.key == C.KEY and P.load_key(C.PAIR_FILE) == d.key,
+check(st.phase == RP.DONE and d.key.encode() == C.KEY and N.codec.key == C.KEY and P.load_key(C.PAIR_FILE) == d.key,
       "confirmed: the key saved and the codec switched")
 check(not any(S.states[i].blocked for i in range(C.NUM_PADS)), "the pads go back to the game")
 
@@ -99,7 +99,7 @@ sent.clear()
 before = C.KEY
 RP.start(); session, d = answer()
 RP.on_packet(P.pack(OP_STATUS, 2, session, PAIR_WRONG, 1, bytes(16)))
-check(RP.status().phase == RP.FAILED and RP.status().code == PAIR_WRONG and C.KEY == before and N.codec.key == before,
+check(RP.status().phase == RP.FAILED and RP.status().code == PAIR_WRONG and before == C.KEY and N.codec.key == before,
       "a wrong press: failed, the key unchanged")
 sent.clear(); RP.start(); answer(PAIR_FIXED_KEY)
 check(RP.status().code == PAIR_FIXED_KEY and not RP.active(), "the sender has a configured key: refused")

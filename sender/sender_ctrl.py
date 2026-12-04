@@ -59,7 +59,7 @@ LOCAL_PULSES: Final = {
 }
 
 
-def find_led(pad_dev: InputDevice, pattern: str = LED_GLOB) -> str | None:
+def find_led(pad_dev: InputDevice[str], pattern: str = LED_GLOB) -> str | None:
     """Find the sysfs LED that belongs to the same HID device as the pad's evdev node (the lightbar by default).
 
     The pad's /sys/class/input/eventN path is compared against the parent HID device of every LED matching ``pattern``
@@ -114,7 +114,7 @@ class Ctrl:
         extra: The tasks of the motion / touchpad streams (attached and detached independently of the pad).
     """
 
-    def __init__(self, idx: int, key: str, pad: InputDevice, motion: InputDevice | None, touch: InputDevice | None) -> None:
+    def __init__(self, idx: int, key: str, pad: InputDevice[str], motion: InputDevice[str] | None, touch: InputDevice[str] | None) -> None:
         """Create the state of a pad whose devices were just found."""
         self.idx, self.key = idx, key
         # kind: DualSense / DualShock 4 / Xbox / other; plan: None = a DualSense, its events are already in the canonical layout
@@ -176,7 +176,7 @@ class Ctrl:
         """
         return getattr(getattr(self.pad_dev, "info", None), "bustype", None) != BUS_USB
 
-    def devices(self) -> list[InputDevice]:
+    def devices(self) -> list[InputDevice[str]]:
         """Return the evdev devices currently attached to this pad (pad, motion, touchpad - whichever exist)."""
         return [d for d in (self.pad_dev, self.motion_dev, self.touch_dev) if d]
 
@@ -243,7 +243,7 @@ class Ctrl:
     def _axis_value(self, axis: int) -> int | None:
         """Read one axis from the device; None when it cannot be read (the device is going away)."""
         try:
-            return self.pad_dev.absinfo(axis).value
+            return int(self.pad_dev.absinfo(axis).value)
         except DEVICE_READ_ERRORS:
             return None
 

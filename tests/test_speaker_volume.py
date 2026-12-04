@@ -6,13 +6,14 @@ from array import array
 from dataclasses import replace
 from types import SimpleNamespace
 sys.path.insert(0, os.path.dirname(__file__))
-from rxenv import *                                              # noqa  (Windows stubs, TMP, store, sent)
+from rxenv import *
 import rx_haptics as H, rx_hm, rx_settings, rx_speaker as K
 import rx_state as S
 from proto import CAP_SPEAKER
 import proto
 
-from chk import check, fails, ok                              # noqa: E402  (shared helper, tests/chk.py)
+from chk import check, fails, ok
+import itertools
 
 # ---------- the factor ----------
 sp = K.SpeakerLink(0)
@@ -38,7 +39,7 @@ check(sp.host_gain == 0.0, "-100 dB (the slider at 0 %) = silence")
 sp.set_host_volume("speaker", False, False, -99.0)
 check(0.0 < sp.host_gain < 0.012, f"1 % of the slider is the quietest sound, not silence (x{sp.host_gain:.4f})")
 curve = [K.host_factor(-100.0 + k) for k in range(101)]
-check(curve[0] == 0.0 and curve[100] == 1.0 and all(b > a for a, b in zip(curve[1:], curve[2:], strict=False)),
+check(curve[0] == 0.0 and curve[100] == 1.0 and all(b > a for a, b in itertools.pairwise(curve)),
       "the curve rises strictly from the quietest step to 0 dB (every slider step is a change)")
 check(K.host_factor(5.0) == 1.0, "a value above 0 dB cannot amplify")
 sp.detach()

@@ -22,7 +22,9 @@ ignore = [
 
 [tool.ruff.lint.per-file-ignores]
 "receiver/rx_qt*.py" = ["N802"]   # Qt virtual overrides (closeEvent, paintEvent...) keep their camelCase names
-"tests/*" = ["D", "ANN", "BLE", "S", "PLR", "C901", "N", "A", "E401", "E501", "F401", "E402", "E701", "E702", "E731", "B011", "F403", "F405", "SIM", "PERF", "RUF", "B"]
+# tests are plain scripts: star imports from rxenv, several statements per line, asserts and throwaway files are the style;
+# real bug classes (bugbear, unused imports, blind except, simplifications, RUF) stay on
+"tests/*" = ["D", "ANN", "S", "PLR", "C901", "N", "A", "E401", "E501", "E402", "E701", "E702", "E731", "F403", "F405", "SIM115"]
 
 [tool.ruff.lint.pydocstyle]
 convention = "google"
@@ -35,6 +37,7 @@ python_version = "3.11"
 ignore_missing_imports = true   # evdev, pythonnet, pycaw, PySide6 are optional or platform specific
 warn_unused_ignores = true
 warn_redundant_casts = true
+strict = true
 exclude = ["^tests/", "^tools/"]
 # proto.py lives in common/ (shared by sender and receiver); mypy runs from receiver/ and sender/, so point it there
 mypy_path = "$MYPY_CONFIG_FILE_DIR/common"
@@ -44,3 +47,17 @@ mypy_path = "$MYPY_CONFIG_FILE_DIR/common"
 [[tool.mypy.overrides]]
 module = ["PySide6", "PySide6.*", "shiboken6", "shiboken6.*"]
 follow_imports = "skip"
+
+# Coverage: COVERAGE=1 ./tests/run_tests.sh runs every test under coverage.py and prints the combined report
+[tool.coverage.run]
+source = ["receiver", "sender", "common"]
+parallel = true                 # one data file per test process (they run in parallel), combined at the end
+branch = true
+patch = ["subprocess"]          # also measure the Python processes a test starts
+data_file = ".coverage"
+
+[tool.coverage.report]
+skip_covered = true             # list only the files with something left to cover
+precision = 1
+sort = "Cover"
+fail_under = 88                 # ~91 % at the time this was added; a drop below this fails COVERAGE=1 runs

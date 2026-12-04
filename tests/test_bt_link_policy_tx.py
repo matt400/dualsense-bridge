@@ -31,7 +31,7 @@ class HciDevInfo(ctypes.Structure):
 
 assert ctypes.sizeof(HciDevInfo) == A.DEV_INFO_SIZE
 assert (HciDevInfo.flags.offset, HciDevInfo.link_policy.offset) == (A.DEV_FLAGS_AT, A.DEV_POLICY_AT)
-assert A.HCIGETDEVINFO == (2 << 30) | (4 << 16) | (ord("H") << 8) | 211
+assert (2 << 30) | (4 << 16) | (ord("H") << 8) | 211 == A.HCIGETDEVINFO
 
 
 class FakeSock:
@@ -70,7 +70,7 @@ assert A.ensure_no_sniff("hci1", lambda n: False, lambda n: (True, SNIFF)) is Fa
 ok("no SNIFF set only when the controller is up and the kernel restored SNIFF")
 
 # ---------- no_sniff: the hciconfig fallback that hangs gives up after a timeout ----------
-import subprocess, time
+import time
 fake = TMP / "hciconfig"
 fake.write_text("#!/bin/sh\nsleep 30\n"); fake.chmod(0o755)
 real_af, real_path, real_to = A.AF_BLUETOOTH, os.environ.get("PATH", ""), A.HCICONFIG_TIMEOUT_S

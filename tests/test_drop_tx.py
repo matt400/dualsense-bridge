@@ -19,7 +19,7 @@ sender_touch.read_mt = lambda dev, n=2: [(5, 1000, 500), (-1, 0, 0)]      # kern
 evs = [(0, A(ec.ABS_MT_SLOT, 0)), (0, A(ec.ABS_MT_TRACKING_ID, 5)), (0, A(ec.ABS_MT_POSITION_X, 500)),
        (0, A(ec.ABS_MT_POSITION_Y, 500)), (0, SYN),
        (0.01, DROP), (0, A(ec.ABS_MT_POSITION_X, 777)), (0, SYN),          # incomplete frame - skipped
-       (0.01, A(ec.ABS_MT_POSITION_X, 1010)), (0, SYN),                    # ruch po odtworzeniu stanu
+       (0.01, A(ec.ABS_MT_POSITION_X, 1010)), (0, SYN),                    # motion after the state is restored
        (0.01, A(ec.ABS_MT_TRACKING_ID, -1)), (0, SYN)]
 async def t1():
     c = Ctrl(0, "aa", None, None, Dev(evs)); await st.stream_touch(c); await asyncio.sleep(0.02)
@@ -29,7 +29,7 @@ assert any(tp[0] == 1 and tp[2] == 1000 for tp in touch), touch      # finger re
 assert not any(tp[2] == 777 for tp in touch), "an incomplete frame must not get through"
 assert mouse == [(10, 0, 0)], mouse                                   # move 1000->1010, no jump 500->1000, no tap
 assert touch[-1][0] == 0
-print("touch po SYN_DROPPED: palec odtworzony, ruch", mouse, "no tap")
+print("touch after SYN_DROPPED: finger restored, movement", mouse, "no tap")
 
 # pad: incomplete frame skipped, state from the device
 out.clear()

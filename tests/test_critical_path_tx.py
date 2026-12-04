@@ -30,7 +30,7 @@ asyncio.run(touch_run())
 taps = {v[2] >> 4 for t, v in out if t == T_MOUSE and v[2] & 1}
 check(len(taps) == 2, f"a tap with a second finger at the same y as the first (edge) is not lost: tap numbers {sorted(taps)}")
 touch_on = [v for t, v in out if t == T_TOUCH and v[0] == 1]
-check(any(v[2] == 300 and v[3] == 0 for v in touch_on), f"dotyk DS4 drugiego palca (300, 0) dochodzi: {touch_on}")
+check(any(v[2] == 300 and v[3] == 0 for v in touch_on), f"the DS4 touch of the second finger (300, 0) arrives: {touch_on}")
 
 # ---- SYN_DROPPED during the Wake-on-LAN combo: the release is lost, state from the kernel -> countdown cancelled ----
 PS, OPT = KEY_BIT[316], KEY_BIT[315]
@@ -38,7 +38,7 @@ wol.cfg = wol.WolCfg(enabled=True, button=PAD_KEYS.index(315), hold_ms=300)
 fired = []
 wol.fire = lambda c, now=None: fired.append(c.idx)
 class PadDev:
-    keys = []
+    keys: tuple[int, ...] | list[int] = ()
     def __init__(s, evs): s.evs = evs
     def absinfo(s, c):
         a = AI(); a.value = 128 if c in (0, 1, 3, 4) else 0

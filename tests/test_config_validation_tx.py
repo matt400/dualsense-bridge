@@ -6,7 +6,7 @@ sys.path.insert(1, sys.argv[1] + "/../common")
 import sender_config; sender_config.init(["127.0.0.1"])
 from sender_config import C
 
-from chk import check, fails                                  # noqa: E402  (shared helper, tests/chk.py)
+from chk import check, fails
 
 
 # ---------- config validation ----------
@@ -25,7 +25,7 @@ sender_config._apply_network(net_cfg(port="5005", max_pads=2))
 check(C.PORT == 5005 and C.MAX_PADS == 2, "numbers given as text pass")
 for typed, want in (("Auto", "auto"), (" EVDEV ", "evdev"), ("HidRaw", "hidraw"), ("OFF", "off"), ("nonsense", "auto")):
     sender_config._apply_runtime(dict(sender_config.DEFAULTS, rumble=typed))
-    check(C.RUMBLE == want, f"rumble {typed!r} -> {want!r}")
+    check(want == C.RUMBLE, f"rumble {typed!r} -> {want!r}")
 sender_config.init(["127.0.0.1"])
 
 sys.exit(1 if fails else 0)

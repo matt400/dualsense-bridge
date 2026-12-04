@@ -20,6 +20,7 @@ from proto import (CAP_HAPTICS, CAP_SPEAKER, HAPT_CHUNK, HAPT_START, SPK_BYTES, 
 from fakedev import common, crc_ok, new_hidraw, reports
 
 from chk import ok
+import itertools
 KEY = b"0123456789abcdef"
 REAL_MONOTONIC = time.monotonic
 PERIOD = S.PERIOD_S
@@ -180,7 +181,7 @@ ok("PcmRing: whole frames, wrap-around, overwrite when full, drop")
 def seam(frames):
     """The biggest sample-to-sample step inside a stream of frames."""
     samples = struct.unpack(f"<{len(frames) // 2}h", frames)
-    return max(abs(b - a) for a, b in zip(samples, samples[1:], strict=False))
+    return max(abs(b - a) for a, b in itertools.pairwise(samples))
 
 
 wave = sine(4)
@@ -406,7 +407,7 @@ async def fake_clock_scenarios():
         assert st.dropped == fed - st.played - s.ring.depth, "every frame is either played, dropped or still buffered"
         assert 12 <= st.dropped <= 25 and s.ring.depth <= s.high, (st.dropped, s.ring.depth)
         vals = played(pad)
-        steps = [(b - a) % 100 for a, b in zip(vals, vals[1:], strict=False)]
+        steps = [(b - a) % 100 for a, b in itertools.pairwise(vals)]
         assert set(steps) <= {1, 2}, "frames are dropped one at a time and never reordered"
         ok(f"drift: {st.dropped} frames crossfaded away in 3 s (about 1 in 16), no underrun, the buffer stays shallow")
 
@@ -737,11 +738,11 @@ async def ctrl_scenarios():
     mid = [x for x in out[2:k] if x[0] == 0x31]
     assert all(common(x)[:2] == bytes([0, 0x62]) for x in mid) and len(mid) <= 1, "the only other 0x31 in the stream is the repeated setup"
     assert all(crc_ok(x) for x in out) and all(x[77:79] == bytes([0x93, 80]) and not any(x[13:77]) for x in r36)
-    assert all((b[1] >> 4) - (a[1] >> 4) in (1, -15) for a, b in zip(out, out[1:], strict=False)), "one sequence for every report"
+    assert all((b[1] >> 4) - (a[1] >> 4) in (1, -15) for a, b in itertools.pairwise(out)), "one sequence for every report"
     assert not c.rumble.speaker and not c.speaker.active and c.speaker._timer is None and c.speaker._ticker is None, "timer released"
     assert complexity_of(c.speaker.encoder) == 1, "speaker_opus_complexity reaches the real encoder"
     sender_config.C.SPEAKER_OPUS_COMPLEXITY = O.COMPLEXITY_AUTO
-    gaps = [(b - a) * 1000 for a, b in zip(stamps, stamps[1:], strict=False)]
+    gaps = [(b - a) * 1000 for a, b in itertools.pairwise(stamps)]
     # a loop stalled for longer than RESYNC_S (a busy CI runner) restarts the timeline on purpose - no burst of catch-up reports - so
     # that one gap is left out of the mean; shorter stalls are made up for by the next ticks and stay in it, and so would a drift
     steady = [g for g in gaps if g < H.RESYNC_S * 1000]
@@ -759,7 +760,7 @@ async def ctrl_scenarios():
         pcm_out += bytes(frames_out)
     samples = struct.unpack(f"<{len(pcm_out) // 2}h", bytes(pcm_out))[480 * 20:480 * 100]
     rms = (sum(v * v for v in samples) / len(samples)) ** 0.5
-    crossings = sum(1 for a, b in zip(samples, samples[1:], strict=False) if a < 0 <= b)
+    crossings = sum(1 for a, b in itertools.pairwise(samples) if a < 0 <= b)
     hz = crossings / (len(samples) / 48000)
     assert 6000 < rms < 10000 and 420 < hz < 460, (rms, hz)
     n = len(out)
@@ -809,17 +810,17 @@ assert (C.SPEAKER_BUFFER_MS, C.SPEAKER_VOLUME, C.SPEAKER_OPUS_BYTES) == (30.0, 1
 for given, want in (((5000, 999, 5000), (200.0, 255, O.OPUS_BYTES_MAX)), ((1, -4, 1), (20.0, 0, O.OPUS_BYTES_MIN)), ((45, 60, 120), (45.0, 60, 120))):
     cfg.update(speaker_buffer_ms=given[0], speaker_volume=given[1], speaker_opus_bytes=given[2])
     sender_config._apply_runtime(cfg)
-    assert (C.SPEAKER_BUFFER_MS, C.SPEAKER_VOLUME, C.SPEAKER_OPUS_BYTES) == want, given
+    assert want == (C.SPEAKER_BUFFER_MS, C.SPEAKER_VOLUME, C.SPEAKER_OPUS_BYTES), given
 assert C.SPEAKER_OPUS_MODE == "hybrid"
 for given, want in (("celt", "celt"), (" CELT ", "celt"), ("hybrid", "hybrid"), ("nonsense", "hybrid")):
     cfg.update(speaker_opus_mode=given)
     sender_config._apply_runtime(cfg)
-    assert C.SPEAKER_OPUS_MODE == want, given
+    assert want == C.SPEAKER_OPUS_MODE, given
 assert cfg["speaker_opus_complexity"] == -1 and C.SPEAKER_OPUS_COMPLEXITY == -1, "automatic by default"
 for given, want in ((0, 0), (3, 3), (10, 10), (11, -1), (-1, -1), (-9, -1), ("7", 7)):
     cfg.update(speaker_opus_complexity=given)
     sender_config._apply_runtime(cfg)
-    assert C.SPEAKER_OPUS_COMPLEXITY == want, given
+    assert want == C.SPEAKER_OPUS_COMPLEXITY, given
 sender_config._apply_runtime(dict(sender_config.DEFAULTS))
 ok("settings: speaker_buffer_ms clamped to 20-200 ms, speaker_volume to a byte, speaker_opus_bytes to 30-200, speaker_opus_mode hybrid | celt")
 ok("settings: speaker_opus_complexity 0-10, automatic (-1) by default and for anything out of range")
