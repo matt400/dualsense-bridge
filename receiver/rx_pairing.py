@@ -1,12 +1,13 @@
 """Receiver: pairing with the sender - the window's half of common/pairing.py (no Qt).
 
-  start()          a new session: our Diffie-Hellman half, a hello to the sender (repeated by tick() until the reply), the
-                   pads' game output blocked (the sequence is pressed on a pad and must not reach a game or the TV-mode
-                   navigation)
+  start()          a new session: our Diffie-Hellman half, a hello carrying only the commitment to it (repeated by tick()
+                   until the reply), the pads' game output blocked (the sequence is pressed on a pad and must not reach a
+                   game or the TV-mode navigation)
   on_packet()      a pairing packet from the sender (rx_net hands it over before the codec): the reply gives the sequence to
-                   show; a status moves the progress; PAIR_DONE with a valid confirmation HMAC -> the key is saved to
-                   pair_file and the codec switches to it
-  tick()           the network thread's 0.1 s check: hello repeats, giving up without a reply, the session timeout
+                   show and sends the reveal (our nonce + public value, only now); a status moves the progress (any status
+                   acknowledges the reveal); PAIR_DONE with a valid confirmation HMAC -> the key is saved to pair_file and
+                   the codec switches to it
+  tick()           the network thread's 0.1 s check: hello / reveal repeats, giving up without an answer, the session timeout
   cancel()         the window cancels (also when the settings window closes)
   status()         a snapshot for the window
   refusal()        why pairing cannot start now (a key from the configuration, pairing off, the sender offline), or None
@@ -17,6 +18,8 @@
 
 Nothing is trusted before the confirmation: a reply or status from someone else at most shows a sequence the sender does
 not expect (the first press fails) or a wrong count; only the sender that holds the new key can produce PAIR_DONE's HMAC.
+The reveal goes out only after the first reply, never before: that order is what keeps whoever answered from choosing his
+values to match ours (common/pairing.py).
 """
 from __future__ import annotations
 
@@ -28,13 +31,13 @@ from typing import Final
 
 import pairing
 import rx_state as S
-from pairing import (OP_CANCEL, OP_HELLO, OP_REPLY, OP_STATUS, PAIR_ARMED, PAIR_DONE, PAIR_FINAL, PAIR_TIMEOUT_S,
+from pairing import (OP_CANCEL, OP_HELLO, OP_REPLY, OP_REVEAL, OP_STATUS, PAIR_ARMED, PAIR_DONE, PAIR_FINAL, PAIR_TIMEOUT_S,
                      PAIR_WAITING, SAS_BITS)
 from proto import PK_DS4, PK_OTHER, PK_XBOX
 from rx_config import C
 
-HELLO_EVERY_S: Final = 0.5          # hello repeats until the reply
-HELLO_GIVE_UP_S: Final = 6.0        # no reply this long: the sender is gone, or a version without pairing
+HELLO_EVERY_S: Final = 0.5          # hello repeats until the reply, the reveal until the first status
+HELLO_GIVE_UP_S: Final = 6.0        # no reply (or no status after the reveal) this long: the sender is gone or too old
 SLACK_S: Final = 5.0                # the window waits this much past the sender's own session timeout
 
 # phases of a session (status().phase)
@@ -71,8 +74,9 @@ class _Session:
     nonce: bytes
     party: pairing.Party
     started: float
-    next_hello: float
+    next_hello: float                                       # the next hello, or after the reply the next reveal
     derived: pairing.Derived | None = None
+    replied: float = 0.0                                    # when the reply came (0 = not yet)
     state: Status = field(default_factory=Status)
     blocked: list[int] = field(default_factory=list)       # the slots this session blocked (and must unblock)
 
@@ -141,10 +145,12 @@ NEEDED, MISMATCH = "needed", "mismatch"
 def notice(now: float | None = None) -> str | None:
     """What the main window's pairing bar should say, or None to hide it.
 
-    NEEDED: no key at all - anyone on the network can drive this PC, pairing fixes it. MISMATCH: the sender signs with
-    another key (or has none while we do) - the pads do nothing until the two sides pair again. Nothing while a pairing
-    runs (the settings window shows it), nor when the key comes from the configuration (pairing cannot change it; the
-    event log already reports a mismatch) or pairing is switched off.
+    NEEDED: no key at all - the receiver runs fail-closed, pairing fixes it. MISMATCH: the sender signs with another key
+    (or has none while we do) - the pads do nothing until the two sides pair again. Shown only while no valid packet
+    arrives (the sender looks offline): a rejected packet costs nothing to spoof, and a lone forged one must not make the
+    window ask for pairing while the real sender works. Nothing while a pairing runs (the settings window shows it), nor
+    when the key comes from the configuration (pairing cannot change it; the event log already reports a mismatch) or
+    pairing is switched off.
     """
     if C.KEY_FIXED or not C.PAIR_FILE or active():
         return None
@@ -152,6 +158,8 @@ def notice(now: float | None = None) -> str | None:
         return NEEDED
     import rx_net
     now = time.monotonic() if now is None else now
+    if S.sender_online(now):
+        return None
     return MISMATCH if now - rx_net.codec.mismatch_t < MISMATCH_RECENT_S else None
 
 
@@ -198,9 +206,15 @@ def start(now: float | None = None) -> bool:
 
 
 def _hello(s: _Session, now: float) -> None:
-    """Send (or repeat) the hello."""
+    """Send (or repeat) the hello: only the commitment to our nonce and public value."""
     s.next_hello = now + HELLO_EVERY_S
-    _send(pairing.pack(OP_HELLO, next(_seq), s.session, s.nonce, s.party.public))
+    _send(pairing.pack(OP_HELLO, next(_seq), s.session, pairing.commitment(s.session, s.nonce, s.party.public)))
+
+
+def _reveal(s: _Session, now: float) -> None:
+    """Send (or repeat) the reveal: our nonce and public value, after the reply fixed the sender's."""
+    s.next_hello = now + HELLO_EVERY_S
+    _send(pairing.pack(OP_REVEAL, next(_seq), s.session, s.nonce, s.party.public))
 
 
 def _finish(s: _Session, state: Status) -> None:
@@ -230,7 +244,9 @@ def tick(now: float) -> None:
         if s is None:
             return
         phase = s.state.phase
-        if phase == HELLO and now - s.started > HELLO_GIVE_UP_S:
+        revealing = s.derived is not None                   # HELLO after the reply: the reveal waits for its status
+        since = s.replied if revealing else s.started
+        if phase == HELLO and now - since > HELLO_GIVE_UP_S:
             _finish(s, Status(FAILED, code=NO_REPLY))
             return
         if phase in (WAITING, ARMED) and now - s.started > PAIR_TIMEOUT_S + SLACK_S:
@@ -238,13 +254,17 @@ def tick(now: float) -> None:
             return
         repeat = phase == HELLO and now >= s.next_hello
     if repeat:
-        _hello(s, now)
+        (_reveal if revealing else _hello)(s, now)
 
 
 def _on_reply(s: _Session, code: int, tx_nonce: bytes, tx_public: bytes) -> None:
-    """The sender's reply (caller holds the lock): a refusal ends the session, an acceptance gives the sequence."""
-    if s.state.phase != HELLO:
-        return                                   # a repeated reply (our hello was repeated)
+    """The sender's reply (caller holds the lock): a refusal ends the session, an acceptance gives the sequence.
+
+    The first acceptance wins: from then on our values are revealed, and a later reply (from anyone) changes nothing. The
+    sequence is shown only when the sender acknowledges the reveal (_on_status): before that it could not arm yet.
+    """
+    if s.state.phase != HELLO or s.derived is not None:
+        return                                   # a repeated reply (our hello was repeated), or anyone's after the first
     if code != PAIR_WAITING:
         _finish(s, Status(FAILED, code=code))
         return
@@ -252,14 +272,15 @@ def _on_reply(s: _Session, code: int, tx_nonce: bytes, tx_public: bytes) -> None
     if secret is None:
         return                                   # not a usable public value: not our sender
     s.derived = pairing.derive(secret, s.session, s.nonce, s.party.public, tx_nonce, tx_public)
-    s.state = Status(WAITING, s.derived.sequence)
+    s.replied = time.monotonic()
+    _reveal(s, s.replied)
 
 
 def _on_status(s: _Session, code: int, presses: int, confirm: bytes) -> None:
     """A status from the sender (caller holds the lock): progress, a failure, or the confirmed key."""
     d = s.derived
     if d is None:
-        return
+        return                                       # a status before our reveal cannot be from a sender that has it
     if code == PAIR_DONE:
         if pairing.confirmation_ok(d.key, s.session, confirm):
             _adopt(s, d.key)
@@ -268,6 +289,8 @@ def _on_status(s: _Session, code: int, presses: int, confirm: bytes) -> None:
         _finish(s, Status(FAILED, d.sequence, presses, code))
     elif code == PAIR_ARMED:
         s.state = Status(ARMED, d.sequence, min(presses, len(d.sequence)))
+    elif code == PAIR_WAITING and s.state.phase == HELLO:
+        s.state = Status(WAITING, d.sequence)    # the sender has our reveal: now the sequence can be pressed
 
 
 def _adopt(s: _Session, key: str) -> None:

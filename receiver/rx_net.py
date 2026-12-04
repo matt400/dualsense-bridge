@@ -805,9 +805,10 @@ def check_key(now: float) -> None:
     """Sender packets rejected because of a different HMAC key setting (proto.Codec.mismatch_t).
 
     A warning in the log, at most every KEY_WARN_S: with a key mismatch the pads do nothing, and otherwise the only hint
-    would be in the sender's log.
+    would be in the sender's log. The key warning only while no valid packet arrives (as rx_pairing.notice): a forged
+    packet with a bad HMAC is free to send and must not tell the user to change a key that works.
     """
-    if now - codec.mismatch_t < 1.0 and now - _times.key_warned >= KEY_WARN_S:
+    if now - codec.mismatch_t < 1.0 and now - _times.key_warned >= KEY_WARN_S and not S.sender_online(now):
         _times.key_warned = now
         print("Rejecting sender packets: HMAC key differs between sender and receiver (--key / key in config)")
         ev.warn(_("Odrzucono pakiety nadajnika: inny klucz HMAC (key) w nadajniku i w receiverze - ustaw ten sam "
