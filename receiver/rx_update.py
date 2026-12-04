@@ -1,7 +1,8 @@
 r"""Receiver: update from GitHub (git pull) - the "Update" button in the window, the tray menu or update.bat.
 
 update() -> Result:
-  1. the repository folder (the parent of receiver/) must be a git clone - a downloaded ZIP has no history
+  1. the repository folder (the parent of receiver/) must be a git clone - a downloaded ZIP has no history; an elevated
+     receiver refuses git while a regular user can change the folder or its .git (rx_security.code_exposed)
   2. git pull --ff-only: only a fast-forward to the GitHub version; local changes in code files or own commits
      -> git's message, nothing is overwritten or merged. Without login windows (QUIET_ENV) and with a time limit - a pull
      from a background process could otherwise wait for an invisible Git Credential Manager window, the button stuck on
@@ -32,6 +33,7 @@ sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."
 import gitupdate
 import rx_backup
 import rx_events as ev
+import rx_security
 from proto import UPD_DONE, UPD_FAILED, UPD_NO_CHANGE, UPD_NO_GIT, UPD_NONE, UPD_NOT_GIT, UPD_RUNNING
 from rx_i18n import _
 
@@ -155,6 +157,8 @@ def check_available(root: str = ROOT, git: str | None = None) -> Available | Non
     git = git or gitupdate.find_git()
     if git is None or not os.path.isdir(os.path.join(root, ".git")):
         return None
+    if rx_security.code_exposed():
+        return None                            # git as administrator in a user-writable .git = their hooks / config run elevated
     if not _git_lock.acquire(blocking=False):
         return None                            # an update is running - we will check next time
     try:
@@ -223,6 +227,11 @@ def update(root: str = ROOT, git: str | None = None, pip: bool = True, progress:
     git = git or gitupdate.find_git()
     if git is None:
         return Result(False, False, _("Nie znaleziono git - zainstaluj Git for Windows (git-scm.com)"))
+    if rx_security.code_exposed():
+        # fetch / pull run hooks (reference-transaction, post-merge) and config commands (core.sshCommand, ...) from .git:
+        # with a user-writable .git that is the user's code running as administrator
+        return Result(False, False, _("Aktualizacja wstrzymana: folder receivera może zmienić zwykły użytkownik, a git działa "
+                                      "jako administrator. Użyj Ustawienia → Bezpieczeństwo → „Zabezpiecz folder”."))
     report(PCT_PULL)
     with _git_lock:                            # not during a background check of GitHub
         state, msg, old, new, files = gitupdate.git_pull(root, git, env=QUIET_ENV, timeout=PULL_TIMEOUT_S)
