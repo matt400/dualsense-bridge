@@ -36,8 +36,11 @@ bar on the main screen says pairing is required (or that the keys differ); its *
 How it works: the receiver and the sender agree on the key with a Diffie-Hellman exchange (2048-bit group, RFC 3526),
 which someone listening on the network cannot turn into the key. Someone who answers in place of either side ends up
 with a different key on each side, and then the sender expects a different button sequence from the one the window
-shows: the first press fails. The sequence appears only on your screen, so a guess has a 1 in 46 656 chance per
-attempt. The sender proves it saved the key (an HMAC with it) before the receiver switches. While pairing, the pads
+shows: the first press fails. The receiver first sends only a hash (commitment) of its values and reveals them after the
+sender has answered, so whoever sits in the middle has to fix his own values before he sees ours and cannot pick them to
+make the two sequences equal: each exchange gives him a 1 in 46 656 chance. The sender completes at most 3 exchanges in
+2 minutes ("too many pairing attempts" in the window after that), which caps his tries against the sequence on your
+screen. The sender proves it saved the key (an HMAC with it) before the receiver switches. While pairing, the pads
 do not control the game or the window, and the sender only listens for the sequence after Create + Options were held,
 so a stray pairing request cannot turn normal play into guesses.
 

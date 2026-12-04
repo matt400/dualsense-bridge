@@ -135,6 +135,8 @@ EN: Final[dict[str, str]] = {
     "Parowanie jest wyłączone w nadajniku (pair_file = \"\" w sender.toml).":
         "Pairing is switched off on the sender (pair_file = \"\" in sender.toml).",
     "Parowanie nie powiodło się.": "Pairing failed.",
+    "Za dużo prób parowania w krótkim czasie - spróbuj ponownie za 2 minuty.":
+        "Too many pairing attempts in a short time - try again in 2 minutes.",
     "Sparuj teraz": "Pair now",
     "Wymagane sparowanie z nadajnikiem: do tego czasu mysz z touchpada, akcje systemowe padów i tryb konsoli są "
     "wyłączone.":

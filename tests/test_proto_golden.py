@@ -501,7 +501,7 @@ CONSTANTS["BY_SIZE"] = [e for e in CONSTANTS["BY_SIZE"] if e[1] not in DROPPED]
 for _name in ("CAP_CALIB", "CAP_TRIG_FX", "CAP_TRIG_RAW", "CFGR_NO_V3", "LEDS_SENDER", "PADKIND_SENDER", "SELFTEST_SENDER",
               "SCFG_BATT", "T_BUILD2", "T_TRIG2", "KEY_FINGERPRINT_BYTES"):
     CONSTANTS.pop(_name, None)
-CONSTANTS["SENDER_VERSION"] = 23                                   # 23: pairing packets (common/pairing.py)
+CONSTANTS["SENDER_VERSION"] = 24                                   # 24: pairing with a commitment (pairing v2)
 CONSTANTS["TOUCH_MAX_X"], CONSTANTS["TOUCH_MAX_Y"] = 1919, 1079   # 21: touch in the DualSense scale
 
 

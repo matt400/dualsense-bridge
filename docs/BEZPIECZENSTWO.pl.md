@@ -36,9 +36,12 @@ teraz** je zaczyna.
 
 Jak to działa: receiver i nadajnik uzgadniają klucz wymianą Diffiego-Hellmana (grupa 2048-bitowa, RFC 3526), której
 podsłuch w sieci nie zamieni w klucz. Ktoś, kto odpowie zamiast którejś strony, dostaje inny klucz z każdą z nich, a
-wtedy nadajnik oczekuje innej sekwencji niż ta w oknie: pierwsze wciśnięcie się nie zgodzi. Sekwencja jest tylko na
-Twoim ekranie, więc zgadnięcie ma szansę 1 na 46 656 na próbę. Nadajnik udowadnia, że zapisał klucz (HMAC tym kluczem),
-zanim receiver się przełączy. Na czas parowania pady nie sterują grą ani oknem, a nadajnik czeka na sekwencję dopiero
+wtedy nadajnik oczekuje innej sekwencji niż ta w oknie: pierwsze wciśnięcie się nie zgodzi. Receiver najpierw wysyła
+tylko skrót (zobowiązanie) swoich wartości, a ujawnia je dopiero po odpowiedzi nadajnika, więc ktoś pośrodku musi ustalić
+swoje wartości, zanim zobaczy nasze, i nie może ich dobrać tak, żeby obie sekwencje wyszły takie same: każda wymiana daje
+mu szansę 1 na 46 656. Nadajnik kończy najwyżej 3 wymiany w ciągu 2 minut (potem okno pokazuje „za dużo prób
+parowania”), co ogranicza liczbę jego prób przeciw sekwencji na Twoim ekranie. Nadajnik udowadnia, że zapisał klucz
+(HMAC tym kluczem), zanim receiver się przełączy. Na czas parowania pady nie sterują grą ani oknem, a nadajnik czeka na sekwencję dopiero
 po przytrzymaniu Create + Options, więc przypadkowe żądanie parowania nie zamieni zwykłej gry w zgadywanie.
 
 Klucz ustawiony w `receiver.toml` / `sender.toml` / `--key` / `PADKEY` zawsze wygrywa: parowanie go nie zastępuje (okno
