@@ -106,7 +106,7 @@ def stats_text(summary: rx_latency.Summary) -> str:
 def latency_parts(summary: rx_latency.Summary) -> list[tuple[str, str, float]]:
     """Return [(segment key, description, ms)] in the order of the signal path; Bluetooth only when the sender measures it."""
     rows: list[tuple[str, str, float | None]] = [
-        ("bt", _("Bluetooth (ponad minimum)"), summary.bt), ("phone", _("Telefon (jądro → wysłanie)"), summary.phone),
+        ("bt", _("Bluetooth (ponad minimum)"), summary.bt), ("phone", _("Nadajnik (jądro → wysłanie)"), summary.phone),
         ("net", _("Sieć"), summary.net), ("pc", _("PC (odbiór → wirtualny pad)"), summary.pc)]
     return [(k, text, ms) for k, text, ms in rows if ms is not None]
 
@@ -154,10 +154,10 @@ def rumble_status(i: int) -> tuple[str, str, str]:
                          _("Nadajnik nie może otworzyć /dev/hidraw - uruchom go przez doas albo zainstaluj usługę: "
                            "doas ./install-service.sh")),
             WHY_NO_HIDRAW: (_("wibracja: brak w jądrze"),
-                            _("Jądro telefonu nie ma CONFIG_PLAYSTATION_FF ani CONFIG_HIDRAW - bez jednej z nich pad nie wibruje.")),
+                            _("Jądro nadajnika nie ma CONFIG_PLAYSTATION_FF ani CONFIG_HIDRAW - bez jednej z nich pad nie wibruje.")),
             WHY_NOT_FOUND: (_("wibracja: nie znaleziono pada"),
-                            _("Nadajnik nie znalazł /dev/hidraw tego pada - na telefonie: doas python3 sender_rumble.py --test")),
-        }.get(why, (_("wibracja: niedostępna"), _("Na telefonie: doas python3 sender_rumble.py --test")))
+                            _("Nadajnik nie znalazł /dev/hidraw tego pada - na nadajniku: doas python3 sender_rumble.py --test")),
+        }.get(why, (_("wibracja: niedostępna"), _("Na nadajniku: doas python3 sender_rumble.py --test")))
         return text, "bad", tip
     ways = [w for b, w in ((RUMBLE_EVDEV, _("sterownik")), (RUMBLE_HIDRAW, "HID")) if bits & b]
     return _("wibracja: {ways}").format(ways=" + ".join(ways)), "", ""
@@ -174,7 +174,7 @@ def triggers_status(i: int) -> tuple[str, str]:
     if sender_mismatch(i):
         return version_text(), "warn"
     if not info[1] & CAP_TRIGGERS:
-        return _("Opór wymaga raportu HID na telefonie (jak wibracja przez HID) - nadajnik go nie ma."), "warn"
+        return _("Opór wymaga raportu HID w nadajniku (jak wibracja przez HID) - nadajnik go nie ma."), "warn"
     import rx_master        # lazily: rx_master pulls in threads and WinAPI, and the status is also read without them
     if not rx_master.allowed(i, "triggers"):
         return _("Efekty spustów są tylko dla pada master (Ustawienia -> Master)."), "warn"

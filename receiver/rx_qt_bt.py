@@ -149,7 +149,7 @@ class DeviceRow(QFrame):
         self.btn = button("", small=True)
         self.btn.clicked.connect(lambda: self.action.emit(self.mac, self._kind))
         self.forget = ConfirmButton(_("Zapomnij"), _("Zapomnieć?"), small=True, iconic="trash",
-                                    tip=_("Zapomnij") + " - " + _("Usuwa parowanie z telefonu (np. pad sparowany "
+                                    tip=_("Zapomnij") + " - " + _("Usuwa parowanie z nadajnika (np. pad sparowany "
                                                                   "potem z konsolą trzeba sparować od nowa)"))
         self.forget.confirmed.connect(lambda: self.action.emit(self.mac, "remove"))
         lay.addWidget(self.icon)
@@ -477,5 +477,5 @@ def indicator_button(on_click: Callable[[], None]) -> tuple[QPushButton, Callabl
         if (level, text) != last[0]:
             last[0] = (level, text)
             btn.setIcon(status_icon(level))
-            btn.setToolTip(text + "\n" + _("Kliknij: skanowanie, parowanie i łączenie padów z telefonem"))
+            btn.setToolTip(text + "\n" + _("Kliknij: skanowanie, parowanie i łączenie padów z nadajnikiem"))
     return btn, refresh

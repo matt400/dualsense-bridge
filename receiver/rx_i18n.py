@@ -478,18 +478,18 @@ EN: Final[dict[str, str]] = {
     "Wibracje": "Rumble",
     # ---------- rumble ----------
     "wibracja: niedostępna": "rumble: unavailable",
-    "Na telefonie: doas python3 sender_rumble.py --test": "On the phone: doas python3 sender_rumble.py --test",
+    "Na nadajniku: doas python3 sender_rumble.py --test": "On the sender: doas python3 sender_rumble.py --test",
     "wibracja: wyłączona": "rumble: off",
     "W sender.toml ustaw rumble = \"auto\".": "Set rumble = \"auto\" in sender.toml.",
     "wibracja: brak uprawnień": "rumble: no permission",
     "Nadajnik nie może otworzyć /dev/hidraw - uruchom go przez doas albo zainstaluj usługę: doas ./install-service.sh":
         "The sender cannot open /dev/hidraw - run it with doas or install the service: doas ./install-service.sh",
     "wibracja: brak w jądrze": "rumble: missing in kernel",
-    "Jądro telefonu nie ma CONFIG_PLAYSTATION_FF ani CONFIG_HIDRAW - bez jednej z nich pad nie wibruje.":
-        "The phone kernel has neither CONFIG_PLAYSTATION_FF nor CONFIG_HIDRAW - the pad cannot rumble without one of them.",
+    "Jądro nadajnika nie ma CONFIG_PLAYSTATION_FF ani CONFIG_HIDRAW - bez jednej z nich pad nie wibruje.":
+        "The sender's kernel has neither CONFIG_PLAYSTATION_FF nor CONFIG_HIDRAW - the pad cannot rumble without one of them.",
     "wibracja: nie znaleziono pada": "rumble: pad not found",
-    "Nadajnik nie znalazł /dev/hidraw tego pada - na telefonie: doas python3 sender_rumble.py --test":
-        "The sender did not find /dev/hidraw of this pad - on the phone: doas python3 sender_rumble.py --test",
+    "Nadajnik nie znalazł /dev/hidraw tego pada - na nadajniku: doas python3 sender_rumble.py --test":
+        "The sender did not find /dev/hidraw of this pad - on the sender: doas python3 sender_rumble.py --test",
     "sterownik": "driver",
     "wibracja: {ways}": "rumble: {ways}",
     # ---------- update ----------
@@ -508,20 +508,20 @@ EN: Final[dict[str, str]] = {
     "Nadajnik nie podaje wersji (starsza wersja albo nie klon git)":
         "The sender does not report its version (older version or not a git clone)",
     "nadajnik niepołączony - zaktualizuje się następnym razem": "sender not connected - it will be updated next time",
-    "nadajnik w starej wersji - zaktualizuj go raz ręcznie (git pull na telefonie)":
-        "the sender is too old - update it once by hand (git pull on the phone)",
+    "nadajnik w starej wersji - zaktualizuj go raz ręcznie (git pull na urządzeniu nadajnika)":
+        "the sender is too old - update it once by hand (git pull on the sender device)",
     "nadajnik: najnowsza wersja": "sender: latest version",
     "nadajnik: zaktualizowany, uruchamia się od nowa": "sender: updated, restarting",
-    "nadajnik: folder na telefonie to nie klon git - na telefonie: "
+    "nadajnik: jego folder to nie klon git - na urządzeniu nadajnika: "
     "git clone https://github.com/matt400/controller-udp-bridge i doas ./install-service.sh z nowego folderu":
-        "sender: the folder on the phone is not a git clone - on the phone: git clone https://github.com/matt400/controller-udp-bridge "
+        "sender: its folder is not a git clone - on the sender device: git clone https://github.com/matt400/controller-udp-bridge "
         "and doas ./install-service.sh from the new folder",
-    "nadajnik: brak git na telefonie (doas apk add git)": "sender: git missing on the phone (doas apk add git)",
-    "nadajnik: git pull nie powiódł się (szczegóły w logu na telefonie)": "sender: git pull failed (details in the phone log)",
+    "nadajnik: brak git na urządzeniu nadajnika (doas apk add git)": "sender: git missing on the sender device (doas apk add git)",
+    "nadajnik: git pull nie powiódł się (szczegóły w logu nadajnika)": "sender: git pull failed (details in the sender log)",
     "nadajnik: git pull nie powiódł się: {msg}": "sender: git pull failed: {msg}",
-    "usługa na telefonie nie ma dostępu do prywatnego repozytorium - na telefonie raz: "
+    "usługa nadajnika nie ma dostępu do prywatnego repozytorium - na urządzeniu nadajnika raz: "
     "sender/setup-update-key.sh (klucz tylko do odczytu, instrukcja w skrypcie)":
-        "the phone service has no access to the private repository - run once on the phone: "
+        "the sender service has no access to the private repository - run once on the sender device: "
         "sender/setup-update-key.sh (read-only key, the script explains the steps)",
     "nadajnik nie odpowiedział": "the sender did not respond",
     "nadajnik jeszcze pobiera aktualizację - jego wersję zobaczysz przy „Nadajnik online”":
@@ -551,7 +551,7 @@ EN: Final[dict[str, str]] = {
     "Opóźnienie pad → gra": "Latency pad → game",
     "średnia · {stats} ms · {n} próbek z 5 s": "average · {stats} ms · {n} samples from 5 s",
     "Bluetooth (ponad minimum)": "Bluetooth (above minimum)",
-    "Telefon (jądro → wysłanie)": "Phone (kernel → send)",
+    "Nadajnik (jądro → wysłanie)": "Sender (kernel → send)",
     "Sieć": "Network",
     "PC (odbiór → wirtualny pad)": "PC (receive → virtual pad)",
     "Brak pomiaru: pad leży albo nadajnik jest w starszej wersji (Aktualizuj).":
@@ -613,8 +613,8 @@ EN: Final[dict[str, str]] = {
     "drgania {n}": "vibr {n}",
     "bez efektu": "no effect",
     "wibr. gry": "game rumble",
-    "Opór wymaga raportu HID na telefonie (jak wibracja przez HID) - nadajnik go nie ma.":
-        "Resistance needs the HID report on the phone (like rumble via HID) - the sender doesn't have it.",
+    "Opór wymaga raportu HID w nadajniku (jak wibracja przez HID) - nadajnik go nie ma.":
+        "Resistance needs the HID report in the sender (like rumble via HID) - the sender doesn't have it.",
     "Opór {b}: od {start}%, siła {force}/8": "Resistance {b}: from {start}%, strength {force}/8",
     "opór {n}": "resist {n}",
     "ZAAWANSOWANE: REAKCJA SPUSTU": "ADVANCED: TRIGGER RESPONSE",
@@ -671,7 +671,7 @@ EN: Final[dict[str, str]] = {
     "Wyczyść dziennik": "Clear the log",
     "Zdarzenia z nadajnika: włączone": "Sender events: on",
     "Zdarzenia z nadajnika: wyłączone": "Sender events: off",
-    "połączenia padów z telefonem, Wake-on-LAN, błędy nadajnika": "pad connections to the phone, Wake-on-LAN, sender errors",
+    "połączenia padów z nadajnikiem, Wake-on-LAN, błędy nadajnika": "pad connections to the sender, Wake-on-LAN, sender errors",
     "{pad} połączony": "{pad} connected",
     "{pad} rozłączony": "{pad} disconnected",
     "{pad}: pad {id}": "{pad}: pad {id}",
@@ -731,13 +731,13 @@ EN: Final[dict[str, str]] = {
     "Dostępna aktualizacja - nowych zmian: {n}": "Update available - new changes: {n}",
     "Aktualizacja: {text}": "Update: {text}",
     "Nadajnik uruchomiony (wersja {arg})": "Sender started (version {arg})",
-    "Pad {n} połączony z telefonem ({arg})": "Pad {n} connected to the phone ({arg})",
-    "Pad {n} rozłączony od telefonu": "Pad {n} disconnected from the phone",
+    "Pad {n} połączony z nadajnikiem ({arg})": "Pad {n} connected to the sender ({arg})",
+    "Pad {n} rozłączony od nadajnika": "Pad {n} disconnected from the sender",
     "Pad {n} wyłączony przez nadajnik ({arg})": "Pad {n} switched off by the sender ({arg})",
     "Wysłano Wake-on-LAN do {arg} (pad {n})": "Wake-on-LAN sent to {arg} (pad {n})",
     "Wake-on-LAN nieudany: {arg}": "Wake-on-LAN failed: {arg}",
     "Nadajnik stracił kontakt z receiverem": "The sender lost contact with the receiver",
-    "Sieć na telefonie niedostępna": "Network on the phone unavailable",
+    "Sieć na nadajniku niedostępna": "Network on the sender unavailable",
     "Błąd nadajnika: {arg}": "Sender error: {arg}",
     "Pad {arg} pominięty - wszystkie sloty nadajnika zajęte (max_pads w sender.toml)":
         "Pad {arg} ignored - all sender slots are taken (max_pads in sender.toml)",
@@ -790,10 +790,10 @@ EN: Final[dict[str, str]] = {
     "Wake-on-LAN": "Wake-on-LAN",
     "WAKE-ON-LAN": "WAKE-ON-LAN",
     "Budzenie komputera z pada": "Wake the computer from the pad",
-    "Gdy komputer nie odpowiada (wyłączony / uśpiony), przytrzymanie tej kombinacji na padzie wysyła z telefonu magic "
+    "Gdy komputer nie odpowiada (wyłączony / uśpiony), przytrzymanie tej kombinacji na padzie wysyła z nadajnika magic "
     "packet. Przy działającym komputerze kombinacja idzie do receivera jak zwykle (np. pauza mastera), więc nic nie "
     "koliduje. Pad potwierdza wysłanie białym błyskiem, błąd - czerwonym.":
-        "When the computer doesn't respond (off / asleep), holding this combination on the pad makes the phone send a "
+        "When the computer doesn't respond (off / asleep), holding this combination on the pad makes the sender send a "
         "magic packet. While the computer is running, the combination goes to the receiver as usual (e.g. the master's "
         "pause), so nothing clashes. The pad confirms with a white flash, an error with a red one.",
     "Kombinacja na padzie": "Combination on the pad",
@@ -801,10 +801,10 @@ EN: Final[dict[str, str]] = {
     "ADRESY": "ADDRESSES",
     "MAC karty sieciowej komputera": "Computer network card MAC",
     "Adres broadcast": "Broadcast address",
-    "Puste = automatycznie: nadajnik zapamiętuje MAC komputera z tablicy ARP telefonu, póki komputer działa, i wysyła "
+    "Puste = automatycznie: nadajnik zapamiętuje MAC komputera z tablicy ARP nadajnika, póki komputer działa, i wysyła "
     "na broadcast swojej sieci. Komputer musi mieć włączony Wake-on-LAN w BIOS / UEFI i we właściwościach karty "
     "sieciowej (najlepiej przewodowej).":
-        "Empty = automatic: the sender remembers the computer's MAC from the phone's ARP table while the computer is "
+        "Empty = automatic: the sender remembers the computer's MAC from the sender's ARP table while the computer is "
         "running, and sends to its network's broadcast. Wake-on-LAN must be enabled in the BIOS / UEFI and in the "
         "network card properties (preferably wired).",
     "auto: {v}": "auto: {v}",
@@ -933,12 +933,12 @@ EN: Final[dict[str, str]] = {
     "Połóż pad na płaskiej, stabilnej powierzchni i nie dotykaj go przez {s} s.":
         "Put the pad on a flat, steady surface and don't touch it for {s} s.",
     "Kalibruj żyroskop": "Calibrate gyro",
-    "Nadajnik liczy offset żyroskopu i zapisuje go na telefonie dla tego pada - po restarcie nie trzeba już kalibrować "
+    "Nadajnik liczy offset żyroskopu i zapisuje go u siebie dla tego pada - po restarcie nie trzeba już kalibrować "
     "przy starcie.":
-        "The sender measures the gyro offset and saves it on the phone for this pad - after a restart there's no need "
+        "The sender measures the gyro offset and saves it itself for this pad - after a restart there's no need "
         "to calibrate at startup any more.",
     "Kalibruję - nie ruszaj pada…": "Calibrating - don't move the pad…",
-    "Skalibrowano i zapisano na telefonie.": "Calibrated and saved on the phone.",
+    "Skalibrowano i zapisano w nadajniku.": "Calibrated and saved in the sender.",
     "Skalibrowano (pad bez MAC - bez zapisu, do restartu nadajnika).":
         "Calibrated (pad without a MAC - not saved, until the sender restarts).",
     "Pad się ruszał - połóż go nieruchomo i spróbuj jeszcze raz.": "The pad was moving - put it down still and try again.",
@@ -969,7 +969,7 @@ EN: Final[dict[str, str]] = {
     "brak adaptera": "no adapter",
     "usługa bluetooth nie działa": "bluetooth service not running",
     "brak uprawnień (nadajnik musi działać jako root)": "no permission (the sender must run as root)",
-    "brak busctl (systemd) na telefonie": "no busctl (systemd) on the phone",
+    "brak busctl (systemd) na nadajniku": "no busctl (systemd) on the sender",
     "błąd odczytu stanu": "cannot read the state",
     "Parowanie": "Pairing",
     "Łączenie": "Connecting",
@@ -1001,21 +1001,21 @@ EN: Final[dict[str, str]] = {
     "sparowano i połączono": "paired and connected",
     "połączono": "connected",
     "rozłączono": "disconnected",
-    "usunięto z telefonu": "removed from the phone",
+    "usunięto z nadajnika": "removed from the sender",
     "gotowe": "done",
     "rozpoczęte": "started",
     "nie udało się": "failed",
     "brak odpowiedzi urządzenia": "no answer from the device",
-    "telefon nie widzi urządzenia - uruchom skanowanie": "the phone can't see the device - start scanning",
+    "nadajnik nie widzi urządzenia - uruchom skanowanie": "the sender can't see the device - start scanning",
     "parowanie odrzucone - włącz tryb parowania na padzie": "pairing rejected - put the pad in pairing mode",
     "brak uprawnień": "no permission",
-    "Bluetooth telefonu wyłączony": "the phone's Bluetooth is off",
+    "Bluetooth nadajnika wyłączony": "the sender's Bluetooth is off",
     "trwa inna operacja - spróbuj za chwilę": "another operation is running - try again in a moment",
     "BLUETOOTH NADAJNIKA": "SENDER BLUETOOTH",
     "Bluetooth nadajnika": "Sender Bluetooth",
     "Brak urządzeń - uruchom skanowanie i włącz tryb parowania na padzie.":
         "No devices - start scanning and put the pad in pairing mode.",
-    "Kliknij: skanowanie, parowanie i łączenie padów z telefonem": "Click: scan, pair and connect pads with the phone",
+    "Kliknij: skanowanie, parowanie i łączenie padów z nadajnikiem": "Click: scan, pair and connect pads with the sender",
     "Lista niedostępna - Bluetooth nadajnika nie działa albo nadajnik jest offline.":
         "List unavailable - the sender's Bluetooth isn't working or the sender is offline.",
     "Połącz": "Connect",
@@ -1028,8 +1028,8 @@ EN: Final[dict[str, str]] = {
     "połączonym padom - kończy się sam po {s} s.":
         "DualSense pairing mode: hold Create + PS until the light bar blinks fast. Scanning takes radio time from "
         "connected pads - it stops by itself after {s} s.",
-    "Usuwa parowanie z telefonu (np. pad sparowany potem z konsolą trzeba sparować od nowa)":
-        "Removes the pairing from the phone (e.g. a pad later paired with a console must be paired again)",
+    "Usuwa parowanie z nadajnika (np. pad sparowany potem z konsolą trzeba sparować od nowa)":
+        "Removes the pairing from the sender (e.g. a pad later paired with a console must be paired again)",
     "Włącz Bluetooth": "Turn Bluetooth on",
     "Zamknij": "Close",
     "Zamknij panel (Esc, ○ na padzie)": "Close the panel (Esc, ○ on the pad)",

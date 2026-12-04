@@ -79,7 +79,7 @@ class LogPanel(QFrame):
     def _sender_tip(self, on: bool) -> None:
         """Set the tooltip of the sender-events toggle according to its state."""
         self.sender_btn.setToolTip((_("Zdarzenia z nadajnika: włączone") if on else _("Zdarzenia z nadajnika: wyłączone"))
-                                   + " - " + _("połączenia padów z telefonem, Wake-on-LAN, błędy nadajnika"))
+                                   + " - " + _("połączenia padów z nadajnikiem, Wake-on-LAN, błędy nadajnika"))
 
     def _save(self, **changes: Any) -> None:
         """Persist changed log settings (no-op when nothing differs), then rebuild the view so the new filter applies."""

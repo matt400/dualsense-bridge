@@ -25,13 +25,13 @@ WIRE_LEVEL: Final = {EV_INFO: "info", EV_WARN: "warn", EV_ERROR: "error"}
 # (these are i18n keys - they stay in Polish and are translated through rx_i18n)
 SENDER_TEXT: Final = {
     E_START: "Nadajnik uruchomiony (wersja {arg})",
-    E_PAD_ON: "Pad {n} połączony z telefonem ({arg})",
-    E_PAD_OFF: "Pad {n} rozłączony od telefonu",
+    E_PAD_ON: "Pad {n} połączony z nadajnikiem ({arg})",
+    E_PAD_OFF: "Pad {n} rozłączony od nadajnika",
     E_POWER_OFF: "Pad {n} wyłączony przez nadajnik ({arg})",
     E_WOL: "Wysłano Wake-on-LAN do {arg} (pad {n})",
     E_WOL_FAIL: "Wake-on-LAN nieudany: {arg}",
     E_NO_RECEIVER: "Nadajnik stracił kontakt z receiverem",
-    E_NET_DOWN: "Sieć na telefonie niedostępna",
+    E_NET_DOWN: "Sieć na nadajniku niedostępna",
     E_ERROR: "Błąd nadajnika: {arg}",
     E_NO_SLOT: "Pad {arg} pominięty - wszystkie sloty nadajnika zajęte (max_pads w sender.toml)",
 }
