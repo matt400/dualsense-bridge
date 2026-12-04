@@ -198,6 +198,14 @@ class SafetyTabs(TabBase):
             self.pair_seq_row.addWidget(self._pair_icon(PAIR_ICONS[bit], done=k < presses))
         self.pair_seq_row.addStretch(1)
 
+    def show_pairing(self) -> None:
+        """Open on the Security tab and start pairing (the main window's pairing bar)."""
+        for i in range(self.tabs.count()):
+            if self.tabs.tabText(i) == _("Bezpieczeństwo"):
+                self.tabs.setCurrentIndex(i)
+        if not rx_pairing.active():
+            self._pair_start()
+
     def _pair_start(self) -> None:
         """Start pairing and follow it."""
         if rx_pairing.start():

@@ -115,6 +115,22 @@ check(S.states[1].blocked and not S.states[0].blocked, "pairing unblocks only th
 S.set_blocked(1, False)
 RP.reset()
 
+# ---------- the main window's pairing bar ----------
+C.KEY, C.KEY_FIXED, N.codec = b"", False, Codec()
+check(RP.notice() == RP.NEEDED, "no key: the bar says pairing is needed")
+C.KEY = b"k"
+N.codec = Codec(b"k")
+check(RP.notice() is None, "paired, keys agree: no bar")
+N.codec.mismatch_t = time.monotonic()
+check(RP.notice() == RP.MISMATCH, "the sender signs with another key: the bar says pair again")
+check(RP.notice(time.monotonic() + RP.MISMATCH_RECENT_S + 1) is None, "an old mismatch is forgotten")
+C.KEY_FIXED = True
+check(RP.notice() is None, "a key from the configuration: no bar (pairing cannot change it)")
+C.KEY, C.KEY_FIXED, N.codec = b"", False, Codec()
+RP.start()
+check(RP.notice() is None, "while pairing runs: no bar")
+RP.reset()
+
 if fails:
     sys.exit(1)
 print("PAIRING OK")

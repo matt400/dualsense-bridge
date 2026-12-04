@@ -17,7 +17,9 @@ pakiet ma też znacznik świeżości, więc nagrany pakiet wysłany ponownie pó
 
 ## Parowanie (najprościej)
 
-Zostaw `key` puste po obu stronach i sparuj w oknie: Ustawienia → Bezpieczeństwo → **Sparuj z nadajnikiem**.
+Zostaw `key` puste po obu stronach i sparuj w oknie: Ustawienia → Bezpieczeństwo → **Sparuj z nadajnikiem**. Do tego
+czasu pasek na ekranie głównym mówi, że parowanie jest wymagane (albo że klucze się różnią); jego przycisk **Sparuj
+teraz** je zaczyna.
 
 1. Okno pokazuje sześć przycisków (krzyżyk, kółko, trójkąt, kwadrat, L1, R1 w jakiejś kolejności).
 2. Na dowolnym padzie przytrzymaj **Create + Options**, aż mrugnie na niebiesko, potem wciśnij te sześć przycisków po

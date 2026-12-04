@@ -10,6 +10,7 @@
   cancel()         the window cancels (also when the settings window closes)
   status()         a snapshot for the window
   refusal()        why pairing cannot start now (a key from the configuration, pairing off, the sender offline), or None
+  notice()         what the main window's pairing bar says: pairing needed (no key), keys differ, or nothing
 
 Nothing is trusted before the confirmation: a reply or status from someone else at most shows a sequence the sender does
 not expect (the first press fails) or a wrong count; only the sender that holds the new key can produce PAIR_DONE's HMAC.
@@ -93,6 +94,27 @@ def refusal() -> str | None:
     if S.peer is None or not S.sender_online(time.monotonic()):
         return "offline"
     return None
+
+
+MISMATCH_RECENT_S: Final = 5.0      # the codec rejected a packet for a different key this recently -> "pair again"
+NEEDED, MISMATCH = "needed", "mismatch"
+
+
+def notice(now: float | None = None) -> str | None:
+    """What the main window's pairing bar should say, or None to hide it.
+
+    NEEDED: no key at all - anyone on the network can drive this PC, pairing fixes it. MISMATCH: the sender signs with
+    another key (or has none while we do) - the pads do nothing until the two sides pair again. Nothing while a pairing
+    runs (the settings window shows it), nor when the key comes from the configuration (pairing cannot change it; the
+    event log already reports a mismatch) or pairing is switched off.
+    """
+    if C.KEY_FIXED or not C.PAIR_FILE or active():
+        return None
+    if not C.KEY:
+        return NEEDED
+    import rx_net
+    now = time.monotonic() if now is None else now
+    return MISMATCH if now - rx_net.codec.mismatch_t < MISMATCH_RECENT_S else None
 
 
 def active() -> bool:

@@ -17,7 +17,8 @@ carries a freshness token, so a recorded packet sent again later is rejected (re
 
 ## Pairing (the easy way)
 
-Leave `key` empty on both sides and pair from the window: Settings → Security → **Pair with the sender**.
+Leave `key` empty on both sides and pair from the window: Settings → Security → **Pair with the sender**. Until then a
+bar on the main screen says pairing is required (or that the keys differ); its **Pair now** button starts it.
 
 1. The window shows six buttons (cross, circle, triangle, square, L1, R1 in some order).
 2. On any pad hold **Create + Options** until it flashes blue, then press the six buttons in that order. The pad flashes

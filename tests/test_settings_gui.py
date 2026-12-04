@@ -90,6 +90,25 @@ assert "2 z 6" in dlg.pair_text.text() and dlg.pair_seq_row.count() == Pa.SAS_LE
 rx_pairing._cur, rx_pairing._last = None, rx_pairing.Status()
 dlg._pair_state()
 ok("pairing block: offline refusal, failure text, the sequence as icons with progress")
+# the main window's pairing bar: no key -> visible, the button only with the sender online; it opens the Security tab and pairs
+win.slow_tick(); pump()
+assert win.pair_bar.isVisible() and "sparowanie" in win.pair_text.text() and not win.pair_now.isEnabled(), win.pair_text.text()
+S.peer, S.last_pkt = ("127.0.0.1", 5005), _t.monotonic()
+win.slow_tick(); pump()
+assert win.pair_now.isEnabled() and "offline" not in win.pair_text.text()
+sent_pair, prev_send_peer = [], N.send_peer
+N.send_peer = sent_pair.append
+win.pair_now.click(); pump()
+assert dlg.isVisible() and dlg.tabs.tabText(dlg.tabs.currentIndex()) == "Bezpieczeństwo" and rx_pairing.active() and sent_pair
+win.slow_tick(); pump()
+assert not win.pair_bar.isVisible(), "hidden while pairing runs"
+dlg._pair_stop()
+C.KEY = b"paired"
+win.slow_tick(); pump()
+assert not win.pair_bar.isVisible(), "a key: no bar"
+C.KEY, S.peer, S.last_pkt = b"", None, 0.0
+N.send_peer = prev_send_peer
+ok("pairing bar on the main screen: shown without a key, 'Pair now' opens Security and starts pairing")
 dlg.tabs.setCurrentIndex(1); pump()
 assert not dlg.test_btn.isVisible(), "Test only on the console mode tab"
 dlg.sens.slider.setValue(dlg.sens.slider.maximum()); dlg.freeze.set(250); dlg.rewind.set(0); dlg.drag.set(100)

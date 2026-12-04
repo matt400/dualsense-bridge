@@ -26,6 +26,7 @@ import rx_i18n                                                    # noqa: E402
 rx_i18n.set_lang("en")
 C.cfg["tray"] = False
 C.CONSOLE_PATH = os.path.join(TMP, "console.json")
+C.KEY = b"screenshots"                                            # a paired setup: no "pairing required" bar in the docs
 
 import rx_audio, rx_bt as RB, rx_console, rx_diag, rx_drift as D, rx_latency, rx_master, rx_qt   # noqa: E402,E401
 from proto import (BTD_CONNECTED, BTD_PAD, BTD_PAIRED, BTD_TRUSTED, BTF_LIST, BTS_OK,   # noqa: E402

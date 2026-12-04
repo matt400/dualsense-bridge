@@ -134,6 +134,12 @@ EN: Final[dict[str, str]] = {
     "Parowanie jest wyłączone w nadajniku (pair_file = \"\" w sender.toml).":
         "Pairing is switched off on the sender (pair_file = \"\" in sender.toml).",
     "Parowanie nie powiodło się.": "Pairing failed.",
+    "Sparuj teraz": "Pair now",
+    "Wymagane sparowanie z nadajnikiem: bez tego każdy w sieci lokalnej może sterować tym komputerem.":
+        "Pairing with the sender required: without it anyone on the local network can control this PC.",
+    "Receiver i nadajnik mają różne klucze - pady nie działają. Sparuj je ponownie.":
+        "The receiver and the sender have different keys - the pads do not work. Pair them again.",
+    "(Nadajnik offline - sparujesz, gdy się połączy.)": "(The sender is offline - you can pair once it connects.)",
     "Folder receivera należy do zwykłego użytkownika: dowolny program uruchomiony bez uprawnień może podmienić kod, "
     "który receiver wykonuje jako administrator. Użyj „Zabezpiecz folder”.":
         "The receiver folder belongs to a regular user: any program running without privileges can replace code that "
