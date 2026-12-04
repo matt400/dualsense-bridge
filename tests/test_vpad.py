@@ -9,18 +9,12 @@ import rx_vpad, rx_events as ev, rx_feedback as F, rx_hm, rx_report as R, rx_set
 import rx_state as S
 from rx_padstate import PadState
 
-from chk import check, fails                                  # noqa: E402  (shared helper, tests/chk.py)
+from chk import check, fails, wait_for                                  # noqa: E402  (shared helper, tests/chk.py)
 
 
 def vpad(**kw):
     rx_settings.apply(replace(rx_settings.cur, vpad=replace(rx_settings.VpadConfig(), **kw)))
 
-
-def wait(cond, t=3.0):
-    end = time.monotonic() + t
-    while not cond() and time.monotonic() < end:
-        time.sleep(0.01)
-    return cond()
 
 
 # ---------- HIDMaestro (fake): creation order ----------
@@ -54,7 +48,7 @@ def pad_id(i):
 
 # pad 2 turned on first: slot 0 gets a placeholder pad BEFORE the slot 1 pad
 S.want[1].set(); S.wake[1].set()
-check(wait(lambda: S.plugged[0] and S.plugged[1]), "pad 2 alone: both slots have a virtual pad (0 the placeholder)")
+check(wait_for(lambda: S.plugged[0] and S.plugged[1], 3.0), "pad 2 alone: both slots have a virtual pad (0 the placeholder)")
 first0, first1 = pad_id(0), pad_id(1)
 check(created.index(first0) < created.index(first1), f"the placeholder slot 0 was created before slot 1: {created}")
 check(rx_vpad.kinds[0] == rx_vpad.kinds[1] == "ds5", "pad kind in kinds (window)")
@@ -64,37 +58,37 @@ time.sleep(0.3)
 check(pad_id(0) == first0 and pad_id(1) == first1, "pad 1 joins the existing placeholder - no switching")
 # pad 2 wychodzi: slot 1 znika, slot 0 zostaje (to pad 1)
 S.want[1].clear(); S.wake[1].set()
-check(wait(lambda: not S.plugged[1]) and S.plugged[0] and pad_id(0) == first0, "pad 2 disconnected: slot 0 stays")
+check(wait_for(lambda: not S.plugged[1], 3.0) and S.plugged[0] and pad_id(0) == first0, "pad 2 disconnected: slot 0 stays")
 # pad 2 comes back, pad 1 leaves: slot 0 becomes the placeholder, does not vanish (pad 2 stays player 2)
 S.want[1].set(); S.wake[1].set()
-check(wait(lambda: S.plugged[1]), "pad 2 comes back")
+check(wait_for(lambda: S.plugged[1], 3.0), "pad 2 comes back")
 S.want[0].clear(); S.wake[0].set()
 time.sleep(0.3)
 check(S.plugged[0] and pad_id(0) == first0, "pad 1 disconnected with 2 connected: slot 0 holds the place")
 # pad 2 leaves too: nothing stays
 S.want[1].clear(); S.wake[1].set()
-check(wait(lambda: not S.plugged[0] and not S.plugged[1]), "both disconnected: no virtual pads")
-check(wait(lambda: not alive_pads), f"all pads removed (HIDMaestro Dispose): {alive_pads}")
+check(wait_for(lambda: not S.plugged[0] and not S.plugged[1], 3.0), "both disconnected: no virtual pads")
+check(wait_for(lambda: not alive_pads, 3.0), f"all pads removed (HIDMaestro Dispose): {alive_pads}")
 
 # without the fixed order: pad 2 alone = one virtual pad
 vpad(fixed_slots=False, slot_grace_ms=300)
 S.want[1].set(); S.wake[1].set()
-check(wait(lambda: S.plugged[1]) and not S.plugged[0], "fixed_slots=false: only slot 1 (the old behaviour)")
+check(wait_for(lambda: S.plugged[1], 3.0) and not S.plugged[0], "fixed_slots=false: only slot 1 (the old behaviour)")
 # turning the fixed order on midway: slot 0 gets the placeholder at once (the slot thread checks needed)
 vpad(fixed_slots=True, slot_grace_ms=300)
-check(wait(lambda: S.plugged[0]), "fixed_slots turned on midway: placeholder slot 0")
+check(wait_for(lambda: S.plugged[0], 3.0), "fixed_slots turned on midway: placeholder slot 0")
 S.want[1].clear(); S.wake[1].set()
-check(wait(lambda: not S.plugged[0] and not S.plugged[1]), "cleanup")
+check(wait_for(lambda: not S.plugged[0] and not S.plugged[1], 3.0), "cleanup")
 
 # placeholder mode, pad 1 joins within the grace time (slot_grace_ms): no placeholder device is ever created
 created.clear()
 S.want[1].set(); S.wake[1].set()
 time.sleep(0.1)
 S.want[0].set(); S.wake[0].set()
-check(wait(lambda: S.plugged[0] and S.plugged[1]), "grace: both pads plugged in")
+check(wait_for(lambda: S.plugged[0] and S.plugged[1], 3.0), "grace: both pads plugged in")
 check(len(created) == 2 and created.index(pad_id(0)) < created.index(pad_id(1)), f"grace: exactly two devices, slot 0 first: {created}")
 S.want[0].clear(); S.want[1].clear(); S.wake[0].set(); S.wake[1].set()
-check(wait(lambda: not S.plugged[0] and not S.plugged[1]), "grace: cleanup")
+check(wait_for(lambda: not S.plugged[0] and not S.plugged[1], 3.0), "grace: cleanup")
 check(not rx_vpad.holding, "grace: nothing left in holding")
 
 # hold mode: no placeholder device ever; pad 2 waits for pad 1, then both are plugged in slot order
@@ -104,12 +98,12 @@ S.want[1].set(); S.wake[1].set()
 time.sleep(0.5)
 check(not S.plugged[0] and not S.plugged[1], "hold: pad 2 alone waits, no placeholder and no early pad 2")
 S.want[0].set(); S.wake[0].set()
-check(wait(lambda: S.plugged[0] and S.plugged[1]), "hold: pad 1 arrived, both plugged in")
+check(wait_for(lambda: S.plugged[0] and S.plugged[1], 3.0), "hold: pad 1 arrived, both plugged in")
 check(created.index(pad_id(0)) < created.index(pad_id(1)), f"hold: slot 0 created before slot 1: {created}")
 S.want[0].clear(); S.wake[0].set()
-check(wait(lambda: not S.plugged[0]) and S.plugged[1], "hold: pad 1 leaving does not leave a placeholder behind")
+check(wait_for(lambda: not S.plugged[0], 3.0) and S.plugged[1], "hold: pad 1 leaving does not leave a placeholder behind")
 S.want[1].clear(); S.wake[1].set()
-check(wait(lambda: not S.plugged[1]), "hold: cleanup")
+check(wait_for(lambda: not S.plugged[1], 3.0), "hold: cleanup")
 # pad 2 leaves while waiting: nothing is plugged afterwards
 S.want[1].set(); S.wake[1].set()
 time.sleep(0.2)
@@ -119,22 +113,22 @@ check(not S.plugged[1], "hold: pad 2 left while waiting - nothing plugged")
 # the wait is bounded: pad 1 never comes -> pad 2 plugs in alone
 rx_vpad.HOLD_WAIT = 0.4
 S.want[1].set(); S.wake[1].set()
-check(wait(lambda: S.plugged[1]) and not S.plugged[0], "hold: pad 1 never came - pad 2 plugs in alone after the timeout")
+check(wait_for(lambda: S.plugged[1], 3.0) and not S.plugged[0], "hold: pad 1 never came - pad 2 plugs in alone after the timeout")
 S.want[1].clear(); S.wake[1].set()
-check(wait(lambda: not S.plugged[1]), "hold: cleanup 2")
+check(wait_for(lambda: not S.plugged[1], 3.0), "hold: cleanup 2")
 
 
 # ---------- HIDMaestro (fake): DualSense report, feedback, DLL change ----------
 hm = fake_hm()
 vpad()
 S.want[0].set(); S.wake[0].set()
-check(wait(lambda: S.plugged[0]) and rx_vpad.kinds[0] == "ds5", "HIDMaestro loaded: DualSense")
+check(wait_for(lambda: S.plugged[0], 3.0) and rx_vpad.kinds[0] == "ds5", "HIDMaestro loaded: DualSense")
 with S.lock:
     s0 = S.states[0]
     s0.lx, s0.ly, s0.rx, s0.ry, s0.lt, s0.rt, s0.mask = 10, 20, 30, 40, 200, 0, BIT[304]
 S.notify(0)
 p = hm.pads[-1]
-check(wait(lambda: p.reports and p.reports[-1][0] == 10), "the report goes through the pad's submit() (pad buffer, no copy)")
+check(wait_for(lambda: p.reports and p.reports[-1][0] == 10, 3.0), "the report goes through the pad's submit() (pad buffer, no copy)")
 check(rx_vpad.outs[0].ba is p.buf, "Out builds straight into the pad's own buffer")
 r = p.reports[-1]
 check(r[:6] == bytes((10, 20, 30, 40, 200, 0)) and r[7] & 0x20 and r[8] & 0x04, f"DualSense report layout: {r[:10].hex()}")
@@ -182,16 +176,16 @@ check((f.large, f.small, f.r) == (200, 40, 9), "the colour alone does not zero t
 
 # another DLL in the window: pads recreated with it (no restart)
 vpad(hm_dll="C:\\HM")
-check(wait(lambda: p.closed and S.plugged[0] and len(hm.pads) == 2), "DLL change: the DualSense removed and created again")
+check(wait_for(lambda: p.closed and S.plugged[0] and len(hm.pads) == 2, 3.0), "DLL change: the DualSense removed and created again")
 vpad()
-check(wait(lambda: S.plugged[0] and len(hm.pads) == 3), "and back")
+check(wait_for(lambda: S.plugged[0] and len(hm.pads) == 3, 3.0), "and back")
 vpad(mirror=False)
 vpad()
 check(len(hm.pads) == 3 and S.plugged[0], "the mirror switch leaves a DualSense alone")
 
 # a HIDMaestro create error: no pad, the reason in the log and on the pad card, the next connection tries again
 S.want[0].clear(); S.wake[0].set()
-check(wait(lambda: not S.plugged[0]), "detached")
+check(wait_for(lambda: not S.plugged[0], 3.0), "detached")
 tries = []
 class BadPad(FakePad):
     def __init__(self, *a):
@@ -201,33 +195,33 @@ fake_hm(BadPad)
 seq = ev.since(0)[-1].seq if ev.since(0) else 0
 S.connected_at[0] = 1.0
 S.want[0].set(); S.wake[0].set()
-check(wait(lambda: rx_vpad.failing[0] and rx_vpad.errors[0]) and not S.plugged[0], "create error: no virtual pad, no fallback")
+check(wait_for(lambda: rx_vpad.failing[0] and rx_vpad.errors[0], 3.0) and not S.plugged[0], "create error: no virtual pad, no fallback")
 check("PnP timeout" in rx_vpad.errors[0], f"the reason for the pad card: {rx_vpad.errors[0]!r}")
 # waited for: the slot thread sets errors[] first and logs right after
-check(wait(lambda: any(e.level == "error" and "PnP timeout" in e.text and "Następne połączenie" in e.text for e in ev.since(seq))),
+check(wait_for(lambda: any(e.level == "error" and "PnP timeout" in e.text and "Następne połączenie" in e.text for e in ev.since(seq)), 3.0),
       "an error in the log with the reason and what happens next")
 time.sleep(0.6)
 check(len(tries) == 1, f"no retry loop while the pad stays connected ({len(tries)} tries)")
 hm = fake_hm()
 S.connected_at[0] = 2.0                            # the pad's next connection (rx_net sets the time) - even without a gap in want
-check(wait(lambda: S.plugged[0]) and not rx_vpad.failing[0] and not rx_vpad.errors[0], "the next connection: the pad is created")
+check(wait_for(lambda: S.plugged[0], 3.0) and not rx_vpad.failing[0] and not rx_vpad.errors[0], "the next connection: the pad is created")
 S.want[0].clear(); S.wake[0].set()
-check(wait(lambda: not S.plugged[0]), "detached")
+check(wait_for(lambda: not S.plugged[0], 3.0), "detached")
 
 # HIDMaestro does not load: the same, and a download / .NET install retries at once (retry_failed)
 no_hm("administrator rights required")
 seq = ev.since(0)[-1].seq if ev.since(0) else 0
 S.connected_at[0] = 3.0
 S.want[0].set(); S.wake[0].set()
-check(wait(lambda: rx_vpad.errors[0]) and "administrator" in rx_vpad.errors[0] and "administrator" in rx_vpad.no_hm_reason(),
+check(wait_for(lambda: rx_vpad.errors[0], 3.0) and "administrator" in rx_vpad.errors[0] and "administrator" in rx_vpad.no_hm_reason(),
       f"no HIDMaestro: the reason on the card and in the window ({rx_vpad.errors[0]!r})")
-check(wait(lambda: any(e.level == "error" and "administrator" in e.text for e in ev.since(seq))), "no HIDMaestro: an error in the log")
+check(wait_for(lambda: any(e.level == "error" and "administrator" in e.text for e in ev.since(seq)), 3.0), "no HIDMaestro: an error in the log")
 hm = fake_hm()
 rx_vpad.retry_failed()
-check(wait(lambda: S.plugged[0]) and rx_vpad.hm_note is None and rx_vpad.no_hm_reason() == "",
+check(wait_for(lambda: S.plugged[0], 3.0) and rx_vpad.hm_note is None and rx_vpad.no_hm_reason() == "",
       "retry_failed: the waiting slot creates its pad at once, the reason is gone")
 S.want[0].clear(); S.wake[0].set()
-check(wait(lambda: not S.plugged[0]), "detached")
+check(wait_for(lambda: not S.plugged[0], 3.0), "detached")
 rx_hm.get = REAL_HM_GET
 
 # no DLL: the reason says the download is still running (auto) or that the file is missing (own path / download off)

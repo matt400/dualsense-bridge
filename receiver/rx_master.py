@@ -28,12 +28,12 @@ import rx_feedback as F
 import rx_mouse
 import rx_settings
 import rx_state as S
+import rx_timers
 import rx_winapi as W
 from rx_buttons import BIT, BUTTON_CODES, DIRS, pressed_inputs
 from rx_config import C
 from rx_i18n import _
 from rx_settings import Settings
-from rx_timers import run_detached, start_timer
 
 MOD: Final = "ps"             # the master action modifier
 CLAIM_BUTTON: Final = "r3"    # PS + R3 held CLAIM_S = this pad becomes the master
@@ -227,7 +227,7 @@ def _pressed_with_ps(i: int, h: Slot, b: str) -> None:
         F.pulse(i, "hold")          # "keep holding"
         _timer(h, HOLD_S, _held, i, h.gen, b, action)
     else:
-        run_detached(_do, i, action)
+        rx_timers.run_detached(_do, i, action)
 
 
 def _consume(i: int, h: Slot, b: str) -> None:
@@ -263,7 +263,7 @@ def _timer(h: Slot, delay: float, fn: Callable[..., None], *args: Any) -> None:
     """(Re)start the slot's timer: any running one is cancelled."""
     if h.timer is not None:
         h.timer.cancel()
-    h.timer = start_timer(delay, fn, *args)
+    h.timer = rx_timers.start_timer(delay, fn, *args)
 
 
 def _claim(i: int, gen: int, button: str) -> None:

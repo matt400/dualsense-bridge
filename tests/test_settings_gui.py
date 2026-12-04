@@ -11,7 +11,7 @@ C.CONSOLE_PATH = os.path.join(TMP, "console.json")
 import rx_audio, rx_console, rx_master, rx_qt, rx_qt_screens, rx_qt_update, rx_qt_console_safety, rx_settings
 from proto import T_IDENT
 from rx_console import Console, ConsoleConfig
-from chk import ok
+from chk import ok, qwait_for
 pump = lambda ms=40: QTest.qWait(ms)
 A, B = "aa:aa:aa:aa:aa:01", "bb:bb:bb:bb:bb:02"
 
@@ -241,13 +241,6 @@ import os
 is_ci = os.getenv("CI") == "true"
 
 
-def until(cond, timeout=3.0):
-    """Pump the event loop until cond() holds (the window manager changes the window state asynchronously)."""
-    end = time.monotonic() + timeout
-    while not cond() and time.monotonic() < end:
-        pump(20)
-    return cond()
-
 
 def full(on):
     """The window is (not) full screen; CI (Xvfb) does not report the physical state reliably, so only the setting is checked there."""
@@ -256,15 +249,15 @@ def full(on):
 
 assert not win.fullscreen()
 win.toggle_fullscreen()
-assert until(lambda: full(True)) and win.settings.value("fullscreen") in (True, "true"), "F11: full screen"
+assert qwait_for(lambda: full(True), 3.0) and win.settings.value("fullscreen") in (True, "true"), "F11: full screen"
 
 win.fs_btn.click()
-assert until(lambda: full(False)), "F11 / button: back to a window"
+assert qwait_for(lambda: full(False), 3.0), "F11 / button: back to a window"
 
 dlg.hide(); dlg.present(); pump()
 assert dlg.win_mode.currentData() == "size" and dlg.lang.currentData() == "pl"
 dlg.win_mode.set_data("full"); dlg.save_btn.click()
-assert until(lambda: full(True)), "Settings -> Window -> Full screen"
+assert qwait_for(lambda: full(True), 3.0), "Settings -> Window -> Full screen"
 win.set_fullscreen(False); pump(100)
 assert "steam.exe" in dlg.apps.toPlainText().split()
 dlg.hide(); dlg.present(); pump()

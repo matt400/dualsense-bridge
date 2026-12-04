@@ -15,17 +15,10 @@ import rx_qt_selftest as QS
 import rx_selftest as T
 import rx_testmode
 from proto import PK_DUALSENSE, RUMBLE_HIDRAW, T_IDENT
-from chk import check, fails                           # noqa: E402  (shared helper, tests/chk.py)
+from chk import check, fails, qwait_for                           # noqa: E402  (shared helper, tests/chk.py)
 
 pump = lambda ms=40: QTest.qWait(ms)
 
-
-def until(pred, timeout=15.0):
-    """Like wait_for, but the Qt event loop keeps running (the window's clock drives the progress and the end of the run)."""
-    end = time.monotonic() + timeout
-    while not pred() and time.monotonic() < end:
-        pump(30)
-    return bool(pred())
 
 
 A = "aa:aa:aa:aa:aa:01"
@@ -68,8 +61,8 @@ box.start_btn.click()
 pump()
 check(box.busy and box.start_btn.text() == "Przerwij self-test" and S.states[0].blocked, "a run: the button turns into Stop and the output to the game is blocked (option off)")
 check(not box.window_seg.isEnabled(), "the window choice is locked during a run")
-check(until(lambda: "/7" in box.status.text() and box.bar.isVisible(), 5) and box.busy, f"the status line and the bar follow the steps ({box.status.text()!r})")
-check(until(lambda: not box.busy), "the run ends by itself")
+check(qwait_for(lambda: "/7" in box.status.text() and box.bar.isVisible(), 5) and box.busy, f"the status line and the bar follow the steps ({box.status.text()!r})")
+check(qwait_for(lambda: not box.busy, 15.0), "the run ends by itself")
 pump(100)
 check(not S.states[0].blocked, "the output lock goes back to what the user chose (off)")
 check(box.text.startswith("# Pad self-test report (version 2)") and box.copy_btn.isVisible() and not box.bar.isVisible(), "a report, the copy button, no progress bar")

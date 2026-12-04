@@ -10,18 +10,12 @@ import rx_vpad, rx_settings, rx_xbox
 import rx_state as S
 from proto import PF_MOTION, PF_RUMBLE, PK_DS4, PK_DUALSENSE, PK_OTHER, PK_XBOX, T_PADKIND
 
-from chk import check, fails                                  # noqa: E402
+from chk import check, fails, wait_for                                  # noqa: E402
 
 
 def vpad(**kw):
     rx_settings.apply(replace(rx_settings.cur, vpad=replace(rx_settings.VpadConfig(), **kw)))
 
-
-def wait(cond, t=3.0):
-    end = time.monotonic() + t
-    while not cond() and time.monotonic() < end:
-        time.sleep(0.01)
-    return cond()
 
 
 # ---------- the Xbox 360 state (HIDMaestro's SubmitState block) ----------
@@ -111,9 +105,9 @@ log.clear()
 t = threading.Thread(target=rx_vpad.slot_thread, args=(0,), daemon=True)
 t.start()
 S.want[0].set()
-check(wait(lambda: rx_vpad.kinds[0] == "ds5"), "a pad without a padkind packet gets a DualSense")
+check(wait_for(lambda: rx_vpad.kinds[0] == "ds5", 3.0), "a pad without a padkind packet gets a DualSense")
 feed(T_PADKIND, 0, PK_XBOX, PF_RUMBLE, 0x045E, 0x0B13)
-check(wait(lambda: rx_vpad.kinds[0] == "x360"), f"the padkind packet re-plugs the slot as an Xbox 360 pad ({rx_vpad.kinds[0]})")
+check(wait_for(lambda: rx_vpad.kinds[0] == "x360", 3.0), f"the padkind packet re-plugs the slot as an Xbox 360 pad ({rx_vpad.kinds[0]})")
 check(any(e[0] == "ds5" and e[2] == "unplug" for e in log), "the DualSense was unplugged first")
 x = rx_vpad.outs[0].pad if rx_vpad.outs[0] is not None else None
 S.states[0].lx, S.states[0].rt = 255, 99
@@ -124,15 +118,15 @@ def sent_state():
     return rx_xbox.STATE.unpack_from(x.reports[-1]) if x is not None and x.reports else None
 
 
-check(wait(lambda: (v := sent_state()) is not None and v[0] == 1.0 and round(v[5] * 255) == 99),
+check(wait_for(lambda: (v := sent_state()) is not None and v[0] == 1.0 and round(v[5] * 255) == 99, 3.0),
       "state changes reach the Xbox 360 state block (the pad's own buffer)")
 vpad(mirror=False)
-check(wait(lambda: rx_vpad.kinds[0] == "ds5"), "turning the mirror off re-plugs a DualSense")
+check(wait_for(lambda: rx_vpad.kinds[0] == "ds5", 3.0), "turning the mirror off re-plugs a DualSense")
 vpad()
-check(wait(lambda: rx_vpad.kinds[0] == "x360"), "turning it on again returns the Xbox 360 pad")
+check(wait_for(lambda: rx_vpad.kinds[0] == "x360", 3.0), "turning it on again returns the Xbox 360 pad")
 S.want[0].clear()
 S.wake[0].set()
-check(wait(lambda: rx_vpad.kinds[0] is None), "the pad leaves: the virtual pad is unplugged")
+check(wait_for(lambda: rx_vpad.kinds[0] is None, 3.0), "the pad leaves: the virtual pad is unplugged")
 S.stop.set()
 S.wake[0].set()
 
