@@ -233,7 +233,8 @@
 - **Master pad** (e.g. when kids are playing): selected features work on one pad only - console mode, system
   actions, long PS, PS in a game / Steam, screenshot, profile change, mouse, sensitivity. Another pad gets a red
   lightbar flash. The master is assigned to the pad (MAC), not to the slot. Quick change: the crown on the pad card or
-  **PS + R3 held for 3 s** on the pad (gold flash; can be turned off). **Touchpad as mouse follows the master:**
+  **PS + R3 held for 3 s** on the pad while the master isn't connected (gold flash; can be turned off; with the master
+  connected another pad gets a red flash, so kids can't take it over). **Touchpad as mouse follows the master:**
   the master's touchpad controls the cursor, the other pads have DS4 touch (each pad can still toggle with PS +
   touchpad click); when there is no master or it isn't connected - according to `mouse_pads`. Master system actions:
 

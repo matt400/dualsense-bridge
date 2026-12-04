@@ -424,9 +424,9 @@ EN: Final[dict[str, str]] = {
         "0 ms turns a fix off. If the cursor still moves when clicking - raise both times; if dragging "
         "(e.g. a window) starts too late - lower the last slider.",
     "Master to jeden pad z dodatkowymi uprawnieniami (np. gdy grają dzieci). Szybka zmiana: korona na karcie "
-    "pada w oknie głównym albo przytrzymanie PS + R3 na padzie.":
+    "pada w oknie głównym albo przytrzymanie PS + R3 na padzie, gdy master nie jest połączony.":
         "The master is one pad with extra rights (e.g. when kids play). Quick change: the crown on the pad card "
-        "in the main window or holding PS + R3 on the pad.",
+        "in the main window or holding PS + R3 on the pad while the master is not connected.",
     "Pad master": "Master pad",
     "TYLKO MASTER MOŻE": "ONLY THE MASTER CAN",
     "Gdy master nie jest podłączony": "When the master is not connected",
@@ -1124,7 +1124,8 @@ EN: Final[dict[str, str]] = {
     'Skróty pada': 'Pad shortcuts',
     'Skróty z PS': 'PS shortcuts',
     'Skróty z PS są wyłączone (ps_modifier = false).': 'PS shortcuts are off (ps_modifier = false).',
-    'Ten pad zostaje masterem (mignie na złoto)': 'This pad becomes the master (flashes gold)',
+    'Ten pad zostaje masterem, gdy master nie jest połączony (mignie na złoto)':
+        'This pad becomes the master while the master is not connected (flashes gold)',
     'Touchpad': 'Touchpad',
     'Tryb TV (okno na pełnym ekranie i aktywne)': 'TV mode (window fullscreen and active)',
     'Tylko pad master': 'Master pad only',

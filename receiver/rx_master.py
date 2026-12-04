@@ -2,7 +2,8 @@
 
 The master is the pad with the identifier rx_settings.cur.master.pad (a MAC, the same key as the profile in remap.json), so it
 stays the master regardless of the slot and the connection order. It is set in the window (the crown on the pad card,
-Settings -> Master) or on the pad: PS + R3 held for CLAIM_S seconds (claim_hold; the pad flashes gold).
+Settings -> Master) or on the pad: PS + R3 held for CLAIM_S seconds (claim_hold; the pad flashes gold) - only while the
+master is not connected (may_claim).
 
   allowed(i, feature)  whether pad i may use a feature from MASTER_FEATURES (console mode, PS, shortcuts...);
                        a feature that is not restricted, or no master in the settings = anyone may;
@@ -157,10 +158,16 @@ def may_claim(i: int) -> bool:
     """Tell whether pad i may take the master over with PS + R3 now (a denial blinks red and is logged like check()).
 
     Never without an HMAC key: anyone on the network could send a made-up pad id and that hold, and the master is saved in
-    settings.json, so it would outlast the pairing.
+    settings.json, so it would outlast the pairing. Not while another master is connected either: the master exists so
+    that other pads (children) cannot do everything, so a pad may take it only when the master is away (lost, flat).
+    The master itself may (a gold flash confirms it is the master).
     """
     if keyless():
         _deny(i, "claim", _(CLAIM_LABEL), no_key=True)
+        return False
+    ms = master_slot()
+    if ms is not None and ms != i:      # the master is playing: only it hands the crown over (window, crown, its own PS + R3)
+        _deny(i, "claim", _(CLAIM_LABEL), no_key=False)
         return False
     return True
 

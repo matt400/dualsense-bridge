@@ -328,7 +328,8 @@ class ConsoleSettings(SafetyTabs, VpadTab, HapticsTab, LightWolTabs, QDialog):
         self.claim.setIcon(icon("r3"))
         who = group(_("PAD MASTER"),
                     label(_("Master to jeden pad z dodatkowymi uprawnieniami (np. gdy grają dzieci). Szybka zmiana: korona na karcie "
-                            "pada w oknie głównym albo przytrzymanie PS + R3 na padzie."), "dim", wrap=True),
+                            "pada w oknie głównym albo przytrzymanie PS + R3 na padzie, gdy master nie jest połączony."),
+                    "dim", wrap=True),
                     field(_("Pad master"), self.master_pad),
                     self.claim)
 
