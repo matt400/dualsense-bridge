@@ -91,7 +91,7 @@ def read_json_object(path: str) -> dict[str, Any]:
     return data
 
 
-def write_file(path: str, content: str | bytes) -> None:
+def write_file(path: str, content: str | bytes, *, new_mode: int | None = None) -> None:
     """Write a file atomically: a temporary file, fsync, then replace.
 
     An interrupted write, a power loss, or a PC sleep / shutdown right after the write (master actions) will not leave an
@@ -103,12 +103,14 @@ def write_file(path: str, content: str | bytes) -> None:
     Args:
         path: The destination file.
         content: The text (written as UTF-8) or bytes to store.
+        new_mode: POSIX permission bits for a file that does not exist yet (e.g. 0o600 for a key); an existing file keeps
+            its own.
     """
     temp_path = f"{path}.{os.getpid()}.{threading.get_ident()}.tmp"
     try:
         mode: int | None = os.stat(path).st_mode & PERMISSION_BITS
     except OSError:
-        mode = None             # a new file: the default permissions
+        mode = new_mode         # a new file: the requested permissions, or the default ones
     try:
         with open(temp_path, "wb") as f:
             if mode is not None and sys.platform != "win32":
@@ -123,7 +125,8 @@ def write_file(path: str, content: str | bytes) -> None:
         raise
 
 
-def write_json(path: str, obj: object, *, indent: int | None = None, sort_keys: bool = False, ensure_ascii: bool = True) -> None:
+def write_json(path: str, obj: object, *, indent: int | None = None, sort_keys: bool = False, ensure_ascii: bool = True,
+               new_mode: int | None = None) -> None:
     """Write ``obj`` as JSON with :func:`write_file` (atomic), with a newline at the end.
 
     Args:
@@ -132,5 +135,6 @@ def write_json(path: str, obj: object, *, indent: int | None = None, sort_keys: 
         indent: As in ``json.dumps``.
         sort_keys: As in ``json.dumps``.
         ensure_ascii: As in ``json.dumps``.
+        new_mode: As in :func:`write_file`.
     """
-    write_file(path, json.dumps(obj, indent=indent, sort_keys=sort_keys, ensure_ascii=ensure_ascii) + "\n")
+    write_file(path, json.dumps(obj, indent=indent, sort_keys=sort_keys, ensure_ascii=ensure_ascii) + "\n", new_mode=new_mode)

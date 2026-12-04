@@ -66,6 +66,7 @@ class TabBase:
 
     _ui: QSettings | None                   # the main window's receiver_ui.ini (None without an owner window)
     save_btn: Any                           # the Save button, the signals below and the Sender tab: created / declared by the window
+    tabs: Any                               # the tab widget (the pairing bar opens the Security tab)
     saved: Any
     elevate: Any
     restart: Any

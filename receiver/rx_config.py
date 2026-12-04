@@ -11,6 +11,7 @@ from collections.abc import Sequence
 from types import SimpleNamespace
 from typing import Any, Final
 
+import pairing
 from fileio import load_config
 
 DEFAULTS: dict[str, Any] = {
@@ -37,6 +38,7 @@ DEFAULTS: dict[str, Any] = {
     "unplug_s": 10.0,        # silence longer than this -> remove the virtual pad
     "allow": "",             # e.g. "192.168.1.50" - only packets from this IP
     "key": "",               # shared HMAC key (or the PADKEY environment variable)
+    "pair_file": "paired.json",  # the key agreed by pairing with the pad (Settings -> Security); used only without key; "" = no pairing
     "stats": False,          # print packet statistics every 1 s
     "log_file": "",          # e.g. "receiver.log" (useful with pythonw / autostart)
     "remap_file": "remap.json",  # remap profiles (the Save button in the window)
@@ -232,6 +234,12 @@ def _apply_paths_and_ui(cfg: dict[str, Any], script_dir: str) -> None:
     """Fill C with the key, window and file-path settings."""
     C.ALLOWED_IP = cfg["allow"]
     C.KEY = str(cfg["key"]).encode() if cfg["key"] else b""     # key = 1234 (a number in .toml) - same as in the sender
+    C.KEY_FIXED = bool(C.KEY)                                    # from the configuration / --key / PADKEY: pairing does not replace it
+    pair_file = str(cfg["pair_file"] or "")
+    C.PAIR_FILE = os.path.join(script_dir, pair_file) if pair_file else ""
+    if not C.KEY_FIXED and (paired := pairing.load_key(C.PAIR_FILE)):
+        C.KEY = paired.encode()
+        print(f"HMAC key from pairing ({C.PAIR_FILE}, {pairing.fingerprint(paired)})")
     C.DEBUG = bool(cfg["stats"])
     C.USE_GUI = bool(cfg["gui"])
     C.LOW_BATT = int(cfg["low_batt"])

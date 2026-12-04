@@ -54,6 +54,8 @@ class LocalPulse(NamedTuple):
 LOCAL_PULSES: Final = {
     "wol": LocalPulse(0, 200, (255, 255, 255), 0.5),     # Wake-on-LAN was sent - white flash
     "fail": LocalPulse(0, 120, (255, 0, 0), 0.6),        # not sent (no MAC / network) - red
+    "pair_armed": LocalPulse(0, 90, (0, 90, 255), 0.4),  # pairing: Create + Options held long enough, now the sequence - blue
+    "pair_ok": LocalPulse(0, 160, (0, 255, 60), 0.8),    # pairing: the sequence matched, the key is saved - green
 }
 
 
@@ -548,14 +550,14 @@ class Ctrl:
         return None
 
     def local_pulse(self, kind: str) -> None:
-        """Confirm something on the pad without the receiver (Wake-on-LAN): rumble and colour for a moment.
+        """Confirm something on the pad without the receiver (Wake-on-LAN, pairing): rumble and colour for a moment.
 
         Afterwards the previous colour returns, without rumble: the receiver is silent, and the last feedback from the PC
         (e.g. game rumble from before the PC was switched off, already stopped by the watchdog) must not switch it on
         again. A flash during a flash returns to the colour from before the first one, not to the flash colour.
 
         Args:
-            kind: A key of LOCAL_PULSES ("wol" or "fail").
+            kind: A key of LOCAL_PULSES ("wol", "fail", "pair_armed", "pair_ok").
         """
         pulse = LOCAL_PULSES[kind]
         if self._pulse_timer is not None:

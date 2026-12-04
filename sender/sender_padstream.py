@@ -10,6 +10,7 @@ from typing import TYPE_CHECKING
 
 from evdev import ecodes as ec
 
+import sender_pairing
 import sender_wol as wol
 from proto import KEY_BIT, clamp
 from sender_config import BURST_DELAYS, C, HAT_AXES, PAD_ABS, US_PER_S
@@ -20,7 +21,7 @@ if TYPE_CHECKING:
 
 
 def _send_state_burst(c: Ctrl, loop: asyncio.AbstractEventLoop, now: float | None = None) -> None:
-    """Send the state now and again after each of BURST_DELAYS, then give Wake-on-LAN a look at the buttons.
+    """Send the state now and again after each of BURST_DELAYS, then give Wake-on-LAN and pairing a look at the buttons.
 
     The repeats protect a button change against a lost packet (a repeat of an identical state carries no latency
     measurement). After SYN_DROPPED the lost events may have contained a released PS combination, which must not fire
@@ -31,6 +32,7 @@ def _send_state_burst(c: Ctrl, loop: asyncio.AbstractEventLoop, now: float | Non
     for delay in BURST_DELAYS:
         loop.call_later(delay, c.send_state, True)
     wol.on_mask(c)
+    sender_pairing.on_mask(c)
 
 
 class _PadStream:

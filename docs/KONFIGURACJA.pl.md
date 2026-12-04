@@ -31,6 +31,7 @@ Najczęściej zmieniane:
 | `speaker_opus_complexity` | sender | -1 | wysiłek enkodera Opus, 0-10: mniej = mniej CPU na urządzeniu nadajnika, możliwe że trochę mniej czysty dźwięk; `-1` = automatycznie (1 dla hybrid, 5 dla celt) |
 | `haptics_motors` | sender | haptics | gdy gra wibruje podczas haptyki: `haptics` (silniki ignorowane, log raz) lub `rumble` (silniki wstrzymują haptykę) |
 | `key` | oba | "" | wspólny klucz HMAC: podpisane pakiety i ochrona przed replay ([BEZPIECZENSTWO.pl.md](BEZPIECZENSTWO.pl.md)) |
+| `pair_file` | oba | `paired.json` | klucz z parowania w oknie (używany tylko, gdy `key` jest puste); "" = bez parowania |
 | `dsu_bind` | receiver | 127.0.0.1 | adres serwera DSU; `0.0.0.0` = emulator na innym urządzeniu |
 | `mouse_sens`, `scroll_sens` | receiver | 0.5, 0.6 | czułość myszy i przewijania touchpadem |
 | `ps_modifier` | receiver | true | PS jako klawisz skrótów (PS idzie do gry po puszczeniu) |

@@ -28,6 +28,7 @@ import rx_diag
 import rx_events as ev
 import rx_games
 import rx_minimize
+import rx_pairing
 import rx_profiles as P
 import rx_state as S
 import rx_settings
@@ -203,6 +204,7 @@ class MainWindow(UpdateFlow, ScreenPlacement):
         outer.setSpacing(0)
         outer.addWidget(self._header())
         outer.addWidget(self._banner())
+        outer.addWidget(self._pair_bar())
         main = QWidget()
         body = QHBoxLayout(main)
         body.setContentsMargins(px(16), px(16), px(16), px(16))
@@ -313,6 +315,51 @@ class MainWindow(UpdateFlow, ScreenPlacement):
         bar.hide()
         self.banner = bar
         return bar
+
+    def _pair_bar(self) -> QFrame:
+        """A bar under the header while the receiver and the sender are not paired (no key, or the keys differ).
+
+        Its button opens Settings on the Security tab and starts pairing at once, so the sequence to press is right there.
+        """
+        bar = QFrame()
+        bar.setObjectName("banner")
+        lay = QHBoxLayout(bar)
+        lay.setContentsMargins(px(20), px(7), px(16), px(7))
+        lay.setSpacing(px(10))
+        self.pair_text = label("", wrap=True)
+        set_prop(self.pair_text, "level", "warn")
+        lay.addWidget(self.pair_text, 1)
+        self.pair_now = button(_("Sparuj teraz"), primary=True, small=True)
+        self.pair_now.setIcon(icon("shield"))
+        self.pair_now.clicked.connect(self.open_pairing)
+        lay.addWidget(self.pair_now, 0, Qt.AlignmentFlag.AlignVCenter)
+        bar.hide()
+        self.pair_bar = bar
+        self._pair_sig: tuple[str | None, bool] | None = None
+        return bar
+
+    def _refresh_pair_bar(self, online: bool) -> None:
+        """Show or hide the pairing bar (rx_pairing.notice); the button works only while the sender is online."""
+        kind = rx_pairing.notice()
+        sig = (kind, online)
+        if sig == self._pair_sig:
+            return
+        self._pair_sig = sig
+        if kind == rx_pairing.MISMATCH:
+            text = _("Receiver i nadajnik mają różne klucze - pady nie działają. Sparuj je ponownie.")
+        else:
+            text = _("Wymagane sparowanie z nadajnikiem: bez tego każdy w sieci lokalnej może sterować tym komputerem.")
+        if kind is not None and not online:
+            text += "  " + _("(Nadajnik offline - sparujesz, gdy się połączy.)")
+        self.pair_text.setText("🔒  " + text)
+        self.pair_now.setEnabled(online)
+        self.pair_bar.setVisible(kind is not None)
+
+    def open_pairing(self) -> None:
+        """Open the settings window on the Security tab and start pairing."""
+        self.open_settings()
+        if self.settings_dlg is not None:
+            self.settings_dlg.show_pairing()
 
     def _refresh_banner(self) -> None:
         """Show the update banner when a newer version exists or the sender runs a different one.
@@ -1009,6 +1056,7 @@ class MainWindow(UpdateFlow, ScreenPlacement):
         online = S.sender_online(now)
         self._refresh_sender_label(online)
         self._refresh_banner()
+        self._refresh_pair_bar(online)
         self._bt_refresh(now)
         low_any, tips = self._refresh_cards(now)
         title = _("DualSense bridge - NISKA BATERIA") if low_any else "DualSense bridge"

@@ -13,6 +13,7 @@ An open Bluetooth drawer (the header icon: D-pad to it, cross) keeps the focus i
 its buttons (scan, device rows: Pair / Connect / Disconnect, Forget), circle closes it. In the shortcuts drawer
 D-pad up / down scrolls the list.
 In the Test view the tested pad does not control the window (its buttons are being tested); holding circle leaves the test.
+While pairing with the sender (Settings -> Security) no pad controls the window: the sequence is pressed on a pad.
 A held direction repeats the step (after REPEAT_DELAY_S every REPEAT_EVERY_S).
 """
 from typing import TYPE_CHECKING
@@ -23,6 +24,7 @@ from PySide6.QtWidgets import (QAbstractButton, QAbstractItemView, QAbstractSlid
                                QTabBar, QWidget)
 
 import rx_buttons as B
+import rx_pairing
 import rx_state as S
 from rx_config import C
 
@@ -83,7 +85,9 @@ class PadNav:
 
     def _pressed(self) -> frozenset[str]:
         """The set of pad inputs pressed now on all connected pads (raw, before remapping); the tested pad is skipped in the Test view."""
-        out = set()
+        out: set[str] = set()
+        if rx_pairing.active():
+            return frozenset()         # the pairing sequence is being pressed on a pad: not navigation
         testing = self.win.view == "test"
         for i in range(C.NUM_PADS):
             if testing and i == self.win.ed.slot:

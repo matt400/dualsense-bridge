@@ -40,6 +40,7 @@ import rx_audio
 import rx_console
 import rx_vpad
 import rx_hm
+import rx_pairing
 import rx_ptp
 import rx_settings
 import rx_state as S
@@ -654,12 +655,14 @@ class ConsoleSettings(SafetyTabs, VpadTab, HapticsTab, LightWolTabs, QDialog):
         set_prop(self.status, "level", level)
 
     def hideEvent(self, e: QHideEvent) -> None:
-        """On hiding: stop a pending pad button capture, the HIDMaestro status timer and the Sender tab's refresh (reload starts it)."""
+        """On hiding: stop a pad button capture, the HIDMaestro status timer, the Sender tab's refresh and a running pairing."""
         super().hideEvent(e)
         if self._cap_timer.isActive():
             self._stop_capture()
         self._hm_timer.stop()
         self.sender_cfg.stop()
+        if rx_pairing.active():           # a pairing must not keep the pads blocked after the window is gone
+            self._pair_stop()
 
 def _res_items(resolutions: Iterable[tuple[int, int]]) -> list[tuple[str, str]]:
     """Combo items ("WxH" value, "W × H" text) for the TV resolutions; (0, 0) means unchanged."""

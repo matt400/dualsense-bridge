@@ -263,6 +263,8 @@ bt.json.tmp
 # the switch to protocol v3 with an HMAC key (the key fingerprint, both programs)
 auth.json
 auth.json.tmp
+# the HMAC key agreed by pairing with the pad (common/pairing.py, both programs) - a secret
+paired.json
 # stick drift correction per pad (receiver)
 padcal.json
 padcal.json.tmp

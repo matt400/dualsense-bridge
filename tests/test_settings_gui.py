@@ -69,6 +69,68 @@ assert [dlg.tabs.tabText(i) for i in range(dlg.tabs.count())] == ["Tryb konsoli"
 assert dlg.toggle_button == "r2" and "R2" in dlg.pick_name.text() and not dlg.pick_icon.pixmap().isNull()
 assert dlg.auto_on.isChecked(), "default: console mode when the master connects"
 assert not dlg.tabs.tabIcon(2).isNull(), "tabs with icons"
+# pairing block of the Security tab: refused while the sender is offline; the sequence as icons, progress dims them
+import rx_pairing, pairing as Pa
+dlg._pair_state()
+assert not dlg.pair_btn.isEnabled() and "offline" in dlg.pair_text.text() and dlg.pair_seq.isHidden(), dlg.pair_text.text()
+seq = Pa.SAS_BITS[:Pa.SAS_LEN]
+rx_pairing._last = rx_pairing.Status(rx_pairing.FAILED, code=Pa.PAIR_WRONG)
+dlg._pair_state()
+assert "Zły przycisk" in dlg.pair_text.text()
+
+
+class _Run:
+    state = rx_pairing.Status(rx_pairing.ARMED, seq, 2)
+
+
+rx_pairing._cur = _Run()
+dlg._pair_state()
+assert dlg.pair_btn.isHidden() and not dlg.pair_cancel.isHidden() and not dlg.pair_seq.isHidden()
+assert "2 z 6" in dlg.pair_text.text() and dlg.pair_seq_row.count() == Pa.SAS_LEN + 1      # 6 icons + the stretch
+# another kind of pad: its own labels; with a PlayStation pad as well, icons + named labels
+from proto import PK_XBOX
+
+
+def step_texts():
+    return [[w.text() for w in dlg.pair_seq_row.itemAt(k).widget().findChildren(QLabel) if w.text()]
+            for k in range(Pa.SAS_LEN)]
+
+
+from PySide6.QtWidgets import QLabel
+alive0 = list(S.alive)
+S.alive[0], S.alive[1] = True, False
+S.pad_kind[0] = (PK_XBOX, 0)
+rx_pairing._cur.state = rx_pairing.Status(rx_pairing.WAITING, seq, 0)
+dlg._pair_state()
+assert step_texts() == [["A"], ["B"], ["Y"], ["X"], ["LB"], ["RB"]], step_texts()
+assert "View + Menu" in dlg.pair_text.text() and all(w.isHidden() for w in dlg.pair_arm_icons), dlg.pair_text.text()
+S.alive[1] = True                                   # slot 1: a DualSense (no padkind yet)
+dlg._pair_state()
+assert step_texts()[0] == ["Xbox A"] and "Create + Options (DualSense) / View + Menu (Xbox)" in dlg.pair_text.text()
+assert not dlg.pair_arm_icons[0].isHidden()
+S.alive[:], S.pad_kind[0] = alive0, None
+rx_pairing._cur, rx_pairing._last = None, rx_pairing.Status()
+dlg._pair_state()
+ok("pairing block: offline refusal, failure text, the sequence as icons with progress, Xbox labels / mixed pads")
+# the main window's pairing bar: no key -> visible, the button only with the sender online; it opens the Security tab and pairs
+win.slow_tick(); pump()
+assert win.pair_bar.isVisible() and "sparowanie" in win.pair_text.text() and not win.pair_now.isEnabled(), win.pair_text.text()
+S.peer, S.last_pkt = ("127.0.0.1", 5005), _t.monotonic()
+win.slow_tick(); pump()
+assert win.pair_now.isEnabled() and "offline" not in win.pair_text.text()
+sent_pair, prev_send_peer = [], N.send_peer
+N.send_peer = sent_pair.append
+win.pair_now.click(); pump()
+assert dlg.isVisible() and dlg.tabs.tabText(dlg.tabs.currentIndex()) == "Bezpieczeństwo" and rx_pairing.active() and sent_pair
+win.slow_tick(); pump()
+assert not win.pair_bar.isVisible(), "hidden while pairing runs"
+dlg._pair_stop()
+C.KEY = b"paired"
+win.slow_tick(); pump()
+assert not win.pair_bar.isVisible(), "a key: no bar"
+C.KEY, S.peer, S.last_pkt = b"", None, 0.0
+N.send_peer = prev_send_peer
+ok("pairing bar on the main screen: shown without a key, 'Pair now' opens Security and starts pairing")
 dlg.tabs.setCurrentIndex(1); pump()
 assert not dlg.test_btn.isVisible(), "Test only on the console mode tab"
 dlg.sens.slider.setValue(dlg.sens.slider.maximum()); dlg.freeze.set(250); dlg.rewind.set(0); dlg.drag.set(100)
