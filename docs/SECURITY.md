@@ -10,8 +10,8 @@ paired (or share a `key`).
 
 Games keep working: pad input reaches the virtual pads, including PS in the game, trigger effects and switching the
 remap profile. Everything that reaches beyond the game is off:
-- receiver: the touchpad mouse (also on the UAC prompt), PS shortcuts and master pad actions (sleep, shutdown, close
-  the game, swap players), the console mode and minimizing the game, the game's sound and HD haptics sent to the pad;
+- receiver: the touchpad and gyro mouse (also on the UAC prompt), PS shortcuts and master pad actions (sleep, shutdown,
+  close the game, swap players), taking the master over with PS + R3, the console mode and minimizing the game, the game's sound and HD haptics sent to the pad;
 - receiver window in TV mode: the pad reaches only the pairing bar and the pairing block in Settings → Security;
 - sender: update and pad power-off from the network are refused; of the Bluetooth operations only list, scan, pair and
   connect run (so a first pad can still be paired to a sender without a screen) - disconnect, forget, power and the

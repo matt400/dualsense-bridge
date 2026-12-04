@@ -10,8 +10,8 @@ w trybie **fail-closed**.
 
 Gry działają: wejście z padów trafia do wirtualnych padów, razem z PS w grze, efektami spustów i zmianą profilu
 mapowania. Wyłączone jest wszystko, co wychodzi poza grę:
-- receiver: mysz z touchpada (także na oknie UAC), skróty PS i akcje pada master (uśpienie, wyłączenie, zamknięcie
-  gry, zamiana graczy), tryb konsoli i minimalizacja gry, dźwięk gry i haptyka HD wysyłane do pada;
+- receiver: mysz z touchpada i żyroskopu (także na oknie UAC), skróty PS i akcje pada master (uśpienie, wyłączenie,
+  zamknięcie gry, zamiana graczy), przejęcie mastera przez PS + R3, tryb konsoli i minimalizacja gry, dźwięk gry i haptyka HD wysyłane do pada;
 - okno receivera w trybie TV: pad steruje tylko paskiem parowania i blokiem parowania w Ustawienia → Bezpieczeństwo;
 - nadajnik: aktualizacja i wyłączanie padów z sieci są odrzucane; z operacji Bluetooth działają tylko lista, skan,
   parowanie i łączenie (żeby pierwszy pad dało się sparować z nadajnikiem bez ekranu) - rozłączanie, usuwanie,
