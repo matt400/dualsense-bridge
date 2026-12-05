@@ -13,7 +13,8 @@ mapowania. Wyłączone jest wszystko, co wychodzi poza grę:
 - receiver: mysz z touchpada i żyroskopu (także na oknie UAC), skróty PS i akcje pada master (uśpienie, wyłączenie,
   zamknięcie gry, zamiana graczy), przejęcie mastera przez PS + R3, tryb konsoli i minimalizacja gry, dźwięk gry i haptyka HD wysyłane do pada;
 - okno receivera w trybie TV: pad steruje tylko paskiem parowania i blokiem parowania w Ustawienia → Bezpieczeństwo;
-- nadajnik: aktualizacja i wyłączanie padów z sieci są odrzucane; z operacji Bluetooth działają tylko lista, skan,
+- nadajnik: aktualizacja, wyłączanie padów i ustawienia Wake-on-LAN / zdarzeń do dziennika z sieci są odrzucane
+  (Wake-on-LAN z pada działa z ostatnio zapisanymi ustawieniami); z operacji Bluetooth działają tylko lista, skan,
   parowanie i łączenie (żeby pierwszy pad dało się sparować z nadajnikiem bez ekranu) - rozłączanie, usuwanie,
   zasilanie i wybór kontrolera odpowiadają „wymaga sparowania”.
 

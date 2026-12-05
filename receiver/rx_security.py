@@ -121,8 +121,8 @@ def issues() -> list[Issue]:
     out: list[Issue] = []
     if not C.KEY:
         out.append(Issue("key", _("Brak klucza HMAC: mysz z touchpada, akcje systemowe padów, tryb konsoli i dźwięk do pada są "
-                                  "wyłączone, a nadajnik odrzuca z sieci aktualizację i wyłączanie padów. Sparuj nadajnik poniżej "
-                                  "albo ustaw ten sam klucz (key) w receiverze i w nadajniku.")))
+                                  "wyłączone, a nadajnik odrzuca z sieci aktualizację, wyłączanie padów i ustawienia "
+                                  "Wake-on-LAN. Sparuj nadajnik poniżej albo ustaw ten sam klucz (key) w receiverze i w nadajniku.")))
     if C.DSU_BIND not in LOCAL_HOSTS:
         out.append(Issue("dsu", _("Serwer DSU jest dostępny z sieci (dsu_bind): każdy w sieci lokalnej widzi ruchy "
                                   "i przyciski padów. Ustaw dsu_bind = \"127.0.0.1\", jeśli emulator działa na tym "
