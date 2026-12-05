@@ -63,6 +63,40 @@ check(rx_hm_update.upstream == "v3.0.0", "the tag is read from GitHub's answer")
 rx_hm_update.check_newer(lambda _url: io.BytesIO(b"<html>"))
 check(rx_hm_update.upstream == "v3.0.0", "a bad answer keeps what was known")
 
+# pythonnet missing for this Python: "Install dependencies" runs the locked pip install, then the pads retry
+import time, rx_update
+real = (rx_hm.pythonnet_missing, rx_update.install_requirements, rx_vpad.retry_failed)
+missing, calls, retried = [True], [], []
+rx_hm.pythonnet_missing = lambda: missing[0]
+try:
+    state()
+    check(not d.vpad_deps.isHidden() and d.vpad_deps.isEnabled(), "pythonnet missing: the install button is offered")
+    def fake_pip(root=rx_update.ROOT):
+        calls.append(root)
+        missing[0] = False
+        return "nowe biblioteki zainstalowane"
+    rx_update.install_requirements, rx_vpad.retry_failed = fake_pip, lambda: retried.append(1)
+    d.vpad_deps.click()
+    for _i in range(200):
+        if not d._deps_busy:
+            break
+        time.sleep(0.01)
+    state()
+    check(calls == [rx_update.ROOT] and retried == [1], "one pip run with the repository root, then the pads retry")
+    check(d.vpad_deps.isHidden() and "✓" in d.vpad_now.text(), f"installed: the button goes, a confirmation: {d.vpad_now.text()!r}")
+    missing[0], d._deps_msg = True, ""
+    rx_update.install_requirements = lambda root=rx_update.ROOT: "pip: ERROR: boom"
+    d.vpad_deps.click()
+    for _i in range(200):
+        if not d._deps_busy:
+            break
+        time.sleep(0.01)
+    state()
+    check("pip: ERROR: boom" in d.vpad_now.text() and not d.vpad_deps.isHidden(), "pip failed: its message, the button stays")
+finally:
+    rx_hm.pythonnet_missing, rx_update.install_requirements, rx_vpad.retry_failed = real
+    d._deps_msg = ""
+
 rx_vpad.hm_note = None
 ok("settings greyed while HIDMaestro does not work")
 d.close()

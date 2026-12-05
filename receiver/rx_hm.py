@@ -38,7 +38,9 @@ capacity) -> copies min(length, capacity) bytes into a fixed buffer and returns 
 CoreCLR (see tests/test_hm_il.py, which skips itself without pythonnet and a .NET runtime).
 """
 import ctypes
+import importlib.util
 import os
+import site
 import sys
 import threading
 import time
@@ -47,7 +49,7 @@ from typing import Any, Final, TypeAlias, cast
 
 from proto import TRIG_RAW_LEN
 import rx_winapi
-from rx_config import HERE
+from rx_config import HERE, PIP_HINT
 import rx_xbox
 from rx_report import build_ds5_report, build_report
 from rx_state import NEUTRAL_OUT
@@ -79,13 +81,14 @@ class HMError(Exception):
     """HIDMaestro unavailable.
 
     Missing = no DLL (in auto mode an ordinary situation, no warning); need_dotnet = no .NET 10 (the window offers to
-    install it).
+    install it); env = a problem of this computer's Python / .NET (no pythonnet, CoreCLR does not start) - never a fault of
+    the HIDMaestro version, so it is not marked bad.
     """
 
-    def __init__(self, msg: str, missing: bool = False, need_dotnet: bool = False) -> None:
-        """Keep the message and the two flags the window looks at."""
+    def __init__(self, msg: str, missing: bool = False, need_dotnet: bool = False, env: bool = False) -> None:
+        """Keep the message and the flags the window and the rollback look at."""
         super().__init__(msg)
-        self.missing, self.need_dotnet = missing, need_dotnet
+        self.missing, self.need_dotnet, self.env = missing, need_dotnet, env
 
 
 _lock = threading.Lock()
@@ -132,10 +135,11 @@ def reset() -> None:
 def _load_failed(path: str, err: HMError) -> HMError:
     """A downloaded version failed to load: roll back to the previous one (after a restart) and say so in the error.
 
-    Not a fault of the version: no DLL, no .NET 10, no administrator rights. The CLR cannot take a second copy of the
-    assembly into this process, so the older version loads only after a restart (rx_hm_update.restart_tag).
+    Not a fault of the version: no DLL, no .NET 10, no pythonnet / CoreCLR start, no administrator rights. The CLR cannot
+    take a second copy of the assembly into this process, so the older version loads only after a restart
+    (rx_hm_update.restart_tag).
     """
-    if err.missing or err.need_dotnet or not rx_winapi.is_admin():
+    if err.missing or err.need_dotnet or err.env or not rx_winapi.is_admin():
         return err
     import rx_hm_update
     tag = rx_hm_update.mark_bad(path, str(err))
@@ -263,6 +267,35 @@ def recheck_dotnet() -> bool:
     return best_runtime() is not None
 
 
+def user_site_only(module: str) -> str | None:
+    """The user's site-packages folder when `module` sits there but this Python ignores it (-s, as the receiver runs), else None.
+
+    A plain `pip install` without administrator rights lands there, so the package looks installed but the receiver cannot see it.
+    """
+    if not sys.flags.no_user_site:
+        return None
+    try:
+        user = site.getusersitepackages()
+    except (AttributeError, OSError):
+        return None
+    if not user:
+        return None
+    return user if any(os.path.exists(os.path.join(user, module + ext)) for ext in ("", ".py")) else None
+
+
+def pythonnet_missing() -> bool:
+    """For the window: pythonnet cannot be imported by this receiver (Windows only; the receiver needs it for HIDMaestro)."""
+    return os.name == "nt" and not _clr_ready and importlib.util.find_spec("pythonnet") is None
+
+
+def pythonnet_missing_reason() -> str:
+    """Why pythonnet cannot be imported - and what helps (a pip install as administrator, not --user)."""
+    fix = 'Settings -> Pads -> "Install dependencies", or as administrator: ' + PIP_HINT
+    if user := user_site_only("pythonnet"):
+        return f"pythonnet is installed only for the user ({user}), which the receiver running as administrator ignores - {fix}"
+    return f"pythonnet not installed - {fix}"
+
+
 def _load_clr(path: str) -> Any:
     """Load CoreCLR through pythonnet (once per process) and reference HIDMaestro.Core.dll.
 
@@ -280,13 +313,14 @@ def _load_clr(path: str) -> Any:
         try:
             from pythonnet import load
         except ImportError:
-            raise HMError("pythonnet not installed (pip install pythonnet)") from None
+            raise HMError(pythonnet_missing_reason(), env=True) from None
         # load() returns quietly when a runtime is already up (e.g. a second backend after a settings change); a RuntimeError
-        # from it is a real failure ("Failed to initialize Python.Runtime.dll", no valid runtime) and is reported like the rest
+        # from it is a real failure ("Failed to initialize Python.Runtime.dll", no valid runtime) and is reported like the rest -
+        # it happens before HIDMaestro.Core.dll is touched, so it says nothing about the HIDMaestro version
         try:
             load("coreclr", runtime_spec=rt)
         except Exception as e:
-            raise HMError(f".NET runtime: {e}") from e
+            raise HMError(f".NET runtime: {e}", env=True) from e
         _clr_ready = True
     import clr
     folder = os.path.dirname(path)

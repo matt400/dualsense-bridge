@@ -69,12 +69,13 @@ More screenshots: [docs/FEATURES.md](docs/FEATURES.md#screenshots).
 
 ### 1. PC (Windows)
 
-In PowerShell or Command Prompt:
+In PowerShell or Command Prompt (as administrator when Python is installed for all users: the receiver runs as
+administrator and does not see packages that pip put in your user profile):
 
 ```
 git clone https://github.com/matt400/controller-udp-bridge
 cd controller-udp-bridge\receiver
-pip install -r requirements.txt
+python -s -m pip install -r requirements.txt
 python receiver_controller.py --autostart on
 python receiver_controller.py
 ```

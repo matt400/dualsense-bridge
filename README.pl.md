@@ -69,12 +69,13 @@ Więcej zrzutów: [docs/FUNKCJE.pl.md](docs/FUNKCJE.pl.md#zrzuty-ekranu).
 
 ### 1. PC (Windows)
 
-W PowerShellu albo wierszu poleceń:
+W PowerShellu albo wierszu poleceń (jako administrator, gdy Python jest zainstalowany dla wszystkich użytkowników:
+receiver działa jako administrator i nie widzi pakietów, które pip włożył do profilu użytkownika):
 
 ```
 git clone https://github.com/matt400/controller-udp-bridge
 cd controller-udp-bridge\receiver
-pip install -r requirements.txt
+python -s -m pip install -r requirements.txt
 python receiver_controller.py --autostart on
 python receiver_controller.py
 ```

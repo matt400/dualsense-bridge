@@ -265,7 +265,8 @@ def update(root: str = ROOT, git: str | None = None, pip: bool = True, progress:
     text += " · " + _backup(old, new)
     report(PCT_BACKED_UP)
     if pip and REQUIREMENTS in files:
-        text += " · " + _install_requirements(root)
+        print("Update: requirements.txt changed - pip install -r (can take a few minutes)")
+        text += " · " + install_requirements(root)
     report(PCT_INSTALLED)
     return Result(True, True, text, old, new)
 
@@ -307,18 +308,20 @@ def pip_install_cmd(root: str) -> list[str]:
             "-r", os.path.join(root, *REQUIREMENTS.split("/"))]
 
 
-def _install_requirements(root: str) -> str:
+def install_requirements(root: str = ROOT) -> str:
     """Run pip install -r requirements.txt with the receiver's Python; return a message (success, or what to run by hand).
+
+    After an update that changed requirements.txt, and from the window when a dependency is missing (Settings -> Pads).
 
     pip runs as administrator, so it installs only what the lock file names: exact versions whose SHA-256 must match
     (--require-hashes, also if someone dropped the hashes from the file) and wheels only (--only-binary): an sdist would run its
     build script as administrator.
     """
-    print("Update: requirements.txt changed - pip install -r (can take a few minutes)")
+    from rx_config import PIP_HINT
     try:
         p = _run(pip_install_cmd(root), root, PIP_TIMEOUT_S)
     except (OSError, subprocess.TimeoutExpired) as e:
-        return _("pip nie zadziałał ({msg}) - uruchom: pip install -r receiver\\requirements.txt").format(msg=e)
+        return _("pip nie zadziałał ({msg}) - uruchom jako administrator: {cmd}").format(msg=e, cmd=PIP_HINT)
     if p.returncode:
         return _("pip: {msg}").format(msg=_last_lines(p.stderr or p.stdout, 2))
     return _("nowe biblioteki zainstalowane")

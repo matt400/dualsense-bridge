@@ -61,6 +61,8 @@ EXTRAS: Final = (LICENSE, NOTICES)
 LATEST_URL: Final = f"https://api.github.com/repos/{REPO}/releases/latest"
 PIN_FILE: Final = "hm_pin.json"
 STATE_FILE: Final = "state.json"            # in hidmaestro/: {"bad": {tag: why}} - versions that failed to load
+# reasons rx_hm gives for a broken Python / .NET (HMError.env); older receivers stored them in state.json as if the version was bad
+ENV_REASONS: Final = ("pythonnet ", ".NET runtime: ")
 KEEP: Final = 2                             # versions kept on disk: the newest and the one to roll back to
 START_DELAY_S: Final = 20                   # after the receiver starts: pads and the window first, then the network
 TIMEOUT_S: Final = 30
@@ -174,14 +176,28 @@ def _state_path() -> str:
     return os.path.join(root(), STATE_FILE)
 
 
+def env_reason(why: str) -> bool:
+    """Tell whether a stored reason is a problem of the computer (no pythonnet, CoreCLR did not start), not of the version.
+
+    Older receivers marked a version bad for these too; such an entry is ignored, so the version is used again once the
+    computer is fixed - without anyone editing state.json.
+    """
+    return why.startswith(ENV_REASONS)
+
+
 def bad_versions() -> dict[str, str]:
-    """Return {tag: reason} of the versions that failed to load; an unreadable state file means none."""
+    """Return {tag: reason} of the versions that failed to load; an unreadable state file means none.
+
+    Entries with an environment reason (env_reason) do not count; the file is not rewritten for that.
+    """
     try:
         with open(_state_path(), encoding="utf-8") as f:
             bad = json.load(f).get("bad")
     except (OSError, ValueError, AttributeError):
         return {}
-    return {str(k): str(v) for k, v in bad.items()} if isinstance(bad, dict) else {}
+    if not isinstance(bad, dict):
+        return {}
+    return {str(k): str(v) for k, v in bad.items() if not env_reason(str(v))}
 
 
 def supported(tag: str) -> bool:

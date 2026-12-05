@@ -323,7 +323,8 @@ try:
             rx_hm._load_clr("x.dll")
             check(False, "no pythonnet: error")
         except rx_hm.HMError as e:
-            check(not e.need_dotnet and "pythonnet" in str(e), f"no pythonnet: a message about pythonnet: {e}")
+            check(not e.need_dotnet and e.env and "pythonnet" in str(e) and "Install dependencies" in str(e),
+                  f"no pythonnet: an environment error about pythonnet that says how to fix it: {e}")
     # a RuntimeError from pythonnet.load is a failed runtime start, not "already loaded" (load() returns quietly then): it surfaces
     rx_hm.net_runtimes = lambda: [RT("10.0.12")]
     rx_hm._clr_ready = False
@@ -333,6 +334,10 @@ try:
     sys.modules["pythonnet"] = _t.SimpleNamespace(load=failing_load)
     try:
         raises(rx_hm.HMError, lambda: rx_hm._load_clr("x.dll"), "pythonnet.load RuntimeError -> HMError, not swallowed")
+        try:
+            rx_hm._load_clr("x.dll")
+        except rx_hm.HMError as e:
+            check(e.env and str(e).startswith(".NET runtime: "), f"CoreCLR did not start: an environment error, not the version: {e}")
         check(not rx_hm._clr_ready, "a failed load does not mark the CLR as ready")
     finally:
         if real_pn is None:
@@ -341,6 +346,24 @@ try:
             sys.modules["pythonnet"] = real_pn
 finally:
     rx_hm.net_runtimes, rx_hm._clr_ready, subprocess.run, rx_hm.os.name = real_rt, real_clr, real_run, real_os
+
+# pythonnet installed with a plain (non-administrator) pip lands in the user's site-packages, which -s hides from the receiver
+US = tempfile.mkdtemp()
+os.makedirs(os.path.join(US, "pythonnet"))
+real_sys, real_user = rx_hm.sys, rx_hm.site.getusersitepackages
+rx_hm.site.getusersitepackages = lambda: US
+try:
+    rx_hm.sys = types.SimpleNamespace(flags=types.SimpleNamespace(no_user_site=1))
+    check(rx_hm.user_site_only("pythonnet") == US and rx_hm.user_site_only("nothere") is None, "-s: a package only in the user site is found")
+    why = rx_hm.pythonnet_missing_reason()
+    check(why.startswith("pythonnet ") and US in why and "only for the user" in why and U.env_reason(why),
+          f"the message names the user site, and its reason is an environment one: {why}")
+    rx_hm.sys = types.SimpleNamespace(flags=types.SimpleNamespace(no_user_site=0))
+    check(rx_hm.user_site_only("pythonnet") is None, "without -s the user site is on sys.path: nothing to report")
+    check(rx_hm.pythonnet_missing_reason().startswith("pythonnet not installed - "), "not in the user site: plainly not installed")
+finally:
+    rx_hm.sys, rx_hm.site.getusersitepackages = real_sys, real_user
+check("-s -m pip install --require-hashes" in rx_hm.PIP_HINT and "--user" not in rx_hm.PIP_HINT, "the hand command installs where -s looks")
 
 # ---------- HIDMaestro 2.0: LICENSE next to the DLL, error diagnostics ----------
 def zip_with(*entries):
@@ -387,6 +410,14 @@ U._get = lambda *a, **k: (_ for _ in ()).throw(AssertionError("a bad version mus
 st = U.check()
 check("did not load here" in st.error and "driver install: boom" in st.error and st.version == "v1.0.0",
       f"a pin on the bad version: no download, an explanation: {st.error!r}")
+# older receivers marked a version bad for a broken Python / .NET: such entries are ignored on read, the file is not rewritten
+legacy = json.dumps({"bad": {"v1.1.0": "pythonnet not installed (pip install pythonnet)", "v1.0.0": ".NET runtime: Failed to x"}})
+open(os.path.join(R2, U.STATE_FILE), "w").write(legacy)
+check(U.bad_versions() == {} and U.newest_dll() == new_dll, f"environment reasons do not count as bad versions: {U.bad_versions()}")
+check(open(os.path.join(R2, U.STATE_FILE)).read() == legacy, "ignoring them does not write state.json")
+open(os.path.join(R2, U.STATE_FILE), "w").write(json.dumps({"bad": {"v1.1.0": "driver install: boom",
+                                                                    "v1.0.0": "pythonnet not installed (pip install pythonnet)"}}))
+check(U.bad_versions() == {"v1.1.0": "driver install: boom"}, "a real version failure next to an environment one still counts")
 open(os.path.join(R2, U.STATE_FILE), "w").write("{broken")
 check(U.bad_versions() == {} and U.newest_dll() == new_dll, "an unreadable state file means no bad versions")
 os.remove(os.path.join(R2, U.STATE_FILE))
@@ -413,7 +444,7 @@ try:
     except rx_hm.HMError as e:
         check("v1.1.0" in str(e) and "restart" in str(e) and not e.missing,
               f"after a failed version: no second CLR load, the window and log say to restart ({e})")
-    for flags in ({"need_dotnet": True}, {"missing": True}):
+    for flags in ({"need_dotnet": True}, {"missing": True}, {"env": True}):
         err = rx_hm.HMError("no .NET", **flags)
         check(rx_hm._load_failed(old_dll, err) is err, f"{flags}: not the fault of the version, not marked")
     rx_winapi.is_admin = lambda: False
