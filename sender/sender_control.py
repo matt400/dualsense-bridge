@@ -56,7 +56,7 @@ async def power_off(c: Ctrl, reason: str) -> None:
     if await sender_bt.bt.disconnect_pad(c.key):     # the adapter the pad is connected to (also the hci1 dongle)
         return
     try:
-        proc = await asyncio.create_subprocess_exec("bluetoothctl", "disconnect", c.key, stdout=DEVNULL, stderr=PIPE)
+        proc = await asyncio.create_subprocess_exec(sender_bt.BLUETOOTHCTL, "disconnect", c.key, stdout=DEVNULL, stderr=PIPE)
     except FileNotFoundError:
         print("Power off failed: bluetoothctl not found (install bluez)")
         return

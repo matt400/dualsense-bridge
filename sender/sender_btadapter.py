@@ -22,8 +22,8 @@ from __future__ import annotations
 
 import contextlib
 import fcntl
+import os
 import re
-import shutil
 import socket
 import struct
 import subprocess
@@ -34,6 +34,7 @@ from typing import Final
 
 from proto import BTA_AUTO, BTA_MANUAL, BTA_PICK
 from fileio import read_json_object
+from sender_systool import system_tool
 from sender_state import write_json_later
 
 SYSFS: Final = Path("/sys/class/bluetooth")
@@ -197,7 +198,7 @@ def no_sniff(name: str) -> bool:
         return True
     except OSError:
         pass
-    if tool := shutil.which("hciconfig"):
+    if os.access(tool := system_tool("hciconfig"), os.X_OK):
         try:
             return subprocess.run([tool, name, "lp", "RSWITCH"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
                                   timeout=HCICONFIG_TIMEOUT_S, check=False).returncode == 0

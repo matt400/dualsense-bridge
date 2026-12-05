@@ -4,7 +4,7 @@
   - the kernel restores SNIFF every time the controller comes up (Write Default Link Policy) - a one-off setting at
     selection was lost when BlueZ brought the controller up a moment later (rfkill unblock, Powered, bluetoothd restart)
 python3 tests/test_bt_link_policy_tx.py sender"""
-import asyncio, ctypes, os, sys, tempfile
+import asyncio, ctypes, sys, tempfile
 from pathlib import Path
 sys.path.insert(0, sys.argv[1])
 sys.path.insert(1, sys.argv[1] + "/../common")
@@ -73,15 +73,14 @@ ok("no SNIFF set only when the controller is up and the kernel restored SNIFF")
 import time
 fake = TMP / "hciconfig"
 fake.write_text("#!/bin/sh\nsleep 30\n"); fake.chmod(0o755)
-real_af, real_path, real_to = A.AF_BLUETOOTH, os.environ.get("PATH", ""), A.HCICONFIG_TIMEOUT_S
+real_af, real_tool, real_to = A.AF_BLUETOOTH, A.system_tool, A.HCICONFIG_TIMEOUT_S
 A.AF_BLUETOOTH, A.HCICONFIG_TIMEOUT_S = -1, 0.3            # the ioctl fails -> the hciconfig fallback runs
-os.environ["PATH"] = f"{TMP}:{real_path}"
+A.system_tool = lambda name: str(TMP / name)               # the fake in place of the system hciconfig (never from PATH)
 try:
     t0 = time.monotonic()
-    assert A.no_sniff("hci0") is False and time.monotonic() - t0 < 5, "a hanging hciconfig must not block for good"
+    assert A.no_sniff("hci0") is False and 0.25 <= time.monotonic() - t0 < 5, "a hanging hciconfig must not block for good"
 finally:
-    A.AF_BLUETOOTH, A.HCICONFIG_TIMEOUT_S = real_af, real_to
-    os.environ["PATH"] = real_path
+    A.AF_BLUETOOTH, A.HCICONFIG_TIMEOUT_S, A.system_tool = real_af, real_to, real_tool
 ok("no_sniff: a hanging hciconfig fallback times out (False) instead of holding the worker thread")
 
 

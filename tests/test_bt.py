@@ -308,7 +308,7 @@ async def t_scan():
 
 asyncio.run(t_scan())
 
-# ---------- prawdziwy proces busctl (podstawiony skrypt w PATH) ----------
+# ---------- a real busctl process (a script put in place of the system one) ----------
 with open(os.path.join(BIN, "busctl"), "w") as fh:
     fh.write(f"#!/bin/sh\ncase \"$*\" in *GetManagedObjects*) cat '{BIN}/objects.json';; *Connect*) echo 'Call failed: "
              "Access denied' >&2; exit 1;; esac\n")
@@ -317,8 +317,8 @@ with open(os.path.join(BIN, "objects.json"), "w") as fh:
     fh.write(FakeBlueZ().objects())
 
 async def t_real():
-    old = os.environ["PATH"]
-    os.environ["PATH"] = BIN + os.pathsep + old
+    old = SB.BUSCTL
+    SB.BUSCTL = os.path.join(BIN, "busctl")       # the sender never looks tools up in PATH (it runs as root)
     try:
         b = SB.Bluetooth(emit=emit)
         await b.refresh()
@@ -328,7 +328,7 @@ async def t_real():
         rc, _o, err = await SB.run_cmd(["sh", "-c", "sleep 5"], 0.2)
         assert rc == -1 and err == "timed out"
     finally:
-        os.environ["PATH"] = old
+        SB.BUSCTL = old
     ok("runner: busctl as a process (JSON from stdout, error from stderr), a timeout kills the process")
 
 asyncio.run(t_real())
