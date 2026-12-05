@@ -96,10 +96,10 @@ EN: Final[dict[str, str]] = {
     "BEZPIECZEŃSTWO": "SECURITY",
     "Bezpieczeństwo": "Security",
     "Brak klucza HMAC: mysz z touchpada, akcje systemowe padów, tryb konsoli i dźwięk do pada są wyłączone, a "
-    "nadajnik odrzuca z sieci aktualizację i wyłączanie padów. Sparuj nadajnik poniżej albo ustaw ten sam klucz (key) "
-    "w receiverze i w nadajniku.":
+    "nadajnik odrzuca z sieci aktualizację, wyłączanie padów i ustawienia Wake-on-LAN. Sparuj nadajnik poniżej albo "
+    "ustaw ten sam klucz (key) w receiverze i w nadajniku.":
         "No HMAC key: the touchpad mouse, the pads' system actions, the console mode and the pad audio are off, and the "
-        "sender refuses update and pad power-off from the network. Pair the sender below, or set the same key on the "
+        "sender refuses update, pad power-off and Wake-on-LAN settings from the network. Pair the sender below, or set the same key on the "
         "receiver and the sender.",
     # pairing with the sender (rx_qt_console_safety, rx_pairing)
     "PAROWANIE Z NADAJNIKIEM": "PAIRING WITH THE SENDER",

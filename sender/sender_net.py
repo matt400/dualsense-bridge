@@ -345,10 +345,17 @@ class Net:
         self.pongs += 1
 
     def _on_scfg(self, sq: int, data: bytes) -> None:
-        """Take the Wake-on-LAN and log settings from the receiver; the arrival time also tells that the receiver runs."""
+        """Take the Wake-on-LAN and log settings from the receiver; the arrival time also tells that the receiver runs.
+
+        Without a key only the arrival time counts (fail-closed): anyone on the network could otherwise rewrite wol.json (the
+        PC's MAC, the broadcast, the pad combination) and keep the phone writing to its flash.
+        """
         now = time.monotonic()
         if self.fb_filter.fresh(("scfg",), sq, now):
             self.scfg_t = now
+            if not self.keyed():
+                self._refused("Wake-on-LAN settings", now)
+                return
             values = BODY[T_SCFG].unpack_from(data, HEADER_LEN)
             if self.handlers.scfg is not None:
                 self.handlers.scfg(*values)

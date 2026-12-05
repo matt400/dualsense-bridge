@@ -24,7 +24,7 @@ net.init()
 got = {"cmd": [], "fb": []}
 net.handlers.command = lambda i, cmd, arg: got["cmd"].append((i, cmd))
 net.handlers.feedback = lambda i, v: got["fb"].append((i, v))
-# Wake-on-LAN and events: settings from the receiver window go to the sender (scfg), events come back to the log
+# Wake-on-LAN and events: settings from the receiver window go to the sender (scfg; ignored without a key), events come back to the log
 import rx_events as ev, rx_settings as R, sender_events, sender_wol
 from proto import E_WOL
 TC.WOL_FILE = os.path.join(TMP, "wol_e2e.json")
@@ -45,8 +45,9 @@ async def main():
     print("   state:", S.alive[0], S.pad_id[0], S.states[0].lx)
     assert S.alive[0] and S.pad_id[0] == "aa:bb:cc:dd:ee:ff" and S.states[0].lx == 255
     assert S.info[0] is not None and S.info[0][0] is not None and S.info[0][0] < 50, S.info[0]
-    assert sender_wol.cfg.mac == "aa:bb:cc:dd:ee:ff" and sender_wol.cfg.button == 2 and sender_events.enabled, sender_wol.cfg
-    assert os.path.exists(TC.WOL_FILE), "the sender stored the settings from the receiver"
+    # keyless (fail-closed): the WoL settings from the window are ignored, nothing is stored; events switched on here
+    assert sender_wol.cfg == sender_wol.WolCfg() and not os.path.exists(TC.WOL_FILE), sender_wol.cfg
+    sender_events.set_enabled(True)
     sender_events.info(E_WOL, 0, "aa:bb:cc:dd:ee:ff")
     await asyncio.sleep(0.6)
     sev = [e for e in ev.since(0) if e.sender]
@@ -66,7 +67,7 @@ async def main():
     await asyncio.sleep(0.2)
     assert not S.alive[0] and not S.want[0].is_set()
     pinger.cancel(); info.cancel()
-    print(f"OK   end-to-end UDP: state, ident -> profile, ping {S.info[0] and S.info[0][0]} ms, info, scfg -> wol.json, "
+    print(f"OK   end-to-end UDP: state, ident -> profile, ping {S.info[0] and S.info[0][0]} ms, info, keyless scfg ignored, "
           f"sender event in the log, keyless: power-off refused, calibration (3 copies) done once, confirmation {fbv[0]} -> {fbv[-1]}, bye")
 asyncio.run(main())
 print("E2E OK")
