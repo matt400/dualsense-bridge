@@ -205,14 +205,19 @@ def recompute(s: PadState, prof: Profile) -> None:
 
 
 def set_remap(i: int, prof: Profile) -> None:
-    """Set the profile of slot i and immediately recompute the current state from the raw inputs."""
+    """Set the profile of slot i and immediately recompute the current state from the raw inputs.
+
+    Whether the gyro mouse has to wake is read with the recomputed state, under the lock: the network thread recomputes
+    gyro_vel on every packet, so read after the lock it could belong to a newer state than the one this change produced.
+    """
     with lock:
         remap_maps[i] = prof
         s = states[i]
         recompute(s, prof)
         s.ver += 1
+        gyro = bool(s.gyro_vel)
     notify(i)
-    if s.gyro_vel:
+    if gyro:
         gyro_wake.set()
     if on_remap is not None:
         on_remap()
@@ -308,8 +313,9 @@ def set_blocked(i: int, on: bool) -> bool:
         recompute(s, remap_maps[i])
         s.lat = s.blat = None
         s.ver += 1
+        gyro = bool(s.gyro_vel)             # read with the state it belongs to (see set_remap)
     notify(i)
-    if s.gyro_vel:
+    if gyro:
         gyro_wake.set()
     return True
 
