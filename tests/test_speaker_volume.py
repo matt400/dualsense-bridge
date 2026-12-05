@@ -43,6 +43,25 @@ check(curve[0] == 0.0 and curve[100] == 1.0 and all(b > a for a, b in itertools.
       "the curve rises strictly from the quietest step to 0 dB (every slider step is a change)")
 check(K.host_factor(5.0) == 1.0, "a value above 0 dB cannot amplify")
 sp.detach()
+
+# ---------- the log: one line per drag, the last value, once the slider rests ----------
+import contextlib, io
+now = [100.0]
+lk = K.SpeakerLink(0, send=lambda *a: None, clock=lambda: now[0])
+out = io.StringIO()
+with contextlib.redirect_stdout(out):
+    for k in range(30):                                 # a drag: 30 writes 10 ms apart
+        lk.set_host_volume("speaker", False, False, -60.0 + k)
+        now[0] += 0.01
+    wait = lk.step(now[0])
+    during = out.getvalue()
+    now[0] += K.VOLUME_LOG_QUIET_S
+    lk.step(now[0])
+    lk.step(now[0] + 1.0)
+check(during == "" and 0 < wait <= K.VOLUME_LOG_QUIET_S, f"nothing logged while dragging, the thread wakes in time ({wait:.3f} s)")
+lines = out.getvalue().splitlines()
+check(len(lines) == 1 and "-31 dB" in lines[0], f"one line with the final value: {lines}")
+lk.detach()
 check(sp.host_gain == 1.0, "a new pad starts at full level again")
 
 # ---------- the sound ----------

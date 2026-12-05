@@ -52,6 +52,7 @@ from rx_i18n import _
 SRC_FRAME: Final = 512                      # source samples one frame stands for (10.667 ms of the game's 48 kHz sound) ...
 FRAME_S: Final = SRC_FRAME / SPK_RATE       # ... = the pad's report period: one packet (SPK_FRAME = 480 samples at 45 kHz) per this time
 BLOCK_IN, BLOCK_OUT = 16, 15                # the resampler's unit: 16 source samples -> 15 output samples (48 -> 45 kHz)
+VOLUME_LOG_QUIET_S: Final = 0.5            # the Windows volume is logged once the slider has rested this long (a drag = one line)
 SRC_NEED: Final = SRC_FRAME + 2             # a frame needs the previous sample (history) and 2 after its last one for the 4-tap cubic
 HOST_MIN_DB: Final = -100.0                 # the endpoint's volume range (profile dualsense-composite) is -100 .. 0 dB
 HOST_RANGE_DB: Final = 40.0                 # the span the slider really covers: its quietest audible step plays 40 dB down (host_factor)
@@ -223,6 +224,7 @@ class SpeakerLink(H.PacedStream):
         self.host_gain = 1.0                        # the Windows volume / mute of the pad's speaker endpoint as a factor (set_host_volume)
         self._host_muted = False
         self._host_db = 0.0
+        self._volume_note: tuple[float, float, float] | None = None   # (dB, factor, when) of a volume write not logged yet
 
     # ----- the audio thread -----
     def poke(self, written: int) -> None:
@@ -260,7 +262,22 @@ class SpeakerLink(H.PacedStream):
             self._host_db = volume_db
         self.host_gain = 0.0 if self._host_muted else host_factor(self._host_db)
         if not is_mute:                                 # the numbers Windows really sends: what to look at when the curve needs tuning
-            print(f"Controller {rx_swap.route(self.idx)}: speaker volume {volume_db:.0f} dB -> x{self.host_gain:.3f}")
+            # a drag sends dozens of writes: the link's thread logs the last one when the slider rests (_log_volume)
+            self._volume_note = (volume_db, self.host_gain, self._clock())
+            self.wake()
+
+    def _log_volume(self, now: float) -> float | None:
+        """Log the Windows volume once the slider rested VOLUME_LOG_QUIET_S; -> how long until then, None when nothing waits."""
+        note = self._volume_note
+        if note is None:
+            return None
+        left = note[2] + VOLUME_LOG_QUIET_S - now
+        if left > 0:
+            return left
+        if self._volume_note is note:                   # a newer write would be logged in its own time
+            self._volume_note = None
+            print(f"Controller {rx_swap.route(self.idx)}: speaker volume {note[0]:.0f} dB -> x{note[1]:.3f}")
+        return None
 
     # ----- the link's thread -----
     def step(self, now: float) -> float:
@@ -279,7 +296,9 @@ class SpeakerLink(H.PacedStream):
                 self._take_injected()
                 if self._active and self._from_pcm and self.link is not None and now - self.link.pcm_at > H.STALL_S:
                     self._end()                     # the game stopped rendering: Windows parks the endpoint, no more callbacks
-            return self._pace(now)
+            wait = self._pace(now)
+        log_in = self._log_volume(now)
+        return wait if log_in is None else min(wait, log_in)
 
     def _settings(self) -> rx_settings.PadSpeaker | None:
         """The pad's speaker settings (volume, equalizer) when this link may play, None when it must stay quiet."""
@@ -368,6 +387,7 @@ class SpeakerLink(H.PacedStream):
             self._rs.clear()
             self._inject.clear()
             self.host_gain, self._host_muted, self._host_db = 1.0, False, 0.0     # the next pad starts at full level again
+            self._volume_note = None
             self._drop_stream()
 
     def _default_send(self) -> SendFn:
