@@ -25,6 +25,20 @@ ProtectKernelModules=yes
 ProtectClock=yes
 RestrictSUIDSGID=yes
 LockPersonality=yes
+# What root may still do (a bug reachable from the network gets no more than this): raw HCI sockets (RSSI, link policy,
+# rfkill), SCHED_FIFO / nice / fast cores, mknod of a missing /dev/hidrawN, git pull as the repository owner (setuid /
+# setgid, killing it on a timeout), and writing state files in a repository folder that root does not own.
+CapabilityBoundingSet=CAP_NET_RAW CAP_NET_ADMIN CAP_SYS_NICE CAP_MKNOD CAP_SETUID CAP_SETGID CAP_KILL CAP_DAC_OVERRIDE CAP_DAC_READ_SEARCH CAP_FOWNER
+# UDP to the PC, D-Bus (BlueZ), netlink (ip, name lookups), Bluetooth (HCI)
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6 AF_NETLINK AF_BLUETOOTH
+RestrictNamespaces=yes
+ProtectControlGroups=yes
+ProtectKernelLogs=yes
+ProtectHostname=yes
+SystemCallArchitectures=native
+SystemCallFilter=~@mount @module @reboot @swap @obsolete @cpu-emulation @debug @raw-io
+# Left out on purpose: ProtectKernelTunables (the lightbar and rfkill are written in /sys), PrivateDevices (hidraw, evdev,
+# /dev/cpu_dma_latency), RestrictRealtime (SCHED_FIFO), MemoryDenyWriteExecute (ctypes callbacks)
 
 [Install]
 WantedBy=multi-user.target
