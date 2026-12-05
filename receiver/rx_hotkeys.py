@@ -13,7 +13,6 @@ ps_modifier = False disables all of it (PS then goes to the game at once).
 """
 from __future__ import annotations
 
-import os
 import threading
 from collections.abc import Callable
 from typing import Any, Final
@@ -28,6 +27,7 @@ from rx_config import C
 from rx_timers import run_detached, start_timer
 
 SHARE_BIT: Final = BIT[314]
+STEAM_BP: Final = "steam://open/bigpicture"
 TAP_S: Final = 0.08                 # length of the PS pulse sent to the game after a short press
 SENS_STEP: Final = 1.15
 SENS_MIN: Final = 0.05
@@ -207,7 +207,7 @@ def _hold(i: int, gen: int) -> None:
         W.send_keys(W.VK_LWIN, W.VK_G)
     elif C.PS_HOLD_ACTION == "bigpicture":
         try:
-            os.startfile("steam://open/bigpicture")
+            W.open_as_user(STEAM_BP)
         except OSError as e:
             print(f"Big Picture: cannot start Steam ({e})")
     print(f"Controller {i}: PS hold -> {C.PS_HOLD_ACTION}")

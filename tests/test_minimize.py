@@ -68,12 +68,12 @@ fg[0] = 1; MZ.toggle(0, "receiver"); fg[0] = 4
 check(MZ.toggle(0, "receiver") == "minimized" and MZ._game == 4, "another game in front is minimised (replaces the remembered one)")
 fg[0] = 3; MZ.toggle(0, "receiver")
 calls_bp = []
-MZ.os.startfile = lambda url: calls_bp.append(url)
+MZ.W.open_as_user = lambda url: calls_bp.append(url)
 fg[0] = 1
 check(MZ.toggle(0, "steam") == "minimized" and calls_bp == [MZ.STEAM_BP] and WIN[1][1], "target Steam: Big Picture opened, game minimised")
 def no_steam(url):
     raise OSError("no handler")
-MZ.os.startfile = no_steam
+MZ.W.open_as_user = no_steam
 fg[0] = 3; MZ.toggle(0, "receiver"); fg[0] = 1; log.clear()
 check(MZ.toggle(0, "steam") == "minimized" and ("front", 2) in log, "no Steam -> the desktop instead")
 ok("toggle")

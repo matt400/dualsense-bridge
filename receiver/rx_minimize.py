@@ -19,7 +19,6 @@ worker thread, one at a time (a press during a running switch is dropped).
 """
 from __future__ import annotations
 
-import os
 import threading
 import time
 from collections.abc import Callable
@@ -147,7 +146,7 @@ def _minimize(game: int, target: str) -> None:
     """Hand the foreground to the target, then make sure the game window is minimised."""
     if target == "steam":
         try:
-            os.startfile(STEAM_BP)                  # Windows only; Steam takes the foreground itself
+            W.open_as_user(STEAM_BP)                # never as administrator; Steam takes the foreground itself
         except OSError as e:                        # no Steam / no steam:// handler -> the desktop
             print(f"Minimize: cannot open Steam Big Picture ({e!r}) - desktop instead")
             W.force_foreground(W.shell_window())

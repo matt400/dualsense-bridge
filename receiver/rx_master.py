@@ -2,7 +2,8 @@
 
 The master is the pad with the identifier rx_settings.cur.master.pad (a MAC, the same key as the profile in remap.json), so it
 stays the master regardless of the slot and the connection order. It is set in the window (the crown on the pad card,
-Settings -> Master) or on the pad: PS + R3 held for CLAIM_S seconds (claim_hold; the pad flashes gold).
+Settings -> Master) or on the pad: PS + R3 held for CLAIM_S seconds (claim_hold; the pad flashes gold) - only while the
+master is not connected (may_claim).
 
   allowed(i, feature)  whether pad i may use a feature from MASTER_FEATURES (console mode, PS, shortcuts...);
                        a feature that is not restricted, or no master in the settings = anyone may;
@@ -38,6 +39,7 @@ from rx_timers import run_detached, start_timer
 MOD: Final = "ps"             # the master action modifier
 CLAIM_BUTTON: Final = "r3"    # PS + R3 held CLAIM_S = this pad becomes the master
 CLAIM_S: Final = 3.0
+CLAIM_LABEL: Final = "Przejęcie mastera (PS + R3)"   # i18n key: the claim in denial messages
 HOLD_S: Final = 1.2           # this long PS + button has to be held for "dangerous" actions (close game, sleep, shut down)
 # programs that "close game" does not close (desktop, Steam, this receiver)
 NO_CLOSE: Final = frozenset({"explorer.exe", "steam.exe", "steamwebhelper.exe", "python.exe", "pythonw.exe",
@@ -99,9 +101,10 @@ def is_master(i: int) -> bool:
 
 
 # Without an HMAC key anyone on the network can send pad packets, so everything that reaches beyond the game is off
-# (fail-closed): the mouse (also on the UAC prompt), system actions and shortcuts, the console mode, and the game's sound and
-# HD haptics sent to the sender address (which an unsigned packet can take over). What only shapes the game input stays - PS
-# in the game, the trigger effects, the remap profile switch: before pairing the pads still play.
+# (fail-closed): the mouse - touchpad and gyro (also on the UAC prompt), system actions and shortcuts, taking the master
+# over (may_claim), the console mode, and the game's sound and HD haptics sent to the sender address (which an unsigned
+# packet can take over). What only shapes the game input stays - PS in the game, the trigger effects, the remap profile
+# switch: before pairing the pads still play.
 KEY_FEATURES: Final = frozenset(rx_settings.MASTER_FEATURES) - {"ps_game", "triggers", "profile"}
 
 
@@ -132,19 +135,41 @@ def check(i: int, feature: str) -> bool:
     """
     if allowed(i, feature):
         return True
-    no_key = feature in KEY_FEATURES and keyless()
-    print(f"Controller {i}: {feature} - " + ("needs pairing with the sender (no HMAC key)" if no_key
-                                             else "only the master pad can do that"))
+    label = _(rx_settings.MASTER_FEATURES.get(feature, (feature,))[0])
+    _deny(i, feature, label, no_key=feature in KEY_FEATURES and keyless())
+    return False
+
+
+def _deny(i: int, key: str, label: str, no_key: bool) -> None:
+    """Tell pad i it may not do `label`: a red blink, the console, and the window log at most every DENIED_LOG_GAP_S."""
+    print(f"Controller {i}: {key} - " + ("needs pairing with the sender (no HMAC key)" if no_key
+                                         else "only the master pad can do that"))
     now = time.monotonic()
-    if now - _denied_at.get((i, feature), -DENIED_LOG_GAP_S) >= DENIED_LOG_GAP_S:
-        _denied_at[i, feature] = now
-        label = _(rx_settings.MASTER_FEATURES.get(feature, (feature,))[0])
+    if now - _denied_at.get((i, key), -DENIED_LOG_GAP_S) >= DENIED_LOG_GAP_S:
+        _denied_at[i, key] = now
         if no_key:
             ev.warn(_("{pad}: {feature} - wymaga sparowania z nadajnikiem").format(pad=ev.pad_name(i), feature=label))
         else:
             ev.warn(_("{pad}: {feature} - tylko pad master (Ustawienia → Master)").format(pad=ev.pad_name(i), feature=label))
     F.pulse(i, "denied")
-    return False
+
+
+def may_claim(i: int) -> bool:
+    """Tell whether pad i may take the master over with PS + R3 now (a denial blinks red and is logged like check()).
+
+    Never without an HMAC key: anyone on the network could send a made-up pad id and that hold, and the master is saved in
+    settings.json, so it would outlast the pairing. Not while another master is connected either: the master exists so
+    that other pads (children) cannot do everything, so a pad may take it only when the master is away (lost, flat).
+    The master itself may (a gold flash confirms it is the master).
+    """
+    if keyless():
+        _deny(i, "claim", _(CLAIM_LABEL), no_key=True)
+        return False
+    ms = master_slot()
+    if ms is not None and ms != i:      # the master is playing: only it hands the crown over (window, crown, its own PS + R3)
+        _deny(i, "claim", _(CLAIM_LABEL), no_key=False)
+        return False
+    return True
 
 
 def mouse_follows_master(force: bool = False) -> None:
@@ -229,7 +254,8 @@ def _pressed_with_ps(i: int, h: Slot, b: str) -> None:
     """A button newly pressed while PS is held: start the master claim, a dangerous action's hold timer, or run the action."""
     if b == CLAIM_BUTTON and rx_settings.cur.master.claim_hold:
         _consume(i, h, b)
-        _timer(h, CLAIM_S, _claim, i, h.gen, b)
+        if may_claim(i):
+            _timer(h, CLAIM_S, _claim, i, h.gen, b)
         return
     action = _action_for(b)
     if action is None:
@@ -286,6 +312,8 @@ def _claim(i: int, gen: int, button: str) -> None:
     if h.gen != gen or h.combo != button or not h.mod or not rx_settings.cur.master.claim_hold:
         return
     h.combo = None
+    if not may_claim(i):
+        return
     ok, msg = set_master(i)
     if not ok:
         print(f"Controller {i}: master not saved: {msg}")
