@@ -91,7 +91,7 @@ def _master() -> Group:
     items: list[Shortcut] = []
     if m.claim_hold:
         items.append(Shortcut(("ps", "+", rx_master.CLAIM_BUTTON, _s(rx_master.CLAIM_S)),
-                              _("Ten pad zostaje masterem (mignie na złoto)")))
+                              _("Ten pad zostaje masterem, gdy master nie jest połączony (mignie na złoto)")))
     for action, button in m.actions.items():
         if button:
             text, hold = rx_settings.MASTER_ACTIONS[action]

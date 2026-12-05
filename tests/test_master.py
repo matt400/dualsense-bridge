@@ -145,9 +145,18 @@ pulses.clear()
 state(1, mask=BIT[PS]); state(1, mask=BIT[PS] | BIT[R3]); time.sleep(0.1); state(1)
 time.sleep(0.2)
 check(rx_settings.cur.master.pad == A, "a short PS + R3 does not take over")
+S.alive[0] = True
+state(1, mask=BIT[PS]); state(1, mask=BIT[PS] | BIT[R3]); time.sleep(0.3)
+check(rx_settings.cur.master.pad == A and (1, "denied") in pulses, "master A connected: PS + R3 on pad B is refused (red blink)")
+check(not S.states[1].mask & BIT[R3], "a refused claim: R3 still does not reach the game")
+state(1); pulses.clear()
+state(0, mask=BIT[PS]); state(0, mask=BIT[PS] | BIT[R3])
+check(wait_for(lambda: (0, "master") in pulses) and rx_settings.cur.master.pad == A, "the master's own PS + R3: a gold flash, no change")
+state(0); pulses.clear()
+S.alive[0] = False; S.want[0].clear()            # master A is away (lost, flat battery)
 state(1, mask=BIT[PS]); state(1, mask=BIT[PS] | BIT[R3])
 check(not S.states[1].mask & BIT[R3], "R3 from the combo does not reach the game")
-check(wait_for(lambda: rx_settings.cur.master.pad == B), "PS + R3 held CLAIM_S -> pad B is the master")
+check(wait_for(lambda: rx_settings.cur.master.pad == B), "master offline: PS + R3 held CLAIM_S -> pad B is the master")
 state(1)
 def _saved_master():
     try:
@@ -162,7 +171,7 @@ state(0, mask=BIT[PS]); state(0, mask=BIT[PS] | BIT[R3])
 check(S.states[0].mask & BIT[R3], "claim_hold off -> R3 is a plain button")
 time.sleep(0.35); state(0)
 check(rx_settings.cur.master.pad == B, "claim_hold off -> holding does nothing")
-ok("master takeover: PS + R3, save, can be disabled")
+ok("master takeover: PS + R3 only while the master is away, save, can be disabled")
 
 # ---------- mouse: click stabilization ----------
 rx_settings.apply(Settings(MouseConfig(sens=1.0, click_freeze_ms=100, click_rewind_ms=80, drag_threshold=30), MasterConfig()))
