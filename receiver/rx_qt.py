@@ -59,7 +59,7 @@ from rx_qt_test import TestPanel
 from rx_qt_update import UpdateFlow
 from rx_qt_tv import PadNav
 from rx_qt_widgets import (PREVIEW_GAP, BatteryPill, ConfirmButton, ProgressRing, Segmented, button, icon_button,
-                           label)
+                           label, plain_tip)
 
 LIVE_MS, SLOW_MS, APPLY_MS = 33, 400, 150
 NOTE_S = 6.0           # for this many seconds a message (e.g. "Saved") covers the profile status
@@ -251,7 +251,7 @@ class MainWindow(UpdateFlow, ScreenPlacement):
         title.setObjectName("title")
         commit, ts, subject = rx_update.version()
         self.version_lbl = label(_("wersja {v}").format(v=rx_update.describe(commit, ts)), "small")
-        self.version_lbl.setToolTip(_("Ostatnia zmiana: {s}").format(s=subject) if subject else
+        self.version_lbl.setToolTip(plain_tip(_("Ostatnia zmiana: {s}").format(s=subject)) if subject else
                                     _("Wersja nieznana - folder nie jest klonem git"))
         self.sender = BatteryPill(lambda: not rx_games.in_game())     # no wave animation while a game is in the foreground
         lay.addWidget(title)
@@ -727,7 +727,7 @@ class MainWindow(UpdateFlow, ScreenPlacement):
         else:
             self.sender.set_battery(None)
         self.sender.setText(text)
-        self.sender.setToolTip((_("Adres nadajnika: {ip}").format(ip=src) + "\n" if src else "") + tip)
+        self.sender.setToolTip(plain_tip((_("Adres nadajnika: {ip}").format(ip=src) + "\n" if src else "") + tip))
         set_prop(self.sender, "level", "warn" if stale else "ok")
 
     def restart(self, admin: bool = False) -> None:

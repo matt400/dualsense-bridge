@@ -128,6 +128,13 @@ Parowanie z okna działa tylko dla padów do gier; tylko pady dostają flagę �
 się samo). Po parowaniu adapter przestaje przyjmować parowanie. Urządzenie wciąż może udawać pada - paruj tylko,
 patrząc na listę.
 
+## Tekst z sieci w oknie
+
+Nazwy i komunikaty spoza receivera - nazwy urządzeń i adapterów Bluetooth, błąd aktualizacji nadajnika, opis commita -
+okno pokazuje jako zwykły tekst, także w podpowiedziach. HTML w nich widać dosłownie, więc nazwa nie narysuje fałszywych
+elementów okna ani nie każe receiverowi otworzyć pliku czy udziału sieciowego (w Windows wysłałoby to skrót Twojego
+hasła temu, kto udostępnia ten udział).
+
 ## Zgłaszanie problemu
 
 Załóż zgłoszenie (issue) na GitHubie. Coś, co nie powinno być publiczne: prywatne zgłoszenie podatności na GitHubie

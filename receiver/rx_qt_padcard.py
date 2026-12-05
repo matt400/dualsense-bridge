@@ -21,7 +21,7 @@ from rx_i18n import _
 from rx_qt_diag import age_text
 from rx_qt_icons import icon, pixmap
 from rx_qt_style import DIM, LEVEL, SEGMENT, px, set_prop
-from rx_qt_widgets import BatteryBar, ConfirmButton, SegmentBar, icon_button, icon_label, label
+from rx_qt_widgets import BatteryBar, ConfirmButton, SegmentBar, icon_button, icon_label, label, plain_tip
 
 
 def n_changes(n: int) -> str:
@@ -314,7 +314,7 @@ class PadCard(QFrame):
             note_tip = _("{why}\nPad spróbuje ponownie przy następnym połączeniu.").format(why=no_vpad)
         problem = alive and note_level in ("bad", "warn")
         self.warn.setText("⚠  " + note if problem else "")
-        self.warn.setToolTip(note_tip)
+        self.warn.setToolTip(plain_tip(note_tip))      # may hold the HIDMaestro / .NET error text
         self.warn.setVisible(problem)
         set_prop(self.warn, "level", note_level)
         self.rumble.setToolTip(_("Test wibracji") + " - " + (text if text else _("Krótka wibracja i mignięcie lightbara - "

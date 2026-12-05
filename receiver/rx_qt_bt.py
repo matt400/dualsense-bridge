@@ -8,7 +8,6 @@ only over the panel's elements, ✕ clicks, ○ closes and the focus returns to 
 Device rows are persistent (key = MAC) and updated in place - the pad focus does not jump on the refresh every
 REFRESH_MS. The list order is set by the sender (connected, paired, pads, name - without RSSI, which would reshuffle it).
 """
-import html
 import time
 from collections.abc import Callable
 from functools import cache
@@ -25,7 +24,7 @@ from rx_i18n import _
 from rx_qt_drawer import SideDrawer
 from rx_qt_icons import pixmap
 from rx_qt_style import ACCENT, BAD, LINE, MUTED, OK, WARN, px, set_prop
-from rx_qt_widgets import ConfirmButton, Segmented, button, icon_button, icon_label, label
+from rx_qt_widgets import ConfirmButton, Segmented, button, icon_button, icon_label, label, plain_tip
 
 REFRESH_MS = 250
 DOT = {"ok": OK, "scan": ACCENT, "warn": WARN, "bad": BAD, "": MUTED}
@@ -75,7 +74,7 @@ class ElidedLabel(QLabel):
         """Set the full text (kept for re-eliding on resize); the tooltip holds it escaped."""
         if text != self.full:
             self.full = text
-            self.setToolTip(f"<qt>{html.escape(text)}</qt>" if text else "")   # a tooltip also interprets HTML
+            self.setToolTip(plain_tip(text))      # a tooltip guesses HTML by itself
             self._elide()
 
     def resizeEvent(self, e: QResizeEvent) -> None:
@@ -478,5 +477,6 @@ def indicator_button(on_click: Callable[[], None]) -> tuple[QPushButton, Callabl
         if (level, text) != last:
             last = (level, text)
             btn.setIcon(status_icon(level))
-            btn.setToolTip(text + "\n" + _("Kliknij: skanowanie, parowanie i łączenie padów z nadajnikiem"))
+            # the text has the controller name the sender reported (anyone on the network without a key)
+            btn.setToolTip(plain_tip(text + "\n" + _("Kliknij: skanowanie, parowanie i łączenie padów z nadajnikiem")))
     return btn, refresh
