@@ -372,6 +372,8 @@ def main() -> None:
     import rx_security
     rx_security.protect_elevated()     # before pythonnet, ssl or git: they read the environment when they load
     rx_config.init()
+    import rx_keyfile
+    rx_keyfile.secure(C.PAIR_FILE)     # a key file from before (plain, the folder's permissions): encrypted, administrators only
     sys.setswitchinterval(0.001)   # the default 5 ms is how long the network thread may wait while another one holds the GIL
 
     import rx_winapi

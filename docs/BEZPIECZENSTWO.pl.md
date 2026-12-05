@@ -33,7 +33,8 @@ teraz** je zaczyna.
 2. Na dowolnym padzie przytrzymaj **Create + Options**, aż mrugnie na niebiesko, potem wciśnij te sześć przycisków po
    kolei. Po udanym parowaniu pad mrugnie na zielono, po złym przycisku na czerwono (zacznij od nowa).
 3. Obie strony używają teraz tego samego klucza, zapisanego w `paired.json` obok każdego programu (w nadajniku z prawami
-   0600). Nic nie trzeba uruchamiać ponownie.
+   0600, na Windows zaszyfrowany i do odczytu tylko dla administratorów - zob. [Pliki i uprawnienia](#pliki-i-uprawnienia)).
+   Nic nie trzeba uruchamiać ponownie.
 
 Jak to działa: receiver i nadajnik uzgadniają klucz wymianą Diffiego-Hellmana (grupa 2048-bitowa, RFC 3526), której
 podsłuch w sieci nie zamieni w klucz. Ktoś, kto odpowie zamiast którejś strony, dostaje inny klucz z każdą z nich, a
@@ -71,6 +72,14 @@ wersji nie jest już używany i można go usunąć.
 
 ## Pliki i uprawnienia
 
+- **Klucz z parowania (`paired.json`).** Na Windows receiver zapisuje go z własnymi uprawnieniami, nie folderu: otworzyć
+  go mogą tylko SYSTEM i Administratorzy, więc program uruchomiony bez podniesionych uprawnień nie odczyta klucza i nie
+  podszyje się pod nadajnik. Klucz w środku jest zaszyfrowany DPAPI dla tego komputera, więc kopia pliku (backup,
+  synchronizowany folder) jest bezużyteczna gdzie indziej. Plik zapisany przez starszą wersję albo taki, który stracił te
+  uprawnienia (**Zabezpiecz folder** je resetuje), receiver przepisuje tak przy starcie jako administrator - bez
+  ponownego parowania. Receiver uruchomiony bez uprawnień administratora dalej zapisuje i używa klucza, a Ustawienia →
+  Bezpieczeństwo zgłaszają, że plik jest czytelny. Nie dotyczy to klucza wpisanego ręcznie w `receiver.toml`: ten plik
+  ma uprawnienia folderu.
 - **Folder receivera.** Receiver (i zadanie autostartu z najwyższymi uprawnieniami) uruchamia kod ze swojego folderu
   jako administrator. Jeśli folder należy do Twojego zwykłego konta, każdy uruchomiony przez Ciebie program może ten kod
   zmienić. Ustawienia → Bezpieczeństwo → **Zabezpiecz folder** oddaje folder Administratorom (zwykli użytkownicy

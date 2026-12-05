@@ -1,16 +1,17 @@
 """Receiver: security settings check - warnings in the log at startup and the Settings -> Security card.
 
   code_exposed() an elevated receiver whose code (or .git) a regular user can change - the updater refuses git then
-  issues()       list of problems (Issue): no HMAC key, DSU server reachable from the network, receiver or Python folder
-                 or an own HIDMaestro.Core.dll (Settings -> Pads) writable without administrator rights (the receiver runs
-                 as administrator - an ordinary program could replace code that the autostart task launches with the
-                 highest privileges)
+  issues()       list of problems (Issue): no HMAC key, the paired key file readable without elevation (rx_keyfile), DSU
+                 server reachable from the network, receiver or Python folder or an own HIDMaestro.Core.dll (Settings ->
+                 Pads) writable without administrator rights (the receiver runs as administrator - an ordinary program
+                 could replace code that the autostart task launches with the highest privileges)
   log_issues()   warnings in the event log (receiver startup)
   clean_environment()  drop the variables of the user's environment that make an administrator process load or run code
                  chosen by the user (git / pip / .NET / OpenSSL settings) - called once at startup when elevated
   harden()       make the receiver folder - and, in a git checkout, the whole repository with its .git - writable by
-                 administrators only (rx_winapi.harden_dir). The updater runs git as administrator in the repository root:
-                 a user-writable .git (hooks, config) would be code that runs as administrator at the next fetch.
+                 administrators only (rx_winapi.harden_dir), then protect the paired key file again (the reset gave it
+                 the folder's permissions). The updater runs git as administrator in the repository root: a
+                 user-writable .git (hooks, config) would be code that runs as administrator at the next fetch.
 
 Details and recommendations: docs/SECURITY.md.
 """
@@ -23,6 +24,7 @@ from dataclasses import dataclass
 from types import ModuleType
 from typing import Final
 
+import rx_keyfile
 from rx_config import HERE, C
 from rx_i18n import _
 
@@ -46,7 +48,7 @@ SAFE_ENV: Final = {"GIT_CONFIG_GLOBAL": "/dev/null", "GIT_SSH_COMMAND": "ssh -F 
 class Issue:
     """One security problem: a stable code for tests and the log, and the text shown in the window."""
 
-    code: str        # key / dsu / folder / python
+    code: str        # key / keyfile / dsu / folder / python / dll / flags
     text: str        # user-facing description (translated)
 
 
@@ -128,6 +130,10 @@ def issues() -> list[Issue]:
                                   "i przyciski padów. Ustaw dsu_bind = \"127.0.0.1\", jeśli emulator działa na tym "
                                   "komputerze.")))
     w = _winapi()
+    if w is not None and rx_keyfile.exposed(C.PAIR_FILE) is True:     # not elevated too: that is when it stays readable
+        out.append(Issue("keyfile", _("Plik klucza parowania ({file}) mogą odczytać programy uruchomione bez uprawnień "
+                                      "administratora: każdy z nich mógłby podszyć się pod nadajnik. Uruchom receiver jako "
+                                      "administrator - zabezpieczy plik przy starcie.").format(file=C.PAIR_FILE)))
     if w is not None and w.is_admin():
         if code_exposed():
             out.append(Issue("folder", _("Folder receivera może zmienić zwykły użytkownik (jest jego właścicielem albo ma "
@@ -200,6 +206,7 @@ def harden() -> tuple[bool, str]:
     ok, err = w.harden_dir(target)
     if ok:
         print(f"Security: {target} is now writable only by administrators")
+        rx_keyfile.secure(C.PAIR_FILE)          # icacls /reset gave the key file the folder's permissions (Users: read)
         return True, _("Folder zabezpieczony - zapis tylko dla administratorów")
     print(f"Security: hardening {target} failed: {err}")
     return False, _("Nie udało się zabezpieczyć folderu: {err}").format(err=err)

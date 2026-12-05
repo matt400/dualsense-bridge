@@ -32,7 +32,8 @@ idx = NO_PAD, sequence number); the bodies:
                                switches when it arrives.
   cancel (op 4) "8s"           PC -> sender: the window closed the pairing.
 
-  load_key() / save_key()   the paired key file (paired.json, 0600) - used only when no key is configured
+  load_key() / save_key()   the paired key file (paired.json, 0600) - used only when no key is configured; on Windows the
+                  receiver stores it through rx_keyfile (DPAPI + a file only administrators can read)
   commitment()    the hash the hello carries (checked by the sender when the reveal arrives)
   derive()        the key text and the button sequence from the DH secret and the transcript
   Party           one side of the exchange: private exponent, public value, shared secret
@@ -48,7 +49,7 @@ import secrets
 import struct
 import time
 from dataclasses import dataclass
-from typing import Any, Final
+from typing import Any, Final, TypeGuard
 
 from fileio import read_json_object, write_json
 from proto import HDR, HEADER_LEN, NO_PAD, SEQ_MASK, VER_SHIFT, WIRE_TYPE_MASK
@@ -256,6 +257,11 @@ _KEY_RE: Final = re.compile(r"[A-Za-z0-9_-]{43}")      # 32 bytes in URL-safe ba
 KEY_FILE_MODE: Final = 0o600
 
 
+def valid_key(key: object) -> TypeGuard[str]:
+    """Tell whether a value read from a key file is a key that derive() could have made."""
+    return isinstance(key, str) and _KEY_RE.fullmatch(key) is not None
+
+
 def load_key(path: str) -> str:
     """Return the paired key from ``path``, or "" when there is no file, pairing is off (path "") or the file is unusable."""
     if not path:
@@ -267,7 +273,7 @@ def load_key(path: str) -> str:
     except (OSError, ValueError) as e:
         print(f"Paired key {path} unreadable ({e}) - running without it; pair again from the receiver window")
         return ""
-    if not isinstance(key, str) or not _KEY_RE.fullmatch(key):
+    if not valid_key(key):
         print(f"Paired key {path} has no valid key - running without it; pair again from the receiver window")
         return ""
     return key
