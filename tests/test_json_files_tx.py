@@ -1,6 +1,7 @@
 """Sender + common: the settings / state JSON files are read through fileio.read_json_object.
   - a file whose top level is not an object is refused with a ValueError (not an AttributeError from .get)
-  - one malformed entry in gyro_cal.json / slots.json drops that entry only, the rest of the file still loads
+  - one malformed entry in gyro_cal.json / slots.json drops that entry only, the rest of the file still loads (NaN /
+    Infinity / a bias beyond int16 count as malformed)
 python3 tests/test_json_files_tx.py sender"""
 import json, os, sys, tempfile
 sys.path.insert(0, sys.argv[1])
@@ -36,10 +37,17 @@ raises(FileNotFoundError, lambda: fileio.read_json_object(os.path.join(TMP, "mis
 C.GYRO_CAL_FILE = put("gyro_cal.json", {"AA:BB:CC:DD:EE:01": {"bias": [1, 2, 3], "t": 5},
                                         "aa:bb:cc:dd:ee:02": {"bias": [1, 2]},
                                         "aa:bb:cc:dd:ee:03": "junk",
-                                        "aa:bb:cc:dd:ee:04": {"bias": [1, "x", 3]}})
+                                        "aa:bb:cc:dd:ee:04": {"bias": [1, "x", 3]},
+                                        # NaN / Infinity are valid in Python's JSON: they broke the motion stream of the pad
+                                        "aa:bb:cc:dd:ee:05": {"bias": [float("nan"), 0, 0]},
+                                        "aa:bb:cc:dd:ee:06": {"bias": [0, float("inf"), 0]},
+                                        "aa:bb:cc:dd:ee:07": {"bias": [0, 0, 1e9]},
+                                        "aa:bb:cc:dd:ee:08": {"bias": [0, 0, 0], "t": 1e400}})
 calib._saved = None
 check(calib.stored("aa:bb:cc:dd:ee:01") == {"bias": [1.0, 2.0, 3.0], "t": 5}, "gyro_cal.json: the good entry loads")
 check(all(calib.stored(f"aa:bb:cc:dd:ee:0{n}") is None for n in (2, 3, 4)), "gyro_cal.json: malformed entries are skipped")
+check(all(calib.stored(f"aa:bb:cc:dd:ee:0{n}") is None for n in (5, 6, 7, 8)),
+      "gyro_cal.json: NaN, infinite or out-of-range values are skipped")
 C.GYRO_CAL_FILE = put("gyro_cal2.json", [1, 2, 3])
 calib._saved = None
 check(calib.stored("aa:bb:cc:dd:ee:01") is None, "gyro_cal.json that is not an object: nothing loaded, no exception")
