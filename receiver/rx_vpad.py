@@ -63,8 +63,12 @@ class Out:
         """Send the freshest state to the virtual pad of slot idx (call under self.lock); ends the change latency measurement.
 
         The state is the one of the physical pad that feeds this virtual pad: its own, or the partner's while the players
-        are swapped (rx_swap).
+        are swapped (rx_swap). Nothing is sent once the slot released this Out (_release_slot): a push() that took it just
+        before would otherwise build a report into the buffer of a pad that is being closed.
         """
+        pad = self.pad
+        if pad is None:
+            return
         src = rx_swap.route(idx)
         with S.lock:
             s = S.states[src]
@@ -72,7 +76,7 @@ class Out:
             lat, s.lat = s.lat, None
             blat, s.blat = s.blat, None
         self.counter += 1
-        self.pad.submit()
+        pad.submit()
         self.last = time.perf_counter()
         if lat is not None or blat is not None:
             done = time.perf_counter_ns()

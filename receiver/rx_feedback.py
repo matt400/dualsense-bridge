@@ -147,11 +147,8 @@ def game(i: int, large: int | None = None, small: int | None = None, rgb: Sequen
         changed = _merge_leds(f, leds) or changed
     if trig is not None and any(t is not None for t in trig):
         changed = _merge_trig(f, trig) or changed
-    if large is not None:
-        motors = (int(large), int(small or 0))
-        changed = changed or (f.large, f.small) != motors
-        f.large, f.small = motors
-        f.note_motors(time.monotonic())       # refresh only: _wait_time derives the expiry deadline from it
+    if large is not None:                     # the motors with their time (_wait_time derives the expiry deadline from it)
+        changed = f.drive(int(large), int(small or 0), time.monotonic()) or changed
     elif rgb is not None or trig is not None:
         f.t_other = time.monotonic()        # a game report without motors (GAME_RUMBLE_GAP_S)
         changed = changed or f.rumbling   # rumble running: the gap timer must be re-evaluated
@@ -341,9 +338,7 @@ def _tick_pad(i: int, now: float, send: SendFeedback, send_trig: SendTriggers | 
         _note_game_color(i)
     if fb[i].trig_note:
         _note_game_triggers(i)
-    f = fb[i]
-    if why := f.rumble_expired(now):
-        f.stop_rumble()
+    if why := fb[i].expire(now):
         print(f"Controller {i}: {why} - rumble stopped")
     if (p := pulses[i]) is not None and now >= p[0]:
         pulses[i] = None                # before the hold check: an ended pulse left in place makes _wait_time return 0 (a busy loop)

@@ -7,12 +7,14 @@ stopped driving expires). No imports from the rest of the receiver: rx_feedback 
 
 Threads: the virtual pad backend's output thread writes a FeedbackState (rx_feedback.game), the feedback thread reads it.
 Every compound value (the colour, trig, leds) is replaced as a whole, never changed in place, so a reader sees a consistent one.
+The motors are the exception: the game sets them (``drive``) while the feedback thread stops a rumble the game stopped driving
+(``expire``), and both read and write the motors and their time - so those two run under the state's own lock.
 """
 from __future__ import annotations
 
 import threading
 from collections.abc import Callable, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from typing import Any, Final, TypeAlias
 
 Trig: TypeAlias = tuple[bytes | None, bytes | None]   # the game's trigger effects (L2, R2); None = not set
@@ -81,12 +83,14 @@ class FeedbackState:
     trig_owner: str | None = None
     trig_note: bool = False
     leds: Leds = NO_LEDS
+    _lock: threading.Lock = field(default_factory=threading.Lock, init=False, repr=False)
 
     def clear(self) -> None:
         """Forget everything the game set (a new / removed virtual pad in the slot)."""
-        self.small = self.large = 0
+        with self._lock:
+            self.small = self.large = 0
+            self.t = self.dt = self.t_other = 0.0
         self.seen = self.has_rgb = self.note = self.trig_note = False
-        self.t = self.dt = self.t_other = 0.0
         self.trig, self.trig_owner, self.leds = NO_GAME_TRIG, None, NO_LEDS
 
     @property
@@ -94,11 +98,36 @@ class FeedbackState:
         """Whether the game's motors are on."""
         return bool(self.large or self.small)
 
+    def drive(self, large: int, small: int, now: float) -> bool:
+        """Take a motor report from the game at ``now``; True when the motors differ from the stored ones.
+
+        The motors and their time change together under the lock: a feedback thread that checked the expiry between the two
+        would see the new motors with the old time and stop a rumble that has just started (a game that sends the motors only
+        on a change would then stay silent).
+        """
+        with self._lock:
+            changed = (self.large, self.small) != (large, small)
+            self.note_motors(now)
+            self.large, self.small = large, small
+        return changed
+
     def stop_rumble(self) -> bool:
         """Set the game's motors to 0; True when they were on."""
-        was = self.rumbling
-        self.large = self.small = 0
+        with self._lock:
+            was = self.rumbling
+            self.large = self.small = 0
         return was
+
+    def expire(self, now: float) -> str | None:
+        """Stop a game rumble the game stopped driving (rumble_expired); -> the reason for the log, or None when it still runs.
+
+        The check and the stop are one step under the lock, so a motor report that arrives meanwhile is never zeroed.
+        """
+        with self._lock:
+            why = self.rumble_expired(now)
+            if why:
+                self.large = self.small = 0
+        return why
 
     def note_motors(self, now: float) -> None:
         """Record a motor report from the game at ``now`` and learn how often the game sends them.

@@ -251,6 +251,7 @@ class PacedStream:
         self._quiet = 0                             # consecutive silent units while active
         self._noted: set[str] = set()               # event log notes written since the pad was created
         self._thread: threading.Thread | None = None
+        self._start_lock = threading.Lock()         # ensure_thread runs on the slot thread and on the window's (test buttons)
         self.sent = self.dropped = self.overruns = 0
 
     def _default_send(self) -> SendFn:
@@ -274,9 +275,13 @@ class PacedStream:
         self._wake.set()
 
     def ensure_thread(self) -> None:
-        """Start the link's thread (once; the thread sleeps while nothing plays)."""
-        if self._thread is None or not self._thread.is_alive():
-            self._thread = S.start_thread(f"{self.KIND}{self.idx}", self.run)
+        """Start the link's thread (once; the thread sleeps while nothing plays).
+
+        Under a lock: a test tone asked for while the slot thread creates the composite pad must not start a second thread.
+        """
+        with self._start_lock:
+            if self._thread is None or not self._thread.is_alive():
+                self._thread = S.start_thread(f"{self.KIND}{self.idx}", self.run)
 
     def run(self) -> None:
         """The link's thread: step until the receiver stops."""
