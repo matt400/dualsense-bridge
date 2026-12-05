@@ -150,10 +150,16 @@ def placeholders() -> bool:
 
 
 def _wait_lower(idx: int, timeout: float) -> bool | None:
-    """Wait until every lower slot has its physical pad; -> True = they do, False = timeout, None = the pad left / stop."""
+    """Wait until every lower slot has its physical pad; -> True = they do, False = timeout, None = not needed any more / stop.
+
+    The slot may be a placeholder itself (no pad of its own, a higher slot waits for it): it waits like a real pad does, and
+    only a slot that is no longer needed() gives up. Checking for its own pad here made every placeholder above slot 0 give
+    up at once: with three slots and a pad in slot 2 alone, slot 1 never got its placeholder, and slot 2 waited ORDER_WAIT
+    (10 s) before plugging in as player 2.
+    """
     end = time.monotonic() + timeout
     while time.monotonic() < end:
-        if S.stop.is_set() or not S.want[idx].is_set():
+        if S.stop.is_set() or not needed(idx):
             return None
         if all(S.want[j].is_set() or S.plugged[j] for j in range(idx)):
             return True
