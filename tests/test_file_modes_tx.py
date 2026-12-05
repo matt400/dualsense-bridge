@@ -2,6 +2,7 @@
   - fileio.write_file (atomic: temp file + replace) gave the new file the default 0644 - sender.toml (0600, set by
     install-service.sh) became readable by every user after the first config migration, and so did sender.toml.bak
   - a warning in the log when sender.toml holds a key but other users can read it (installs hit by the bug above)
+  - sender.toml.bak was opened with open() (follows a link): a link planted there made root write the config elsewhere
 python3 tests/test_file_modes_tx.py sender"""
 import contextlib, io, os, stat, sys, tempfile
 sys.path.insert(0, sys.argv[1])
@@ -44,6 +45,24 @@ check(done and "pad_min_dt = 0.001" in open(toml).read(), "the old default was m
 check(mode(toml) == 0o600, f"sender.toml stays 0600 after the migration ({mode(toml):o})")
 check(mode(toml + ".bak") == 0o600 and "SECRETKEY" in open(toml + ".bak").read(),
       f"sender.toml.bak is 0600 too, also when an older wide one existed ({mode(toml + '.bak'):o})")
+
+# ---------- the backup never goes through a planted link (the sender runs as root) ----------
+victim = os.path.join(TMP, "victim")
+with open(victim, "w") as f:
+    f.write("ROOT FILE\n")
+toml2 = os.path.join(TMP, "linked.toml")
+with open(toml2, "w") as f:
+    f.write("pad_min_dt = 0.004\n")
+os.chmod(toml2, 0o600)
+os.symlink(victim, toml2 + ".bak")
+check(sender_migrate.migrate(toml2, log=lambda m: None), "migrated with a link planted as the backup")
+check(open(victim).read() == "ROOT FILE\n", "the file the link names is untouched")
+check(not os.path.islink(toml2 + ".bak") and mode(toml2 + ".bak") == 0o600 and "0.004" in open(toml2 + ".bak").read(),
+      f"the backup is a new 0600 file in place of the link ({mode(toml2 + '.bak'):o})")
+path = os.path.join(TMP, "forced.txt")
+fileio.write_file(path, "a")
+fileio.write_file(path, "b", mode=0o600)
+check(mode(path) == 0o600, f"write_file(mode=) sets the bits also over an existing file ({mode(path):o})")
 
 # ---------- a key in a readable config file is reported ----------
 def start(path):

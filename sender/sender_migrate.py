@@ -77,13 +77,18 @@ def migrate_text(text: str, skip: Collection[str] = ()) -> tuple[str, list[Chang
 def _write_backup(path: str, text: str, mode: int) -> None:
     """Write the backup copy with the permissions of the original (the file may hold the HMAC key).
 
-    ``open(path, "w")`` would create it as 0644. ``mode`` is also set on a backup that already exists: an older run of the
-    sender wrote it world-readable, and O_CREAT does not touch the permissions of an existing file.
+    Through fileio.write_file (a new file, never through a symbolic link): the sender runs as root, and a link planted as
+    sender.toml.bak would otherwise send the copy to any file the link names. ``mode`` is set also when a backup already
+    exists: an older run of the sender wrote it world-readable.
     """
-    fd = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, mode)
-    with os.fdopen(fd, "w", encoding="utf-8") as f:
-        os.fchmod(f.fileno(), mode)           # before the content is written
-        f.write(text)
+    write_file(path, text, mode=mode)
+
+
+def _chown(path: str, st: os.stat_result) -> None:
+    """Give ``path`` the owner of ``st`` (the config), the link itself if it is one: root must not chown another file."""
+    if hasattr(os, "chown"):
+        with contextlib.suppress(OSError):      # a file system without owners (FAT, some mounts): the owner does not matter
+            os.chown(path, st.st_uid, st.st_gid, follow_symlinks=False)
 
 
 def _migrated_keys(path: str) -> set[str]:
@@ -100,10 +105,7 @@ def _remember(path: str, keys: Collection[str], log: Callable[[str], None]) -> N
     """Save the migrated keys next to the config (owner kept like for the config itself); a failure is only logged."""
     try:
         write_file(path + STATE_SUFFIX, json.dumps(sorted(keys)) + "\n")
-        st = os.stat(path)
-        if hasattr(os, "chown"):
-            with contextlib.suppress(OSError):
-                os.chown(path + STATE_SUFFIX, st.st_uid, st.st_gid)
+        _chown(path + STATE_SUFFIX, os.stat(path))
     except OSError as e:
         log(f"Config migration: cannot write {path + STATE_SUFFIX}: {e}")
 
@@ -133,12 +135,8 @@ def migrate(path: str, log: Callable[[str], None] = print) -> list[Change]:
         st = os.stat(path)
         _write_backup(path + ".bak", text, st.st_mode & PERMISSION_BITS)
         write_file(path, new)                       # keeps the permissions of the file it replaces
-        if hasattr(os, "chown"):
-            for p in (path, path + ".bak"):
-                try:
-                    os.chown(p, st.st_uid, st.st_gid)       # root (the service) does not take over the user's file
-                except OSError:
-                    continue      # a file system without owners (FAT, some mounts): the owner does not matter there
+        for p in (path, path + ".bak"):
+            _chown(p, st)                           # root (the service) does not take over the user's file
     except OSError as e:
         log(f"Config migration: cannot write {path}: {e} - old defaults stay in use")
         return []
