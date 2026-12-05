@@ -72,7 +72,7 @@ WAKE_BYTES: Final = 1536                    # an idle link is woken once this mu
 SENDER_WAIT_S: Final = 1.0                  # a pad that just connected: how long to wait for its ident and version packets
 COMPOSITE_RETRY_S: Final = 600.0            # after a failed composite create: no new attempt for this long (or until the setting changes)
 GUARD_S: Final = 8.0                        # after creating a composite pad: how long the default output is watched
-GUARD_POLL_S: Final = 0.25
+GUARD_POLL_S: Final = 0.25                  # only when Windows cannot notify (watch_default_output unavailable): how often to look
 
 TEST_HZ: Final = 160.0                      # "Test haptics": a 160 Hz burst, near where the voice coils are strongest
 TEST_S: Final = 0.4
@@ -760,17 +760,35 @@ def restore_defaults(before: dict[str, str]) -> list[str]:
 
 
 def _guard_defaults(t: int, before: dict[str, str]) -> None:
-    """Watch the default output for GUARD_S after a composite pad appeared (Windows may switch to its new endpoint)."""
+    """Watch the default output for GUARD_S after a composite pad appeared (Windows may switch to its new endpoint).
+
+    Windows says when a default changes (rx_audio.watch_default_output): the thread sleeps until then and puts back what moved to
+    the pad. One look right after registering covers a switch that came before it. Without notifications it looks every
+    GUARD_POLL_S, as before.
+    """
+    changed = threading.Event()
+    changed.set()                                       # the first pass looks at once: a switch before the registration
     deadline = time.monotonic() + GUARD_S
     said = False
-    while time.monotonic() < deadline and not S.stop.is_set():
-        try:
-            roles = restore_defaults(before)
-        except Exception as e:  # noqa: BLE001 - a COM / pycaw error: say it once and stop watching
-            print(f"Controller {t}: game haptics: default audio output guard failed: {e!r}")
-            return
-        if roles and not said:
-            said = True
-            print(f"Controller {t}: Windows switched the default audio output to the pad - restored ({', '.join(roles)})")
-            ev.warn(_("{pad}: Windows przełączył domyślne wyjście dźwięku na pada - przywrócono poprzednie").format(pad=ev.pad_name(t)))
-        S.stop.wait(GUARD_POLL_S)
+    try:
+        with rx_audio.watch_default_output(changed.set) as watching:
+            while not S.stop.is_set() and (left := deadline - time.monotonic()) > 0:
+                if not changed.wait(left):
+                    break                               # GUARD_S passed without a change
+                if watching:
+                    changed.clear()                     # before looking: a change during the look is seen on the next pass
+                said = _restore_once(t, before, said)
+                if not watching:                        # no notifications: the event stays set, look again after a pause
+                    S.stop.wait(min(GUARD_POLL_S, max(0.0, deadline - time.monotonic())))
+    except Exception as e:  # noqa: BLE001 - a COM / pycaw error: say it once and stop watching
+        print(f"Controller {t}: game haptics: default audio output guard failed: {e!r}")
+
+
+def _restore_once(t: int, before: dict[str, str], said: bool) -> bool:
+    """One look of _guard_defaults: put back what moved to the pad, say so the first time; -> whether it was said."""
+    roles = restore_defaults(before)
+    if roles and not said:
+        print(f"Controller {t}: Windows switched the default audio output to the pad - restored ({', '.join(roles)})")
+        ev.warn(_("{pad}: Windows przełączył domyślne wyjście dźwięku na pada - przywrócono poprzednie").format(pad=ev.pad_name(t)))
+        return True
+    return said

@@ -6,13 +6,14 @@ switching. Every function initialises COM in the calling thread itself, so they 
 A virtual DualSense created with HIDMaestro's composite profile (game haptics, rx_haptics) brings a Windows audio endpoint
 of its own ("Speakers (Wireless Controller)"). It is not an output anyone should pick: list_outputs() leaves such endpoints
 out (so the console mode and the settings window never see them, and a partial name match cannot become ambiguous), and
-default_output_ids() / set_default_id() let rx_haptics put the previous default back when Windows switches to it.
+default_output_ids() / set_default_id() let rx_haptics put the previous default back when Windows switches to it, and
+watch_default_output() tells it when that happens (IMMNotificationClient), so it does not have to poll.
 """
 from __future__ import annotations
 
 import contextlib
 import time
-from collections.abc import Iterable, Iterator
+from collections.abc import Callable, Iterable, Iterator
 from typing import Final
 
 POLL_S: Final = 0.5           # how often to look for a device that has not appeared yet
@@ -108,3 +109,43 @@ def set_default_id(dev_id: str, roles: Iterable[str] = ROLES) -> None:
     from pycaw.utils import AudioUtilities
     with _com():
         AudioUtilities.SetDefaultDevice(dev_id, [ERole[r] for r in roles])
+
+
+@contextlib.contextmanager
+def watch_default_output(on_change: Callable[[], None]) -> Iterator[bool]:
+    """Within the block, call on_change() whenever Windows changes a default output (render) device of any role.
+
+    An IMMNotificationClient registered with the device enumerator. Windows calls it on its own thread and wants it back
+    at once (no COM calls, no waiting inside a notification), so on_change must only signal - e.g. set an Event that the
+    caller's thread waits on and then looks at the devices itself.
+
+    Yields:
+        True while watching; False when it cannot (no pycaw / comtypes, an older pycaw, COM refused the registration).
+    """
+    try:
+        from pycaw.callbacks import MMNotificationClient
+        from pycaw.utils import AudioUtilities
+    except (ImportError, OSError):          # no pycaw / comtypes, or comtypes without Windows (OSError)
+        yield False
+        return
+
+    class _Client(MMNotificationClient):  # type: ignore[misc]  # pycaw is untyped
+        def on_default_device_changed(self, flow: str, flow_id: int, role: str, role_id: int, default_device_id: str) -> None:
+            if flow == "eRender":
+                on_change()
+
+    with _com():
+        enumerator = client = None
+        try:
+            enumerator = AudioUtilities.GetDeviceEnumerator()
+            client = _Client()
+            enumerator.RegisterEndpointNotificationCallback(client)
+        except Exception:  # noqa: BLE001 - comtypes.COMError / OSError: no notifications, the caller falls back
+            enumerator = client = None
+        try:
+            yield enumerator is not None
+        finally:
+            if enumerator is not None:
+                with contextlib.suppress(Exception):    # the enumerator is going away anyway; nothing to do about it
+                    enumerator.UnregisterEndpointNotificationCallback(client)
+            del enumerator, client      # COM objects go before CoUninitialize (see list_outputs)
