@@ -10,7 +10,8 @@
   SHA-256 of every file checked), so a release the author publishes later is never installed on its own; the pin moves with
   a receiver update (only the DLL and its dependencies from the release zip, via HTTP Range), and the receiver starts as
   administrator (UAC; autostart task with highest privileges). An own `HIDMaestro.Core.dll` (Settings → Pads) takes effect
-  immediately (pads are recreated). The pad card (touchpad icon) shows what kind of pad the slot is.
+  immediately (pads are recreated); keep it in a folder only administrators can change (the receiver folder), otherwise
+  Settings → Security warns: the DLL is loaded as administrator and has no pinned hash. The pad card (touchpad icon) shows what kind of pad the slot is.
 
   When HIDMaestro cannot work (still downloading, no .NET 10, no administrator rights, a driver error) or refuses to create a
   pad, there is no virtual pad and no fallback: the pad card shows "No virtual pad" with the reason, Settings → Pads names it,
