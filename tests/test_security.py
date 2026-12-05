@@ -143,6 +143,21 @@ r = rx_update.update(root=repo, git="git", pip=False)
 check(not r.ok and not r.changed and "Zabezpiecz folder" in r.text and not calls,
       f"exposed folder: the update is refused before any git command: {r.text!r} {calls}")
 check(rx_update.check_available(root=repo, git="git") is None and not calls, "exposed folder: no background git fetch")
+# an own HIDMaestro DLL (Settings -> Pads) in a folder a regular user can change: reported, the downloaded one is never checked
+import rx_settings
+dll_dir = os.path.join(TMP, "mydll"); os.makedirs(dll_dir, exist_ok=True)
+seen = []
+fake_w.code_exposed = lambda p: seen.append(p) or (exposed["value"] if p in (rx_security.repo_root(), rx_security.code_dir())
+                                                   or p.endswith(".git") else p.startswith(dll_dir))
+check("dll" not in {i.code for i in rx_security.issues()} and not any(p.startswith(dll_dir) for p in seen),
+      "no own DLL path: nothing to check")
+rx_settings.cur = rx_settings.replace(rx_settings.cur, vpad=rx_settings.replace(rx_settings.cur.vpad, hm_dll=dll_dir))
+check("dll" in {i.code for i in rx_security.issues()} and os.path.join(dll_dir, "HIDMaestro.Core.dll") in seen,
+      f"own DLL folder writable by users: problem 'dll', the DLL path is checked ({seen[-2:]})")
+fake_w.code_exposed = lambda p: exposed["value"] if not p.startswith(dll_dir) else False
+check("dll" not in {i.code for i in rx_security.issues()}, "own DLL in a folder only administrators can change: no problem")
+rx_settings.cur = rx_settings.Settings()
+fake_w.code_exposed = lambda p: exposed["value"]
 exposed["value"] = False
 check(not rx_security.code_exposed() and "folder" not in {i.code for i in rx_security.issues()},
       "folder writable by administrators only: no problem")

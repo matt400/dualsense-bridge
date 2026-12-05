@@ -2,8 +2,9 @@
 
   code_exposed() an elevated receiver whose code (or .git) a regular user can change - the updater refuses git then
   issues()       list of problems (Issue): no HMAC key, DSU server reachable from the network, receiver or Python folder
-                 writable without administrator rights (the receiver runs as administrator - an ordinary program could
-                 replace code that the autostart task launches with the highest privileges)
+                 or an own HIDMaestro.Core.dll (Settings -> Pads) writable without administrator rights (the receiver runs
+                 as administrator - an ordinary program could replace code that the autostart task launches with the
+                 highest privileges)
   log_issues()   warnings in the event log (receiver startup)
   harden()       make the receiver folder - and, in a git checkout, the whole repository with its .git - writable by
                  administrators only (rx_winapi.harden_dir). The updater runs git as administrator in the repository root:
@@ -68,6 +69,20 @@ def _winapi() -> ModuleType | None:
     return rx_winapi
 
 
+def own_dll_paths() -> list[str]:
+    """Return the own HIDMaestro DLL chosen in Settings -> Pads and its folder ([] = the downloaded one is used).
+
+    The DLL is loaded into the elevated receiver and installs a driver; its folder also holds the dependencies loaded next to
+    it, so a folder a regular user can write to is as bad as the file itself.
+    """
+    import rx_hm
+    import rx_settings
+    if not (cfg := rx_settings.cur.vpad.hm_dll):
+        return []
+    dll = rx_hm.candidates(cfg)[0]
+    return [dll, os.path.dirname(os.path.abspath(dll))]
+
+
 def code_exposed() -> bool:
     """Tell whether an elevated receiver runs code that a regular user can change (owner or write permission).
 
@@ -107,6 +122,11 @@ def issues() -> list[Issue]:
             out.append(Issue("python", _("Python jest zainstalowany tylko dla tego użytkownika ({dir}) - jego pliki "
                                          "też można podmienić bez uprawnień. Zainstaluj Pythona dla wszystkich "
                                          "użytkowników (Program Files).").format(dir=python_dir())))
+        if any(w.code_exposed(p) is True for p in own_dll_paths()):
+            out.append(Issue("dll", _("Własny HIDMaestro.Core.dll (Ustawienia → Pady) leży w folderze, który może zmienić zwykły "
+                                      "użytkownik: dowolny program może go podmienić, a receiver wczytuje go jako "
+                                      "administrator. Przenieś go do folderu receivera albo wyczyść ścieżkę (wersja "
+                                      "pobierana automatycznie jest sprawdzana sumą SHA-256).")))
         if not w.started_safely():
             out.append(Issue("flags", _("Receiver działa jako administrator, ale bez -E -s: Python wczytał pakiety z profilu "
                                         "użytkownika i zmienne PYTHON*, które może zmienić każdy program. Uruchom go "

@@ -10,7 +10,8 @@
   SHA-256 każdego pliku), więc wydanie, które autor opublikuje później, nie instaluje się samo; przypięcie przesuwa się razem
   z aktualizacją receivera (tylko DLL i jej zależności z zipa wydania, przez HTTP Range), a receiver uruchamia się jako
   administrator (UAC; zadanie autostartu z najwyższymi uprawnieniami). Własna `HIDMaestro.Core.dll` (Ustawienia → Pady)
-  działa od razu (pady powstają od nowa). Karta pada (ikona touchpada) pokazuje, jakim padem jest slot.
+  działa od razu (pady powstają od nowa); trzymaj ją w folderze, który mogą zmienić tylko administratorzy (folder
+  receivera), inaczej Ustawienia → Bezpieczeństwo ostrzega: DLL jest wczytywana jako administrator i nie ma przypiętej sumy. Karta pada (ikona touchpada) pokazuje, jakim padem jest slot.
 
   Gdy HIDMaestro nie może działać (jeszcze się pobiera, brak .NET 10, brak uprawnień administratora, błąd sterownika) albo
   odmawia utworzenia pada, wirtualnego pada nie ma i nie ma zapasu: karta pada pokazuje „Brak wirtualnego pada” z powodem,

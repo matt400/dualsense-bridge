@@ -161,6 +161,12 @@ EN: Final[dict[str, str]] = {
         "A random HMAC key to the clipboard - put it as key in receiver.toml and in sender.toml",
     "Nie udało się zabezpieczyć folderu: {err}": "Could not secure the folder: {err}",
     "Potrzebne uprawnienia administratora": "Administrator rights needed",
+    "Własny HIDMaestro.Core.dll (Ustawienia → Pady) leży w folderze, który może zmienić zwykły użytkownik: dowolny "
+    "program może go podmienić, a receiver wczytuje go jako administrator. Przenieś go do folderu receivera albo "
+    "wyczyść ścieżkę (wersja pobierana automatycznie jest sprawdzana sumą SHA-256).":
+        "Your own HIDMaestro.Core.dll (Settings → Pads) is in a folder a regular user can change: any program can replace "
+        "it, and the receiver loads it as administrator. Move it to the receiver folder or clear the path (the version "
+        "downloaded automatically is checked against its SHA-256).",
     "Python jest zainstalowany tylko dla tego użytkownika ({dir}) - jego pliki też można podmienić bez uprawnień. "
     "Zainstaluj Pythona dla wszystkich użytkowników (Program Files).":
         "Python is installed for this user only ({dir}) - its files can also be replaced without privileges. Install "
