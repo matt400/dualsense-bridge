@@ -619,9 +619,9 @@ def _wanted_somewhere() -> bool:
 
 def _await_identity(t: int) -> None:
     """A pad that has just connected: wait (a moment) for its ident and version packets - the setting is by MAC, the CAP by version."""
-    deadline = time.monotonic() + SENDER_WAIT_S
-    while S.alive[t] and (S.pad_id[t] is None or S.sender_info[t] is None) and time.monotonic() < deadline and not S.stop.is_set():
-        time.sleep(0.05)
+    # rx_net touches the slots when the ident / version packet arrives or the pad leaves (S.wait_slots, no polling)
+    S.wait_slots(lambda: not S.alive[t] or S.stop.is_set() or (S.pad_id[t] is not None and S.sender_info[t] is not None),
+                 SENDER_WAIT_S)
 
 
 def composite_wanted(idx: int) -> bool:

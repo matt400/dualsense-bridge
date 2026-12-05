@@ -477,6 +477,7 @@ def clear_slot(i: int, forget_id: bool = False) -> None:
             S.remap_maps[i] = S.effective_profile(i, S.active[i])
     S.reset_state(i)
     mouse.reset(i)
+    S.slots_touched()                  # alive / identity changed: rx_vpad and rx_haptics waits look again
     if forget_id:
         master.mouse_follows_master()  # the master left -> the mouse follows mouse_pads
 
@@ -501,6 +502,7 @@ def _on_bye(i: int) -> None:
     clear_slot(i, forget_id=True)
     S.want[i].clear()
     S.connected_at[i] = None
+    S.slots_touched()
     S.wake[i].set()
     S.ignore_until[i] = time.monotonic() + 1.0   # late packets must not recreate it
     if was:
@@ -516,6 +518,7 @@ def _mark_alive(i: int, now: float) -> None:
     S.last_seen[i] = now
     if not S.alive[i]:
         S.alive[i] = True
+        S.slots_touched()
         print(f"Controller {i}: data stream started")
     if not S.want[i].is_set():
         S.connected_at[i] = now                  # the pad card shows how long ago
@@ -678,6 +681,7 @@ def _on_ident(i: int, data: bytes) -> None:
             S.pad_id[i] = pid
             S.override[i] = None
             S.reload_profile(i)
+        S.slots_touched()                 # rx_haptics waits for the identity of a pad that just connected
         rx_console.pad_connected(i, ident=True)   # a new pad in the slot - if it is the master, auto-ON of the console mode
         master.mouse_follows_master()  # touchpad as a mouse: the master pad (it may have just arrived or changed slot)
         n = S.profile_changes(i)
@@ -693,6 +697,7 @@ def _on_padkind(i: int, data: bytes) -> None:
     S.pad_vendor[i] = vendor          # a Nintendo pad is "other" by family: the vendor tells its labels (the pairing sequence)
     if kind != S.pad_kind[i]:
         S.pad_kind[i] = kind
+        S.slots_touched()             # rx_vpad.wait_kind
         print(f"Controller {i}: pad kind {family}, features {features:#x}, usb {vendor:04x}:{product:04x}")
         ev.info(_("{pad}: rodzaj pada: {kind}").format(pad=ev.pad_name(i), kind=pad_kind_name(family)))
         S.wake[i].set()               # the slot thread re-checks which virtual pad this pad needs
@@ -709,6 +714,7 @@ def _on_version(i: int, data: bytes) -> None:
     if v != S.sender_info[i]:
         old = S.sender_info[i]
         S.sender_info[i] = v
+        S.slots_touched()                 # rx_haptics waits for the version (the pad's capabilities)
         print(f"Controller {i}: sender v{v[0]}, rumble methods {v[1]}, reason {v[2]}")
         if v[0] != SENDER_VERSION and (old is None or old[0] != v[0]):
             print(f"Controller {i}: the sender speaks protocol v{v[0]}, this receiver v{SENDER_VERSION} - update both sides")
@@ -800,6 +806,7 @@ def check_stale(now: float) -> None:
             rx_swap.end(_("pad się rozłączył"))
             S.want[i].clear()
             S.connected_at[i] = None
+            S.slots_touched()
             S.wake[i].set()
             # like after a bye packet: the next pad in this slot (maybe another) must send its identifier - otherwise it
             # would get the previous one's profile, and if that was the master, it would switch on the console mode and the master's rights
