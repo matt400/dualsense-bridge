@@ -105,7 +105,7 @@ def _create_temp(temp_path: str) -> int:
         return os.open(temp_path, TEMP_OPEN_FLAGS, DEFAULT_FILE_MODE)
 
 
-def write_file(path: str, content: str | bytes, *, new_mode: int | None = None) -> None:
+def write_file(path: str, content: str | bytes, *, new_mode: int | None = None, mode: int | None = None) -> None:
     """Write a file atomically: a temporary file, fsync, then replace.
 
     An interrupted write, a power loss, or a PC sleep / shutdown right after the write (master actions) will not leave an
@@ -122,12 +122,14 @@ def write_file(path: str, content: str | bytes, *, new_mode: int | None = None) 
         content: The text (written as UTF-8) or bytes to store.
         new_mode: POSIX permission bits for a file that does not exist yet (e.g. 0o600 for a key); an existing file keeps
             its own.
+        mode: POSIX permission bits for the file whether it exists or not (a copy that must match its original).
     """
     temp_path = f"{path}.{os.getpid()}.{threading.get_ident()}.tmp"
-    try:
-        mode: int | None = os.stat(path).st_mode & PERMISSION_BITS
-    except OSError:
-        mode = new_mode         # a new file: the requested permissions, or the default ones
+    if mode is None:
+        try:
+            mode = os.stat(path).st_mode & PERMISSION_BITS
+        except OSError:
+            mode = new_mode         # a new file: the requested permissions, or the default ones
     try:
         with os.fdopen(_create_temp(temp_path), "wb") as f:
             if mode is not None and sys.platform != "win32":
