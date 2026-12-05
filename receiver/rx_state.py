@@ -20,7 +20,61 @@ from rx_shape import Profile, gyro_mouse_velocity, gyro_rates, gyro_stick, merge
 
 lock = threading.Lock()
 profile_lock = threading.RLock()            # profile choice (game / editor / shortcuts / ident) from several threads
-stop = threading.Event()
+
+# The slot threads wait for each other while virtual pads are plugged (rx_vpad: lower slots first, the padkind packet, the next
+# connection) and for a pad's identity (rx_haptics). They wait on this condition instead of polling: everything their waits look
+# at - want, plugged, connected_at, alive, pad_id, pad_kind, sender_info, stop, rx_vpad's own holding / gen / failures - calls
+# slots_touched() when it changes. Only transitions notify (a state packet that finds the pad already there does not).
+slots_changed = threading.Condition()
+
+
+def slots_touched() -> None:
+    """Wake every thread waiting in wait_slots(), and every slot thread's S.wake: something they look at has changed.
+
+    A plugged slot sleeps on its S.wake (rx_vpad._pump), so it re-checks whether it is still needed and of the right kind at
+    once; the cost is one extra report per slot change, which is rare (a pad connects / leaves, a setting changes).
+    """
+    with slots_changed:
+        slots_changed.notify_all()
+    for w in wake:
+        w.set()
+
+
+def wait_slots(ready: Callable[[], Any], timeout: float | None = None) -> Any:
+    """Wait until ready() returns something truthy (it is returned) or the timeout passes (ready()'s last value).
+
+    ready() is checked under the condition, so a change between the check and the wait cannot be missed: slots_touched() has
+    to take the same lock to notify. ready() must not take other locks a notifier may hold.
+    """
+    end = None if timeout is None else time.monotonic() + timeout
+    with slots_changed:
+        while True:
+            r = ready()
+            if r:
+                return r
+            left = None if end is None else end - time.monotonic()
+            if left is not None and left <= 0:
+                return r
+            slots_changed.wait(left)
+
+
+class SlotEvent(threading.Event):
+    """A threading.Event that also wakes wait_slots() when it changes (S.want, S.stop)."""
+
+    def set(self) -> None:
+        """Set the flag; a real change notifies the slot waiters."""
+        if not self.is_set():
+            super().set()
+            slots_touched()
+
+    def clear(self) -> None:
+        """Clear the flag; a real change notifies the slot waiters."""
+        if self.is_set():
+            super().clear()
+            slots_touched()
+
+
+stop = SlotEvent()
 restart: bool | Literal["admin"] = False    # True = after a clean shutdown start the receiver again (saving settings in the window);
 # "admin" = the same as administrator (UAC - HIDMaestro)
 seen = SeqFilter(1.0)                      # dropping late / duplicated packets
@@ -49,7 +103,7 @@ link_loss: float | None = None  # packet loss from the sender in the last second
 states: list[PadState] = []             # the live state (rx_padstate)
 _neutral: list[PadState] = []           # per slot: the neutral state a blocked slot gives the game (output())
 wake: list[threading.Event] = []        # wakes the slot thread after a state change
-want: list[threading.Event] = []        # set = the virtual pad should exist
+want: list[SlotEvent] = []              # set = the virtual pad should exist
 plugged: list[bool] = []                # the virtual pad is plugged in
 last_seen: list[float] = []             # when the pad last sent a packet (monotonic)
 connected_at: list[float | None] = []   # when the pad connected (monotonic; None = not connected) - the pad card shows how long ago
@@ -89,7 +143,7 @@ def init(store_: RemapStore) -> None:
     states = [new_state() for _ in range(n)]
     _neutral = [new_state() for _ in range(n)]
     wake = [threading.Event() for _ in range(n)]     # wakes the pad thread after a state change
-    want = [threading.Event() for _ in range(n)]     # set = the virtual pad should exist
+    want = [SlotEvent() for _ in range(n)]           # set = the virtual pad should exist (a change wakes wait_slots)
     plugged = [False] * n                            # the slot's virtual pad is plugged in (HIDMaestro)
     last_seen = [0.0] * n
     connected_at = [None] * n

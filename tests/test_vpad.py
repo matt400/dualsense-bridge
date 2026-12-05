@@ -210,6 +210,7 @@ time.sleep(0.6)
 check(len(tries) == 1, f"no retry loop while the pad stays connected ({len(tries)} tries)")
 hm = fake_hm()
 S.connected_at[0] = 2.0                            # the pad's next connection (rx_net sets the time) - even without a gap in want
+S.slots_touched()                                  # ... and wakes the slot waits with it (rx_net._mark_alive)
 check(wait(lambda: S.plugged[0]) and not rx_vpad.failing[0] and not rx_vpad.errors[0], "the next connection: the pad is created")
 S.want[0].clear(); S.wake[0].set()
 check(wait(lambda: not S.plugged[0]), "detached")
