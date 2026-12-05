@@ -300,9 +300,10 @@ def pip_install_cmd(root: str) -> list[str]:
     """Return the pip command that installs the receiver's locked dependencies (hash-checked wheels only).
 
     With rx_config.PY_FLAGS: pip runs as administrator, and the user's site-packages (.pth files) must not run inside it.
+    --isolated: no PIP_* variables and no pip.ini from the user's profile (an index, a target folder, a trusted host).
     """
     from rx_config import PY_FLAGS
-    return [sys.executable, *PY_FLAGS, "-m", "pip", "install", "--require-hashes", "--only-binary", ":all:",
+    return [sys.executable, *PY_FLAGS, "-m", "pip", "install", "--isolated", "--require-hashes", "--only-binary", ":all:",
             "-r", os.path.join(root, *REQUIREMENTS.split("/"))]
 
 
@@ -324,6 +325,7 @@ def _install_requirements(root: str) -> str:
 
 
 if __name__ == "__main__":
+    rx_security.protect_elevated()       # update.bat run as administrator: git and pip must not read the user's settings
     r = update()
     print(r.text)
     if r.changed:

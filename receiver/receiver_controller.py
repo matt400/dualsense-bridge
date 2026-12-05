@@ -369,6 +369,8 @@ def main() -> None:
     loop alone), then shut everything down in order - optionally restarting the process.
     """
     elevate()
+    import rx_security
+    rx_security.protect_elevated()     # before pythonnet, ssl or git: they read the environment when they load
     rx_config.init()
     sys.setswitchinterval(0.001)   # the default 5 ms is how long the network thread may wait while another one holds the GIL
 
