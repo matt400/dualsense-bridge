@@ -581,8 +581,9 @@ def _on_state(t: int, i: int, data: bytes, arr: int, now: float) -> None:
         if pressed and s.blat is None:   # separately: the oldest waiting button / trigger change
             s.blat = lat
         s.ver += 1
+        gyro = s.gyro_vel                 # read with this state (a reference, nothing allocated): see S.set_remap
     S.notify(i)
-    if s.gyro_vel:
+    if gyro:
         S.gyro_wake.set()
 
 
