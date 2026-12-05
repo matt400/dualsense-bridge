@@ -54,8 +54,9 @@ from sender_ffrumble import FFRumble
 from sender_hidwrite import FATAL_ERRNO, KIND_AUDIO, KIND_HID, MAX_PENDING, HidWriter
 from sender_tick import OneShot
 from sender_trigfx import Effects, GameFx, TriggerFx
-from proto import (CAP_HAPTICS, CAP_SPEAKER, CAP_TRIGGERS, PLAYER_LEDS_MASK, RFX_HOLD_S, RUMBLE_EVDEV, RUMBLE_HIDRAW, SRC_PC,
-                   SRC_REPEAT, SRC_WATCHDOG, TRIG2_OFF, WHY_ACCESS, WHY_NO_HIDRAW, WHY_NOT_FOUND, WHY_OFF, WHY_OK, WHY_OPEN)
+from proto import (CAP_HAPTICS, CAP_SPEAKER, CAP_TRIGGERS, MUTE_OFF, MUTE_PULSE, PLAYER_LEDS_MASK, RFX_HOLD_S, RUMBLE_EVDEV,
+                   RUMBLE_HIDRAW, SRC_PC, SRC_REPEAT, SRC_WATCHDOG, TRIG2_OFF, WHY_ACCESS, WHY_NO_HIDRAW, WHY_NOT_FOUND, WHY_OFF, WHY_OK,
+                   WHY_OPEN)
 
 # Rumble modes (sender.toml) and the ways a rumble can actually be delivered.
 MODE_AUTO: Final = "auto"
@@ -144,6 +145,7 @@ class Rumble(AudioMode):
         self.t_set = 0.0
         self.rgb: Sequence[int] | None = None
         self.leds: tuple[int | None, int | None] = (None, None)
+        self._bad_mute: int | None = None     # the last mute LED value refused (logged once)
         self.tfx = TriggerFx()
         self._init_audio(haptics_motors)          # haptics / speaker state (sender_audiomode)
         # ---- timers ----
@@ -314,12 +316,18 @@ class Rumble(AudioMode):
         clear) and neither are rumble bits while audio mode is on.
 
         Args:
-            mute: The mute LED (MUTE_OFF / MUTE_ON / MUTE_PULSE), or None = unchanged.
+            mute: The mute LED (MUTE_OFF / MUTE_ON / MUTE_PULSE), or None = unchanged. Any other value (the byte comes from the
+                network) is ignored like None: only the three states the pad defines reach its report.
             player: The player LEDs (5 bits), or None = unchanged.
 
         Returns:
             True when the report was written.
         """
+        if mute is not None and not MUTE_OFF <= mute <= MUTE_PULSE:
+            if mute != self._bad_mute:                  # the PC repeats the LEDs: one line per value
+                self._bad_mute = mute
+                print(f"Controller {self.idx}: mute LED value {mute} ignored (0..{MUTE_PULSE} expected)")
+            mute = None
         new = (self.leds[0] if mute is None else mute, self.leds[1] if player is None else player & PLAYER_LEDS_MASK)
         changed = new != self.leds
         self.leds = new

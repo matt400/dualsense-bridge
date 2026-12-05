@@ -99,6 +99,8 @@ last = reports(path)[-1]
 assert common(last)[1] & 0x11 == 0x11 and common(last)[8] == MUTE_ON and common(last)[43] == 0x1B and common(last)[3] == 20
 rum.set_triggers(proto.TRIG2_OFF)
 assert common(reports(path)[-1])[1] & 0x11 == 0x11
+assert not rum.set_leds(0xFF, None) and rum.leds == (MUTE_ON, 0x1B), "a mute value the pad does not define is ignored"
+assert rum.set_leds(7, 0x01) and rum.leds == (MUTE_ON, 0x01), "... and the player LEDs of the same packet still apply"
 rum.close()
 rum2 = R.Rumble(0, dev, "evdev")
 assert not rum2.set_leds(MUTE_ON, 1) and rum2.leds == (MUTE_ON, 1), "no HID way: remembered, nothing written, no error"
