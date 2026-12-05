@@ -7,8 +7,9 @@ stopped driving expires). No imports from the rest of the receiver: rx_feedback 
 
 Threads: the virtual pad backend's output thread writes a FeedbackState (rx_feedback.game), the feedback thread reads it.
 Every compound value (the colour, trig, leds) is replaced as a whole, never changed in place, so a reader sees a consistent one.
-The motors are the exception: the game sets them (``drive``) while the feedback thread stops a rumble the game stopped driving
-(``expire``), and both read and write the motors and their time - so those two run under the state's own lock.
+The motors and the trigger effects are the exception: the game sets them (``drive``, ``merge_trig``) while other threads take
+them back - the feedback thread stops a rumble the game stopped driving (``expire``), the foreground watcher releases the
+effects of a game that closed (``release_trig``). Each of those reads and then writes, so they run under the state's own lock.
 """
 from __future__ import annotations
 
@@ -90,8 +91,9 @@ class FeedbackState:
         with self._lock:
             self.small = self.large = 0
             self.t = self.dt = self.t_other = 0.0
+            self.trig, self.trig_owner = NO_GAME_TRIG, None
         self.seen = self.has_rgb = self.note = self.trig_note = False
-        self.trig, self.trig_owner, self.leds = NO_GAME_TRIG, None, NO_LEDS
+        self.leds = NO_LEDS
 
     @property
     def rumbling(self) -> bool:
@@ -110,6 +112,33 @@ class FeedbackState:
             self.note_motors(now)
             self.large, self.small = large, small
         return changed
+
+    def merge_trig(self, trig: Sequence[bytes | None], owner: str | None) -> bool:
+        """Take the trigger effects the game set (None = that trigger unchanged) for program ``owner``; True when they changed.
+
+        The first effects after a clear are marked for the log (trig_note). The tuple is replaced as a whole under the lock, so a
+        release of the old owner's effects (release_trig) that runs meanwhile cannot undo these.
+        """
+        l2, r2 = trig
+        with self._lock:
+            old_l2, old_r2 = self.trig
+            new = (old_l2 if l2 is None else bytes(l2), old_r2 if r2 is None else bytes(r2))
+            if new == self.trig:
+                return False
+            self.trig_note = self.trig_note or self.trig == NO_GAME_TRIG
+            self.trig, self.trig_owner = new, owner
+        return True
+
+    def release_trig(self, owner: str, trig: Trig) -> bool:
+        """Release the effects ``owner`` set if they are still exactly ``trig``; True when they were released.
+
+        The caller saw ``trig`` before asking whether the program still runs, which is slow and done without the lock.
+        """
+        with self._lock:
+            if self.trig_owner != owner or self.trig is not trig:
+                return False                # the game changed them meanwhile: they belong to whoever set them now
+            self.trig, self.trig_owner = NO_GAME_TRIG, None
+        return True
 
     def stop_rumble(self) -> bool:
         """Set the game's motors to 0; True when they were on."""

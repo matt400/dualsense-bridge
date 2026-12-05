@@ -109,17 +109,6 @@ def _merge_leds(f: FeedbackState, leds: Sequence[int | None]) -> bool:
     return True
 
 
-def _merge_trig(f: FeedbackState, trig: Sequence[bytes | None]) -> bool:
-    """Take the trigger effects the game set (None = that trigger unchanged); True when they differ from the stored ones."""
-    (l2, r2), (old_l2, old_r2) = trig, f.trig
-    new = (old_l2 if l2 is None else bytes(l2), old_r2 if r2 is None else bytes(r2))
-    if new == f.trig:
-        return False
-    f.trig_note = f.trig_note or f.trig == NO_GAME_TRIG
-    f.trig, f.trig_owner = new, S.game     # the whole tuple is replaced - the feedback thread reads a consistent one
-    return True
-
-
 def _merge_rgb(f: FeedbackState, rgb: Sequence[int]) -> bool:
     """Take the lightbar colour the game set; True when it is the first one or differs from the stored colour."""
     new_rgb = (int(rgb[0]), int(rgb[1]), int(rgb[2]))
@@ -146,7 +135,7 @@ def game(i: int, large: int | None = None, small: int | None = None, rgb: Sequen
     if leds is not None:
         changed = _merge_leds(f, leds) or changed
     if trig is not None and any(t is not None for t in trig):
-        changed = _merge_trig(f, trig) or changed
+        changed = f.merge_trig(trig, S.game) or changed     # the foreground game owns them
     if large is not None:                     # the motors with their time (_wait_time derives the expiry deadline from it)
         changed = f.drive(int(large), int(small or 0), time.monotonic()) or changed
     elif rgb is not None or trig is not None:
@@ -167,9 +156,9 @@ def forget_ended_games(running: Callable[[str], bool]) -> list[int]:
     """
     out: list[int] = []
     for i, f in enumerate(fb):
-        owner = f.trig_owner
-        if owner and f.trig != NO_GAME_TRIG and owner != S.game and not running(owner):
-            f.trig, f.trig_owner = NO_GAME_TRIG, None
+        owner, trig = f.trig_owner, f.trig
+        # running() asks Windows and is slow: it is not called under the state's lock; release_trig checks the effects are the same
+        if owner and trig != NO_GAME_TRIG and owner != S.game and not running(owner) and f.release_trig(owner, trig):
             print(f"Controller {i}: {owner} closed - its trigger effects released")
             out.append(i)
     if out:

@@ -161,14 +161,13 @@ def _wait_lower(idx: int, timeout: float) -> bool | None:
     up at once: with three slots and a pad in slot 2 alone, slot 1 never got its placeholder, and slot 2 waited ORDER_WAIT
     (10 s) before plugging in as player 2.
     """
-    end = time.monotonic() + timeout
-    while time.monotonic() < end:
+    def state() -> str | None:
         if S.stop.is_set() or not needed(idx):
-            return None
-        if all(S.want[j].is_set() or S.plugged[j] for j in range(idx)):
-            return True
-        S.stop.wait(0.05)
-    return False
+            return "gone"
+        return "ready" if all(S.want[j].is_set() or S.plugged[j] for j in range(idx)) else None
+
+    r = S.wait_slots(state, timeout)        # woken by every slot change (S.slots_touched), no polling
+    return None if r == "gone" else r == "ready"
 
 
 def hold_for_lower(idx: int, timeout: float | None = None) -> bool:
@@ -189,6 +188,7 @@ def hold_for_lower(idx: int, timeout: float | None = None) -> bool:
             print(f"Controller {idx}: lower pads did not connect in time - plugging in alone")
         else:
             holding.add(idx)
+            S.slots_touched()               # the lower slots are needed now (placeholders)
     return r is not None
 
 
@@ -220,12 +220,10 @@ def wait_turn(idx: int, timeout: float = rx_hm.ORDER_WAIT) -> bool:
     sender's slots.json) stays player 1 even when the packets of slot 1 arrived a fraction of a second earlier. It waits
     only for slots that also need a pad (and have no backend error), at most timeout.
     """
-    end = time.monotonic() + timeout
-    while not S.stop.is_set() and time.monotonic() < end:
-        if not any(needed(j) and not S.plugged[j] and not _gave_up(j) for j in range(idx)):
-            return True
-        time.sleep(0.02)
-    return False
+    def ready() -> bool:
+        return not any(needed(j) and not S.plugged[j] and not _gave_up(j) for j in range(idx))
+
+    return bool(S.wait_slots(lambda: S.stop.is_set() or ready(), timeout)) and not S.stop.is_set()
 
 
 def vpad_changed(old: rx_settings.Settings, new: rx_settings.Settings) -> None:
@@ -239,9 +237,8 @@ def vpad_changed(old: rx_settings.Settings, new: rx_settings.Settings) -> None:
         rx_hm.reset()
         _hm_warned = None
         gen += 1
-    if old.vpad != new.vpad and S.wake:
-        for w in S.wake:
-            w.set()
+    if old.vpad != new.vpad:
+        S.slots_touched()                   # the order / mode decides needed(): the slot threads look again (S.wake too)
 
 
 rx_settings.on_change(vpad_changed)
@@ -256,9 +253,7 @@ def retry_failed() -> None:
     rx_hm.reset()
     _hm_warned = None
     retry_gen += 1
-    if S.wake:
-        for w in S.wake:
-            w.set()
+    S.slots_touched()
 
 
 def _note_hm(text: str) -> None:
@@ -349,11 +344,7 @@ def wait_kind(idx: int, timeout: float = KIND_WAIT_S) -> None:
     """
     if not S.want[idx].is_set() or S.pad_kind[idx] is not None:
         return
-    end = time.monotonic() + timeout
-    while not S.stop.is_set() and time.monotonic() < end:
-        if S.pad_kind[idx] is not None:
-            return
-        time.sleep(0.01)
+    S.wait_slots(lambda: S.stop.is_set() or S.pad_kind[idx] is not None, timeout)   # rx_net touches the slots on padkind
 
 
 def _hm_pad(hm: rx_hm.Backend, idx: int, family: int) -> tuple[Any, str]:
@@ -398,11 +389,11 @@ def _pump(idx: int, o: Out, my_gen: int, family: int) -> None:
     """Send the freshest state of a slot while its pad is needed (at most pad_hz; changes inside the window merge).
 
     Ends (the slot thread then plugs another pad) when the slot needs a different kind of virtual pad: another physical pad
-    arrived in it, or the mirror setting changed.
+    arrived in it, or the mirror setting changed. It sleeps on S.wake only: a state change sets it, and so does every slot
+    change (S.slots_touched: a pad left, a setting, S.stop), which is when the conditions above can change.
     """
     while needed(idx) and not S.stop.is_set() and gen == my_gen and virtual_family(idx) == family:
-        if not S.wake[idx].wait(0.5):
-            continue
+        S.wake[idx].wait()
         d = o.last + interval - time.perf_counter()
         if d > 0:
             time.sleep(d)          # further changes in this window merge into one report
@@ -428,6 +419,7 @@ def _publish(idx: int, pad: Any, kind: str) -> Out:
     S.plugged[idx] = True
     failing[idx] = False
     errors[idx] = ""
+    S.slots_touched()     # higher slots waiting for their turn (wait_turn) go on; also sets S.wake[idx]: the current state goes out
     role = "" if S.want[idx].is_set() else " (placeholder - keeps player order)"
     print(f"Controller {idx}: virtual {LABELS[kind]} plugged in{role}")
     S.wake[idx].set()   # send the current state at once
@@ -442,6 +434,7 @@ def _create_failed(idx: int, e: Exception) -> None:
     why = str(e) if isinstance(e, HMUnavailableError) else rx_hm.describe_error(e)
     errors[idx] = why
     failing[idx] = True
+    S.slots_touched()                       # higher slots stop waiting for this one (_gave_up)
     print(f"Controller {idx}: no virtual pad - {why}; the next connection of the pad tries again")
     ev.error(_("{pad}: brak wirtualnego pada - {err}. Następne połączenie pada spróbuje ponownie.").format(
         pad=ev.pad_name(idx), err=why))
@@ -467,15 +460,14 @@ def _wait_next_connection(idx: int, my_gen: int, my_retry: int, conn: float | No
     A connection is seen by its time (``conn``), so a pad that leaves and comes back between two checks still counts. A
     placeholder slot waits until no higher slot needs it any more.
     """
-    while (not S.stop.is_set() and needed(idx) and gen == my_gen and retry_gen == my_retry
-           and _connection(idx) == conn):
-        S.stop.wait(0.25)
+    S.wait_slots(lambda: S.stop.is_set() or not needed(idx) or gen != my_gen or retry_gen != my_retry or _connection(idx) != conn)
 
 
 def _release_slot(idx: int) -> None:
     """Mark the slot unplugged and stop push() from using its Out; a report in progress finishes first."""
     S.plugged[idx] = False
     kinds[idx] = None
+    S.slots_touched()                       # a placeholder below may not be needed any more
     o, outs[idx] = outs[idx], None       # push from other threads will no longer use it ...
     if o is not None:
         with o.lock:                     # ... and a report in progress finishes before the unplug
@@ -529,8 +521,7 @@ def slot_thread(idx: int) -> None:
         errors.append("")
     boost_thread()
     while not S.stop.is_set():
-        if not (S.want[idx].wait(0.25) or needed(idx)):
-            continue
+        S.wait_slots(lambda: S.stop.is_set() or needed(idx))     # a pad connects or a higher slot needs a placeholder
         if S.stop.is_set():
             break
         pad = o = None
