@@ -10,6 +10,7 @@ import socket
 import struct
 import subprocess
 import sys
+import threading
 from collections.abc import Sequence
 from typing import Any, Final
 
@@ -759,3 +760,150 @@ def harden_dir(path: str) -> tuple[bool, str]:
         if r.returncode:
             return False, (r.stderr or r.stdout or f"icacls exit code {r.returncode}").strip().splitlines()[-1]
     return True, ""
+
+
+# ---------------- The paired key file: DPAPI and a file only administrators can read (rx_keyfile) ----------------
+CRYPTPROTECT_UI_FORBIDDEN: Final = 0x1
+CRYPTPROTECT_LOCAL_MACHINE: Final = 0x4
+SDDL_REVISION_1: Final = 1
+GENERIC_WRITE: Final = 0x40000000
+CREATE_NEW: Final = 1
+FILE_ATTRIBUTE_NORMAL: Final = 0x80
+ERROR_FILE_EXISTS: Final = 80
+# Owner Administrators, a protected DACL (nothing inherited from the folder): full access for SYSTEM and Administrators only.
+# An elevated receiver has Administrators enabled in its token; a program started without elevation has it as deny-only.
+PRIVATE_SDDL: Final = "O:BAG:SYD:P(A;;FA;;;SY)(A;;FA;;;BA)"
+
+
+class _Blob(ctypes.Structure):
+    """DATA_BLOB (dpapi.h)."""
+
+    _fields_ = (("cbData", wt.DWORD), ("pbData", ctypes.c_void_p))
+
+
+class _SecurityAttributes(ctypes.Structure):
+    """SECURITY_ATTRIBUTES (minwinbase.h)."""
+
+    _fields_ = (("nLength", wt.DWORD), ("lpSecurityDescriptor", ctypes.c_void_p), ("bInheritHandle", wt.BOOL))
+
+
+def _dpapi(data: bytes, entropy: bytes, protect: bool) -> bytes:
+    """CryptProtectData / CryptUnprotectData of ``data`` with ``entropy``; raises OSError when Windows refuses."""
+    crypt = ctypes.windll.crypt32
+    fn = crypt.CryptProtectData if protect else crypt.CryptUnprotectData
+    fn.argtypes = [ctypes.POINTER(_Blob), ctypes.c_void_p, ctypes.POINTER(_Blob), ctypes.c_void_p, ctypes.c_void_p, wt.DWORD,
+                   ctypes.POINTER(_Blob)]
+    fn.restype = wt.BOOL
+    k32.LocalFree.argtypes = [ctypes.c_void_p]
+    src_buf, ent_buf = ctypes.create_string_buffer(data, len(data)), ctypes.create_string_buffer(entropy, len(entropy))
+    src = _Blob(len(data), ctypes.cast(src_buf, ctypes.c_void_p))
+    ent = _Blob(len(entropy), ctypes.cast(ent_buf, ctypes.c_void_p))
+    out = _Blob()
+    # LOCAL_MACHINE on protect: the blob is tied to this PC, not to one account (the receiver runs as different admins,
+    # and the autostart task as the user who set it up); unprotect reads the scope from the blob itself.
+    flags = CRYPTPROTECT_UI_FORBIDDEN | (CRYPTPROTECT_LOCAL_MACHINE if protect else 0)
+    if not fn(ctypes.byref(src), None, ctypes.byref(ent), None, None, flags, ctypes.byref(out)):
+        raise ctypes.WinError()
+    try:
+        return ctypes.string_at(out.pbData, out.cbData)
+    finally:
+        k32.LocalFree(out.pbData)
+
+
+def dpapi_protect(data: bytes, entropy: bytes) -> bytes:
+    """Encrypt ``data`` with DPAPI for this computer (see _dpapi); raises OSError."""
+    return _dpapi(data, entropy, True)
+
+
+def dpapi_unprotect(blob: bytes, entropy: bytes) -> bytes:
+    """Decrypt a DPAPI blob made with ``entropy``; raises OSError (another PC, other entropy, a damaged blob)."""
+    return _dpapi(blob, entropy, False)
+
+
+def _create_private(path: str, sa: _SecurityAttributes) -> int:
+    """Create ``path`` as a new file with the security descriptor in ``sa``, no sharing; returns the handle.
+
+    CREATE_NEW never opens an existing entry (a planted link included): a stale temporary file is deleted (the entry,
+    not its target) and the file created once more. Raises OSError.
+    """
+    k32.CreateFileW.argtypes = [wt.LPCWSTR, wt.DWORD, wt.DWORD, ctypes.c_void_p, wt.DWORD, wt.DWORD, wt.HANDLE]
+    k32.CreateFileW.restype = wt.HANDLE
+    k32.DeleteFileW.argtypes = [wt.LPCWSTR]
+    invalid = ctypes.c_void_p(-1).value
+
+    def create() -> int | None:
+        h = k32.CreateFileW(path, GENERIC_WRITE, 0, ctypes.byref(sa), CREATE_NEW, FILE_ATTRIBUTE_NORMAL, None)
+        return None if h is None or h == invalid else int(h)
+
+    h = create()
+    if h is None and k32.GetLastError() == ERROR_FILE_EXISTS and k32.DeleteFileW(path):
+        h = create()
+    if h is None:
+        raise ctypes.WinError()
+    return h
+
+
+def write_private(path: str, data: bytes) -> None:
+    """Write ``data`` atomically to a file that only SYSTEM and Administrators can open (PRIVATE_SDDL); needs elevation.
+
+    The temporary file is created with that security descriptor and without sharing, so its content is never readable by
+    anyone else, not even for a moment, and nobody can hold a handle opened earlier (as with a file whose permissions are
+    changed after it was created). os.replace (MoveFileExW) keeps the descriptor of the moved file. Raises OSError.
+    """
+    adv = ctypes.windll.advapi32
+    conv = adv.ConvertStringSecurityDescriptorToSecurityDescriptorW
+    conv.argtypes = [wt.LPCWSTR, wt.DWORD, ctypes.POINTER(ctypes.c_void_p), ctypes.c_void_p]
+    conv.restype = wt.BOOL
+    k32.WriteFile.argtypes = [wt.HANDLE, ctypes.c_void_p, wt.DWORD, ctypes.POINTER(wt.DWORD), ctypes.c_void_p]
+    k32.FlushFileBuffers.argtypes = [wt.HANDLE]
+    k32.CloseHandle.argtypes = [wt.HANDLE]
+    k32.LocalFree.argtypes = [ctypes.c_void_p]
+    sd = ctypes.c_void_p()
+    if not conv(PRIVATE_SDDL, SDDL_REVISION_1, ctypes.byref(sd), None):
+        raise ctypes.WinError()
+    temp = f"{path}.{os.getpid()}.{threading.get_ident()}.tmp"
+    try:
+        h = _create_private(temp, _SecurityAttributes(ctypes.sizeof(_SecurityAttributes), sd, False))
+        try:
+            buf = ctypes.create_string_buffer(data, len(data))
+            done = wt.DWORD()
+            if not k32.WriteFile(h, buf, len(data), ctypes.byref(done), None) or done.value != len(data):
+                raise ctypes.WinError()
+            if not k32.FlushFileBuffers(h):       # the data on disk before the replace (as fileio.write_file's fsync)
+                raise ctypes.WinError()
+        finally:
+            k32.CloseHandle(h)
+        os.replace(temp, path)
+    except BaseException:
+        with contextlib.suppress(OSError):
+            os.remove(temp)
+        raise
+    finally:
+        k32.LocalFree(sd)
+
+
+def file_sddl(path: str) -> str | None:
+    """Return the owner and DACL of a file as SDDL text ("O:BAD:P(A;;FA;;;SY)..."), or None (no access, an error, not Windows)."""
+    try:
+        adv = ctypes.windll.advapi32
+        _security_info_argtypes(adv)
+        conv = adv.ConvertSecurityDescriptorToStringSecurityDescriptorW
+        conv.argtypes = [ctypes.c_void_p, wt.DWORD, wt.DWORD, ctypes.POINTER(wt.LPWSTR), ctypes.c_void_p]
+        conv.restype = wt.BOOL
+        k32.LocalFree.argtypes = [ctypes.c_void_p]
+        info = OWNER_SECURITY_INFORMATION | DACL_SECURITY_INFORMATION
+        sd = ctypes.c_void_p()
+        if adv.GetNamedSecurityInfoW(path, SE_FILE_OBJECT, info, None, None, None, None, ctypes.byref(sd)):
+            return None
+        try:
+            text = wt.LPWSTR()
+            if not conv(sd, SDDL_REVISION_1, info, ctypes.byref(text), None):
+                return None
+            try:
+                return text.value
+            finally:
+                k32.LocalFree(ctypes.cast(text, ctypes.c_void_p))
+        finally:
+            k32.LocalFree(sd)
+    except _WINAPI_ERRORS:
+        return None

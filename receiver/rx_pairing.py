@@ -30,6 +30,7 @@ from dataclasses import dataclass, field
 from typing import Final
 
 import pairing
+import rx_keyfile
 import rx_state as S
 from pairing import (OP_CANCEL, OP_HELLO, OP_REPLY, OP_REVEAL, OP_STATUS, PAIR_ARMED, PAIR_DONE, PAIR_FINAL, PAIR_TIMEOUT_S,
                      PAIR_WAITING, SAS_BITS)
@@ -298,7 +299,7 @@ def _adopt(s: _Session, key: str) -> None:
     import rx_net
     error = ""
     try:
-        pairing.save_key(C.PAIR_FILE, key)
+        rx_keyfile.save(C.PAIR_FILE, key)
     except OSError as e:
         error = str(e)
         print(f"Pairing: cannot save the key to {C.PAIR_FILE}: {e} - it works until the receiver restarts")

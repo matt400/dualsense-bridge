@@ -12,6 +12,7 @@ from types import SimpleNamespace
 from typing import Any, Final
 
 import pairing
+import rx_keyfile
 from fileio import load_config
 
 DEFAULTS: dict[str, Any] = {
@@ -252,7 +253,7 @@ def _apply_paths_and_ui(cfg: dict[str, Any], script_dir: str) -> None:
     C.KEY_FIXED = bool(C.KEY)                                    # from the configuration / --key / PADKEY: pairing does not replace it
     pair_file = str(cfg["pair_file"] or "")
     C.PAIR_FILE = os.path.join(script_dir, pair_file) if pair_file else ""
-    if not C.KEY_FIXED and (paired := pairing.load_key(C.PAIR_FILE)):
+    if not C.KEY_FIXED and (paired := rx_keyfile.load(C.PAIR_FILE)):
         C.KEY = paired.encode()
         print(f"HMAC key from pairing ({C.PAIR_FILE}, {pairing.fingerprint(paired)})")
     C.DEBUG = bool(cfg["stats"])

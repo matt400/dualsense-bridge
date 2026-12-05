@@ -31,8 +31,9 @@ bar on the main screen says pairing is required (or that the keys differ); its *
    Plus), an unknown pad's the direction. The buttons count by position, the same way the sender maps them in a game.
 2. On any pad hold **Create + Options** until it flashes blue, then press the six buttons in that order. The pad flashes
    green when it is done, red after a wrong button (start again).
-3. Both sides now use the same key, stored in `paired.json` next to each program (on the sender with mode 0600). Nothing
-   to restart.
+3. Both sides now use the same key, stored in `paired.json` next to each program (on the sender with mode 0600, on
+   Windows encrypted and readable by administrators only - see [Files and permissions](#files-and-permissions)).
+   Nothing to restart.
 
 How it works: the receiver and the sender agree on the key with a Diffie-Hellman exchange (2048-bit group, RFC 3526),
 which someone listening on the network cannot turn into the key. Someone who answers in place of either side ends up
@@ -71,6 +72,13 @@ older version is no longer used and can be deleted.
 
 ## Files and permissions
 
+- **Paired key (`paired.json`).** On Windows the receiver writes it with its own permissions, not the folder's: only
+  SYSTEM and Administrators can open it, so a program you start without elevation cannot read the key and pose as the
+  sender. The key inside is encrypted with DPAPI for this PC, so a copy of the file (a backup, a synced folder) is useless
+  elsewhere. A file saved by an older version, or one that lost these permissions (**Secure folder** resets them), is
+  rewritten this way when the receiver starts as administrator - no need to pair again. A receiver running without
+  elevation still saves and uses the key, and Settings → Security says the file is readable. A key set by hand in
+  `receiver.toml` is not covered: that file keeps the folder's permissions.
 - **Receiver folder.** The receiver (and the autostart task with highest privileges) runs code from its folder as
   administrator. If the folder belongs to your regular account, any program you run can change that code. Settings →
   Security → **Secure folder** gives the folder to Administrators (read-only for regular users); the receiver still
