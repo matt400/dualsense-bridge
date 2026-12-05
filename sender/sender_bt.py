@@ -45,8 +45,9 @@ from proto import (BODY, EmitFn, BTA_MANUAL, BTA_PICK, BTC_ACTIVE, BTC_BLOCKED, 
 from sender_bluez import (ADAPTER, BLUEZ, DEVICE, RESULTS, STATES, BtError, Device, Runner, scan_feed, prop_value, classify, dev_path,
                           parse_objects, run_cmd)
 from sender_config import C
+from sender_systool import system_tool
 
-BUSCTL, BLUETOOTHCTL = "busctl", "bluetoothctl"
+BUSCTL, BLUETOOTHCTL = system_tool("busctl"), system_tool("bluetoothctl")   # full paths: the sender runs as root
 PARSE_OFFLOAD_BYTES: Final = 32 * 1024   # a GetManagedObjects answer longer than this (~35 devices) is parsed in a worker thread
 CALL_S, CONNECT_S, PAIR_S = 5.0, 25.0, 40.0   # limits of D-Bus calls [s] (pairing waits for the pad)
 IDLE_S = 5.0                 # the adapter state with no panel open

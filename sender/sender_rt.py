@@ -28,7 +28,6 @@ CPU_DMA_LATENCY: Final = "/dev/cpu_dma_latency"   # PM QoS interface: the reques
 RUNTIME_NICE: Final = -10         # a little above normal priority; works without the real-time policy as well
 MIN_DISTINCT_CAPACITIES: Final = 2    # fewer distinct cpu_capacity values = identical cores, nothing to pin to
 CPU_DIR_PREFIX_LEN: Final = len("cpu")   # "cpu7" -> "7"
-ENOSYS_FALLBACK_NR: Final = 119   # sched_setscheduler in the asm-generic syscall table (aarch64, riscv64)
 
 _qos: BinaryIO | None = None      # the open /dev/cpu_dma_latency - kept open until the process ends (or low_latency is switched off)
 _affinity: set[int] | None = None     # the CPUs this process was allowed to use before pin_fast_cpus (restored by unpin_cpus)
@@ -137,8 +136,10 @@ def unpin_cpus() -> str | None:
     return "all cores"
 
 
-# system call number of sched_setscheduler (asm-generic: aarch64, riscv64; other architectures listed separately)
-_SYS_SCHED_SETSCHEDULER: Final = {"x86_64": 144, "i686": 156, "i386": 156, "armv7l": 156, "armv6l": 156, "armv8l": 156}
+# system call number of sched_setscheduler per architecture (119 = the asm-generic table). An architecture that is not
+# listed gets no raw call at all: a guessed number would run some other system call as root (119 is setresgid on x86_64).
+_SYS_SCHED_SETSCHEDULER: Final = {"x86_64": 144, "i686": 156, "i386": 156, "armv7l": 156, "armv6l": 156, "armv8l": 156,
+                                  "aarch64": 119, "arm64": 119, "riscv64": 119, "loongarch64": 119}
 
 
 def _sched_syscall(policy: int, priority: int) -> None:
@@ -150,8 +151,10 @@ def _sched_syscall(policy: int, priority: int) -> None:
     """
     import ctypes
     import platform
+    nr = _SYS_SCHED_SETSCHEDULER.get(platform.machine())
+    if nr is None:
+        raise OSError(errno.ENOSYS, f"no sched_setscheduler number for {platform.machine()}")
     libc = ctypes.CDLL(None, use_errno=True)
-    nr = _SYS_SCHED_SETSCHEDULER.get(platform.machine(), ENOSYS_FALLBACK_NR)
     param = ctypes.c_int(priority)                  # struct sched_param { int sched_priority; }
     if libc.syscall(ctypes.c_long(nr), 0, policy, ctypes.byref(param)) != 0:
         err = ctypes.get_errno()

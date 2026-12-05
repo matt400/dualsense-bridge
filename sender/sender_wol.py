@@ -28,6 +28,7 @@ import sender_state as state
 from proto import E_WOL, E_WOL_FAIL, KEY_BIT, PAD_KEYS, SCFG_EVENTS, SCFG_WOL, WOL_PORTS, mac_bytes, mac_text, magic_packet
 from fileio import read_json_object
 from sender_config import C
+from sender_systool import system_tool
 
 if TYPE_CHECKING:
     from sender_ctrl import Ctrl
@@ -178,7 +179,7 @@ def subnet_broadcast(local_ip: str, ip_output: str | None = None) -> str | None:
     """
     if ip_output is None:
         try:
-            ip_output = subprocess.run(["ip", "-o", "-4", "addr", "show"], capture_output=True, text=True,
+            ip_output = subprocess.run([system_tool("ip"), "-o", "-4", "addr", "show"], capture_output=True, text=True,
                                        timeout=IP_COMMAND_TIMEOUT_S).stdout
         except (OSError, subprocess.SubprocessError):
             return None

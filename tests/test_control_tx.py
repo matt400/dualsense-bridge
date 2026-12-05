@@ -7,6 +7,8 @@ from fakenet import PacketSock
 import sender_config; sender_config.init(["127.0.0.1"])
 from sender_config import C
 import sender_net as net, sender_ctrl, sender_control as ctl, sender_state as state
+import sender_bt
+sender_bt.BLUETOOTHCTL = os.path.join(os.path.dirname(os.path.abspath(__file__)), "fakebin", "bluetoothctl")   # no PATH lookup as root
 net.link.clock.base = 0   # pings on the perf_counter clock (the test gives the pong times)
 from sender_ctrl import Ctrl
 from proto import Codec, T_CMD, T_INFO, T_PONG2, CMD_POWER_OFF, RTT_NONE

@@ -31,7 +31,7 @@ Every module has a docstring with its role; find the file here before opening an
   `sender_control` (PC commands, idle power-off, info), `sender_events` (event packets), `sender_batt`, `sender_update`,
   `sender_padtype` (which kind of pad: DualSense / DualShock 4 / Xbox / other by USB id, and the plan that translates its evdev axes and keys into the DualSense layout; the `padkind` packet).
 - System: `sender_bt` + `sender_bluez` (busctl runner, GetManagedObjects parsing, error texts) + `sender_btadapter` (BlueZ driven from the receiver window, several adapters), `sender_btlink` (RSSI / link quality of connected pads over raw HCI, the `btlink` packet), `sender_rt` (low-latency mode, needs root),
-  `sender_migrate` (sender.toml migration), `sender_ioctl`.
+  `sender_migrate` (sender.toml migration), `sender_ioctl`, `sender_systool` (system programs by full path from the system folders, never PATH: the sender is root).
 
 **Common** (`common/`, used by both sides)
 - `proto` (wire protocol: packet codec, HMAC, `BtDevice` = one entry of the Bluetooth list), `fileio` (atomic file writes, `read_json_object`, `load_config`), `gitupdate` (git version + update), `cfgspec` (sender settings changeable from the receiver; ids are append-only), `pairing` (pairing: DH group 14, HKDF, the button sequence, its own packets with header version 4 outside the codec, `paired.json`).

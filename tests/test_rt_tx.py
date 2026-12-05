@@ -80,4 +80,14 @@ R._sched_syscall = sys_denied
 assert R.realtime(10) is None, "musl without privileges: a log, no exception"
 R._sched_syscall = real_sys
 ok("musl: ENOSYS from libc -> sched_setscheduler through syscall (SCHED_FIFO works on postmarketOS)")
+import platform
+_machine, platform.machine = platform.machine, lambda: "ppc64le"      # not in the table: 119 there is sigreturn
+try:
+    R._sched_syscall(os.SCHED_OTHER, 0)
+    raise AssertionError("an unknown architecture must not get a guessed syscall number")
+except OSError as e:
+    assert e.errno == errno.ENOSYS, e
+finally:
+    platform.machine = _machine
+ok("an architecture without a known number: ENOSYS, no guessed system call as root")
 print("RT OK")

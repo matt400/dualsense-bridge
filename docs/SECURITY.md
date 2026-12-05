@@ -88,6 +88,8 @@ older version is no longer used and can be deleted.
   updater running as administrator uses only Git installed for all users (Program Files), never one from `PATH` or your
   profile. .NET 10 is not installed by the receiver (winget sits in a folder your programs can write to): Settings →
   Pads copies the install command for an ordinary terminal, then **Check now** finds it.
+- **Sender tools.** The sender (root) starts busctl, bluetoothctl, hciconfig and ip by full path from `/usr/sbin`,
+  `/usr/bin`, `/sbin` and `/bin` only, never from `PATH`.
 - **Sender folder.** The service runs as root, the code is in your user's folder. `sudo ./install-service.sh --own-root
   ...` gives the repository to root (the Update button keeps working; run `setup-update-key.sh` with `sudo`/`doas`
   afterwards).

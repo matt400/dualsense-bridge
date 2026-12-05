@@ -89,6 +89,8 @@ wersji nie jest już używany i można go usunąć.
   Files), nigdy z `PATH` ani z Twojego profilu. .NET 10 nie jest instalowany przez receiver (winget leży w folderze, do
   którego Twoje programy mogą pisać): Ustawienia → Pady kopiują polecenie instalacji do zwykłego terminala, potem
   **Sprawdź teraz** go wykrywa.
+- **Narzędzia nadajnika.** Nadajnik (root) uruchamia busctl, bluetoothctl, hciconfig i ip pełną ścieżką tylko z
+  `/usr/sbin`, `/usr/bin`, `/sbin` i `/bin`, nigdy z `PATH`.
 - **Folder nadajnika.** Usługa działa jako root, a kod leży w folderze użytkownika. `sudo ./install-service.sh
   --own-root ...` oddaje repozytorium rootowi (przycisk Aktualizuj dalej działa; `setup-update-key.sh` uruchamiaj
   potem przez `sudo`/`doas`).
