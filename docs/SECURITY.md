@@ -90,7 +90,10 @@ older version is no longer used and can be deleted.
   Pads copies the install command for an ordinary terminal, then **Check now** finds it.
 - **Sender folder.** The service runs as root, the code is in your user's folder. `sudo ./install-service.sh --own-root
   ...` gives the repository to root (the Update button keeps working; run `setup-update-key.sh` with `sudo`/`doas`
-  afterwards).
+  afterwards). That only helps when every folder above the repository is root's too: in `/home/USER` your user could
+  rename the repository and put their own in its place, so `--own-root` refuses there. Move it first, e.g.
+  `sudo mv ~/controller-udp-bridge /opt/`, and run the installer from `/opt/controller-udp-bridge/sender`. The service
+  starts Python with `-E -s` (no `PYTHON*` variables, no packages from root's home).
 - **systemd.** The service runs with `NoNewPrivileges`, a read-only file system outside the repository
   (`ProtectSystem=strict`), read-only `/home`, private `/tmp`. If something stops working on your system:
   `sudo systemctl edit dualsense-sender` and reset the offending option.
