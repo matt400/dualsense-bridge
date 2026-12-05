@@ -53,7 +53,12 @@ ok("systemd: unit with the directory and arguments, restart on failure")
 REPO = os.path.dirname(TX)
 assert "EnvironmentFile=-/etc/dualsense-sender.env" in unit and f"ReadWritePaths={REPO}" in unit and "@REPO@" not in unit
 assert "NoNewPrivileges=yes" in unit and "ProtectSystem=strict" in unit and not os.path.exists(os.path.join(root, "etc/dualsense-sender.env"))
-ok("systemd: restrictions (NoNewPrivileges, ProtectSystem=strict, writes only in the repository), no key - no file")
+caps = next(l for l in unit.splitlines() if l.startswith("CapabilityBoundingSet=")).split("=", 1)[1].split()
+assert "CAP_SYS_ADMIN" not in caps and {"CAP_NET_RAW", "CAP_SYS_NICE", "CAP_SETUID"} <= set(caps), caps
+assert "RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6 AF_NETLINK AF_BLUETOOTH" in unit and "RestrictNamespaces=yes" in unit
+assert "\nRestrictRealtime" not in unit and "\nProtectKernelTunables" not in unit and "\nPrivateDevices" not in unit
+ok("systemd: restrictions (NoNewPrivileges, ProtectSystem=strict, writes only in the repository, a capability set without "
+   "CAP_SYS_ADMIN, address families), no key - no file")
 
 
 def env_value(path):
