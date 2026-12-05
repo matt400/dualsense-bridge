@@ -5,6 +5,8 @@
                  writable without administrator rights (the receiver runs as administrator - an ordinary program could
                  replace code that the autostart task launches with the highest privileges)
   log_issues()   warnings in the event log (receiver startup)
+  clean_environment()  drop the variables of the user's environment that make an administrator process load or run code
+                 chosen by the user (git / pip / .NET / OpenSSL settings) - called once at startup when elevated
   harden()       make the receiver folder - and, in a git checkout, the whole repository with its .git - writable by
                  administrators only (rx_winapi.harden_dir). The updater runs git as administrator in the repository root:
                  a user-writable .git (hooks, config) would be code that runs as administrator at the next fetch.
@@ -15,6 +17,7 @@ from __future__ import annotations
 
 import os
 import sys
+from collections.abc import MutableMapping
 from dataclasses import dataclass
 from types import ModuleType
 from typing import Final
@@ -23,6 +26,19 @@ from rx_config import HERE, C
 from rx_i18n import _
 
 LOCAL_HOSTS: Final = frozenset({"127.0.0.1", "localhost", "::1"})
+# An elevated process gets the user's environment, and any program of the user can change it (HKCU\Environment). Variables
+# with these prefixes make a program this process starts or loads run code of the user's: git (GIT_CONFIG_*, GIT_EXEC_PATH,
+# GIT_ASKPASS), Git Credential Manager, pip (PIP_*), .NET / pythonnet (DOTNET_STARTUP_HOOKS, DOTNET_ROOT, CORECLR_PROFILER,
+# COMPlus_*, PYTHONNET_*), OpenSSL (OPENSSL_CONF loads modules; SSL_CERT_* trust another CA). Upper case: the names in
+# os.environ on Windows are.
+UNSAFE_ENV_PREFIXES: Final = ("GIT_", "GCM_", "PIP_", "DOTNET_", "COMPLUS_", "CORECLR_", "COR_", "PYTHONNET_", "OPENSSL_",
+                              "SSL_CERT_")
+UNSAFE_ENV_NAMES: Final = frozenset({"SSH_ASKPASS", "CURL_CA_BUNDLE", "REQUESTS_CA_BUNDLE"})
+# git reads ~/.gitconfig (and ~/.config/git/config) from the user's profile: core.hooksPath, core.fsmonitor, core.sshCommand,
+# credential helpers there would run as administrator. GIT_CONFIG_GLOBAL replaces both files ("/dev/null": Git for Windows
+# maps it to NUL, and a path it cannot find is skipped as well); the system file (Program Files)
+# stays. ssh (a git remote over SSH) would read ~/.ssh/config (ProxyCommand) - "-F none" reads no config file.
+SAFE_ENV: Final = {"GIT_CONFIG_GLOBAL": "/dev/null", "GIT_SSH_COMMAND": "ssh -F none"}
 
 
 @dataclass(frozen=True, slots=True)
@@ -112,6 +128,36 @@ def issues() -> list[Issue]:
                                         "użytkownika i zmienne PYTHON*, które może zmienić każdy program. Uruchom go "
                                         "ponownie przyciskiem w oknie albo z autostartu (te dodają -E -s same).")))
     return out
+
+
+def clean_environment(env: MutableMapping[str, str] | None = None) -> list[str]:
+    """Remove the user's variables that would run the user's code inside this elevated process or the programs it starts.
+
+    Call it as early as possible (before pythonnet, ssl or git are used): CoreCLR and OpenSSL read the variables when they
+    load. Changes to os.environ reach the process environment (putenv), so the loaded libraries and every child see them.
+
+    Args:
+        env: The environment to clean (tests); default os.environ.
+
+    Returns:
+        The names that were removed (the values are not logged).
+    """
+    env = os.environ if env is None else env
+    removed = [name for name in list(env)
+               if name.upper().startswith(UNSAFE_ENV_PREFIXES) or name.upper() in UNSAFE_ENV_NAMES]
+    for name in removed:
+        del env[name]
+    env.update(SAFE_ENV)
+    return removed
+
+
+def protect_elevated() -> None:
+    """Clean the environment when the receiver runs as administrator on Windows (see clean_environment); else do nothing."""
+    w = _winapi()
+    if w is None or not w.is_admin():
+        return
+    if removed := clean_environment():
+        print(f"Security: ignoring user environment variables as administrator: {', '.join(sorted(removed))}")
 
 
 def log_issues() -> None:

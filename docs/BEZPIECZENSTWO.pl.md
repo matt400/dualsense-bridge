@@ -91,6 +91,13 @@ wersji nie jest już używany i można go usunąć.
   czytana z części rejestru, do której Twoje programy mogą pisać. .NET 10 nie jest instalowany przez receiver (winget leży w folderze, do
   którego Twoje programy mogą pisać): Ustawienia → Pady kopiują polecenie instalacji do zwykłego terminala, potem
   **Sprawdź teraz** go wykrywa.
+  Proces administratora dziedziczy też Twoje zmienne środowiskowe, które może zmienić każdy Twój program, więc
+  receiver przy starcie usuwa te, przez które git, pip, .NET albo OpenSSL wczytałyby lub uruchomiły coś Twojego:
+  `GIT_*`, `GCM_*`, `PIP_*`, `DOTNET_*`, `COMPlus_*`, `CORECLR_*`, `PYTHONNET_*`, `OPENSSL_*`, `SSL_CERT_*` i kilka innych
+  (w logu ich nazwy, bez wartości). Git jako administrator pomija Twój `%USERPROFILE%\.gitconfig` (hooki, fsmonitor,
+  pomocnicy logowania z niego działali jako administrator), a przy zdalnym repozytorium po SSH także `.ssh\config`; pip
+  pomija `pip.ini` i `PIP_*`. .NET zainstalowany tylko w Twoim profilu (`DOTNET_ROOT`) nie jest używany - zainstaluj go
+  dla wszystkich użytkowników.
 - **Narzędzia nadajnika.** Nadajnik (root) uruchamia busctl, bluetoothctl, hciconfig i ip pełną ścieżką tylko z
   `/usr/sbin`, `/usr/bin`, `/sbin` i `/bin`, nigdy z `PATH`.
 - **Folder nadajnika.** Usługa działa jako root, a kod leży w folderze użytkownika. `sudo ./install-service.sh

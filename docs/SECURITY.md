@@ -90,6 +90,12 @@ older version is no longer used and can be deleted.
   your rights, not as administrator: the `steam://` handler is read from a part of the registry your programs can
   write. .NET 10 is not installed by the receiver (winget sits in a folder your programs can write to): Settings →
   Pads copies the install command for an ordinary terminal, then **Check now** finds it.
+  An elevated process also inherits your environment variables, which any of your programs can change, so the
+  receiver drops at startup those that would make git, pip, .NET or OpenSSL load or run something of yours: `GIT_*`,
+  `GCM_*`, `PIP_*`, `DOTNET_*`, `COMPlus_*`, `CORECLR_*`, `PYTHONNET_*`, `OPENSSL_*`, `SSL_CERT_*` and a few more (their
+  names, not values, are in the log). git as administrator ignores your `%USERPROFILE%\.gitconfig` (hooks, fsmonitor,
+  credential helpers there ran as administrator) and, for an SSH remote, your `.ssh\config`; pip ignores `pip.ini` and
+  `PIP_*`. .NET installed only in your profile (`DOTNET_ROOT`) is not used - install it for all users.
 - **Sender tools.** The sender (root) starts busctl, bluetoothctl, hciconfig and ip by full path from `/usr/sbin`,
   `/usr/bin`, `/sbin` and `/bin` only, never from `PATH`.
 - **Sender folder.** The service runs as root, the code is in your user's folder. `sudo ./install-service.sh --own-root

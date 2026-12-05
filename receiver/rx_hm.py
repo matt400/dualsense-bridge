@@ -223,7 +223,8 @@ def _major(version: object) -> int:
 def net_runtimes() -> list[Any] | None:
     """Installed Microsoft.NETCore.App versions (clr_loader looks for them like dotnet: DOTNET_ROOT, Program Files).
 
-    None = unknown (no pythonnet / clr_loader) - not the same as no .NET. The probe runs the dotnet host, so the answer is
+    An elevated receiver has no DOTNET_ROOT (rx_security.clean_environment). None = unknown (no pythonnet / clr_loader) -
+    not the same as no .NET. The probe runs the dotnet host, so the answer is
     kept for RUNTIMES_TTL_S (and dropped by reset()): the settings window polls it while a download is running.
     """
     global _runtimes
