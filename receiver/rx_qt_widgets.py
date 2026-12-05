@@ -4,6 +4,7 @@ A slider with a value, a button with confirmation, an animated progress ring, a 
 "Advanced" section, tabs in a column on the left, a frame floating over the pad drawing (the live previews), a latency
 segment bar, the sender pill that shows the sender device's battery.
 """
+import html
 import math
 import time
 from collections.abc import Callable, Iterable
@@ -29,6 +30,18 @@ def label(text: str = "", role: str | None = None, wrap: bool = False) -> QLabel
         lb.setProperty("role", role)
     lb.setWordWrap(wrap)
     return lb
+
+
+def plain_tip(text: str) -> str:
+    """`text` as a tooltip that Qt shows exactly as written (line breaks and spaces kept).
+
+    Qt guesses a tooltip's format (Qt::mightBeRichText): a tag anywhere on the first line makes it HTML, and an HTML
+    tooltip loads the images it names - an <img src="file://host/share/x"> opens that path, which on Windows is an SMB
+    connection that hands the user's NTLM hash to whoever runs the share. Every tooltip that can hold text from outside
+    the receiver (the sender, Bluetooth names, git, error messages) goes through this: the text is escaped inside an
+    explicit HTML wrapper, so the guess no longer matters.
+    """
+    return f"<qt style='white-space:pre-wrap'>{html.escape(text, quote=False)}</qt>" if text else ""
 
 
 def button(text: str, primary: bool = False, small: bool = False) -> QPushButton:

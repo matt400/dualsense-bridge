@@ -19,6 +19,7 @@ import rx_update
 from proto import CMD_UPDATE, UPD_RUNNING
 from rx_config import keyless
 from rx_i18n import _
+from rx_qt_widgets import plain_tip
 
 if TYPE_CHECKING:
     from rx_qt_widgets import ConfirmButton, ProgressRing
@@ -163,7 +164,7 @@ class UpdateFlow:
             self.update_ring.stop()
             self.update_btn.disarm()               # the icon only (the "Updating…" label existed only during the update)
         self.update_btn.setEnabled(not r.changed)
-        self.update_btn.setToolTip(text)
+        self.update_btn.setToolTip(plain_tip(text))       # has the sender's git error text
         self.note(text, "ok" if r.ok else "bad")
         if r.ok and not r.changed:
             rx_update.available = rx_update.Available(0)      # checked a moment ago: nothing new

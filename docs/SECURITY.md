@@ -124,6 +124,13 @@ Pairing from the window works only for game controllers; only pads get the "trus
 connect by itself). After pairing the adapter is no longer pairable. A device can still pretend to be a pad - pair
 only while you are watching the list.
 
+## Text from the network in the window
+
+Names and messages that come from outside the receiver - Bluetooth device and adapter names, the sender's update error,
+the commit subject - are shown as plain text, tooltips included. HTML in them appears as written, so a name cannot draw
+fake window elements or make the receiver open a file or a network share (on Windows that would send your login hash to
+whoever runs the share).
+
 ## Reporting a problem
 
 Open an issue on GitHub. For something that shouldn't be public, use GitHub's private vulnerability reporting

@@ -175,7 +175,7 @@ try:
     from rx_qt_widgets import label
     check(label("<b>x</b>").textFormat() == Qt.TextFormat.PlainText, "window labels: plain text (no HTML)")
     el = ElidedLabel("name"); el.set_full("<img src=x>Pad")
-    check(el.textFormat() == Qt.TextFormat.PlainText and el.toolTip() == "<qt>&lt;img src=x&gt;Pad</qt>",
+    check(el.textFormat() == Qt.TextFormat.PlainText and el.toolTip() == "<qt style='white-space:pre-wrap'>&lt;img src=x&gt;Pad</qt>",
           "Bluetooth name with tags: plain text and a tooltip with HTML escaped")
 except ImportError:
     print("SKIP window (no PySide6)")
