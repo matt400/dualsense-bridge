@@ -393,8 +393,17 @@ class Link(PacedStream):
 
     # ----- the audio thread -----
     def write(self, view: memoryview, n: int) -> None:
-        """Take n bytes of PCM (the HIDMaestro audio pump thread: a copy into the ring and a wake-up, nothing else)."""
+        """Take n bytes of PCM (the HIDMaestro audio pump thread: a copy into the ring and a wake-up, nothing else).
+
+        Any window size is safe: n is cut to what the view holds, and a window larger than the ring keeps only its last
+        RING_BYTES (the position still moves by all of n, so the readers see a lap and skip ahead on a frame boundary). A
+        bytearray slice assigned more or fewer bytes than it spans would resize the ring instead and break every index.
+        """
+        n = min(n, len(view))
         w = self._w
+        if n > RING_BYTES:                          # older than the ring can hold: only the newest RING_BYTES matter
+            skip = n - RING_BYTES
+            view, n, w = view[skip:n], RING_BYTES, w + skip
         i = w & RING_MASK
         first = RING_BYTES - i
         if n <= first:
