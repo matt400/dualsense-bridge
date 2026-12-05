@@ -16,7 +16,7 @@ import rx_events as ev
 import rx_net
 import rx_state as S
 from proto import (BODY, BTC_ACTIVE, BTC_BLOCKED, BTC_FIXED, BTC_PICKED, BTC_USB, BTF_BUSY, BTF_HAS_BUILTIN, BTF_HAS_USB, BTF_LIST,
-                   BTF_MODE_SHIFT, BTF_ON_USB, BTF_SCANNING, BtDevice,
+                   BTF_MODE_SHIFT, BTF_ON_USB, BTF_SCANNING, BT_DEV_MAX, BtDevice,
                    BTR_AUTH, BTR_BUSY, BTR_DENIED, BTR_NO_KEY, BTR_FAILED, BTR_NONE, BTR_NOT_FOUND, BTR_OFF, BTR_OK, BTR_RUNNING,
                    BTR_TIMEOUT, BTS_BLOCKED, BTS_DENIED, BTS_ERROR, BTS_NO_ADAPTER, BTS_NO_SERVICE, BTS_NO_TOOL,
                    BTS_OFF, BTS_OK, BT_ADAPTER, BT_ADAPTER_USE, BT_CONNECT, BT_DISCONNECT, BT_LIST, BT_PAIR,
@@ -137,6 +137,9 @@ class Status:
         return bool(self.flags & BTF_ON_USB)
 
 
+CTRL_MAX = 8      # the most Bluetooth controllers in a round: more is no real sender (a forged list must not flood the panel)
+
+
 @dataclass(slots=True)
 class _Round:
     """A device / controller list round being collected: its generation, the expected count and the entries received so far."""
@@ -185,7 +188,7 @@ def _on_state(v: tuple[Any, ...], now: float) -> None:
     if flags & BTF_LIST:
         if n == 0:
             devices, _round = (), None
-        else:
+        elif n <= BT_DEV_MAX:           # the sender sends at most BT_DEV_MAX; a bigger round is not collected
             _round = _Round(gen, n)
     _log_result(status)
 
@@ -206,6 +209,8 @@ def _on_ctrl(v: tuple[Any, ...]) -> None:
     """A controller round: the list is replaced only when it is complete (like devices)."""
     global controllers, _cround
     gen, k, total, flags, index, name = v
+    if not 0 < total <= CTRL_MAX:
+        return
     r = _cround
     if r is None or r.gen != gen or r.total != total:
         r = _cround = _Round(gen, total)
