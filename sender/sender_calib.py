@@ -9,6 +9,7 @@ to the receiver.
 from __future__ import annotations
 
 import asyncio
+import math
 import re
 import time
 from collections.abc import Iterable
@@ -31,18 +32,25 @@ MIN_REQUEST_S: Final = 1             # shortest calibration the window may ask f
 DUP_S: Final = 0.3       # the command arrives 3x (UDP) - repeats within this time do not restart the calibration
 BIAS_DECIMALS: Final = 1             # the stored bias is rounded: more digits are noise
 AXES: Final = 3
+BIAS_LIMIT: Final = 1 << 15          # a gyro axis is an int16: a bias beyond it is not a calibration
 _MAC = re.compile(r"[0-9a-f]{2}(?::[0-9a-f]{2}){5}", re.IGNORECASE)
 _saved: dict[str, dict[str, Any]] | None = None     # MAC -> {"bias": [x, y, z], "t": save time (unix)}
 
 
 def _entry(v: Any) -> dict[str, Any] | None:
-    """One pad's entry from the file as {"bias": [x, y, z], "t": time}, or None when it is malformed."""
+    """One pad's entry from the file as {"bias": [x, y, z], "t": time}, or None when it is malformed.
+
+    JSON allows NaN and Infinity: such a bias made every gyro sample NaN and ``round()`` in the log line raised, so the
+    pad's motion stream restarted over and over. Each value must be a finite number within the int16 range of an axis.
+    """
     if not isinstance(v, dict) or not isinstance(bias := v.get("bias"), list) or len(bias) != AXES:
         return None
     try:
-        return {"bias": [float(x) for x in bias], "t": int(v.get("t", 0))}
-    except (TypeError, ValueError):
+        values = [float(x) for x in bias]
+        t = int(v.get("t", 0))
+    except (TypeError, ValueError, OverflowError):
         return None
+    return {"bias": values, "t": t} if all(math.isfinite(x) and abs(x) <= BIAS_LIMIT for x in values) else None
 
 
 def _load() -> dict[str, dict[str, Any]]:
