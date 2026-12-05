@@ -42,7 +42,7 @@ assert open(os.path.join(work, "receiver/rx_x.py")).read() == "a = 2\n"
 ok("new commits: fetched, the change count and versions in the message, restart needed")
 
 called = []
-U._install_requirements = lambda root: called.append(root) or "nowe biblioteki zainstalowane"
+U.install_requirements = lambda root: called.append(root) or "nowe biblioteki zainstalowane"
 commit(origin, "receiver/requirements.txt", "pythonnet\npycaw\n", "deps")
 r = U.update(work)
 assert r.changed and called == [work] and "biblioteki" in r.text, r

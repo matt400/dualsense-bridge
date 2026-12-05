@@ -3,7 +3,7 @@ audio (speaker, HD haptics) are off; game input, PS in the game and trigger effe
 import os, sys, time
 sys.path.insert(0, os.path.dirname(__file__))
 from rxenv import *
-from chk import check, fails
+from chk import check, fails, wait_for
 import rx_master, rx_profiles, rx_settings
 from proto import T_CLICK, T_IDENT, T_MOUSE
 from rx_settings import MasterConfig, MouseConfig, Settings
@@ -60,6 +60,8 @@ M.set_mode(0, False)
 store.save(S.profile_key(0), {"gyro": {"mode": "mouse", "sens": 1.0}}); S.reload_profile(0)
 state(0, gyro=(0, 8000, 0))
 check(S.states[0].gyro_vel, "with a key the gyro mouse moves the cursor")
-state(1); state(1, mask=BIT[316]); state(1, mask=BIT[316] | BIT[318]); time.sleep(0.3); state(1)
-check(rx_settings.cur.master.pad == "de:ad:be:ef:00:01", "with a key PS + R3 takes the master (claim_hold, master offline)")
+# held until the claim timer fires: releasing first (a fixed sleep on a slow CI runner) cancels the claim
+state(1); state(1, mask=BIT[316]); state(1, mask=BIT[316] | BIT[318])
+check(wait_for(lambda: rx_settings.cur.master.pad == "de:ad:be:ef:00:01"), "with a key PS + R3 takes the master (claim_hold, master offline)")
+state(1)
 sys.exit(1 if fails else 0)

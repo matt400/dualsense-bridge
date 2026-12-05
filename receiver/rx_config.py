@@ -67,6 +67,9 @@ CHOICES: Final = {"ps_hold_action": ("gamebar", "bigpicture", "none"), "ps_share
 # the elevated receiver - a silent way from user to administrator through the DualSenseBridgeAdmin / autostart tasks.
 # Not -I: it also drops the script's folder from sys.path, and the receiver's modules import each other from it.
 PY_FLAGS: Final = ("-E", "-s")
+# the receiver's locked dependencies installed by hand, as administrator in the repository folder (rx_update.pip_install_cmd
+# does the same from the window): -s and no --user, so they land where a receiver running as administrator (-E -s) looks
+PIP_HINT: Final = "python -s -m pip install --require-hashes --only-binary :all: -r receiver\\requirements.txt"
 
 C = SimpleNamespace()
 

@@ -594,8 +594,7 @@ EN: Final[dict[str, str]] = {
     "git pull nie powiódł się: {msg}": "git pull failed: {msg}",
     "Masz najnowszą wersję": "You have the latest version",
     "Zaktualizowano ({n} zmian): {old} → {new}": "Updated ({n} changes): {old} → {new}",
-    "pip nie zadziałał ({msg}) - uruchom: pip install -r receiver\\requirements.txt":
-        "pip failed ({msg}) - run: pip install -r receiver\\requirements.txt",
+    "pip nie zadziałał ({msg}) - uruchom jako administrator: {cmd}": "pip failed ({msg}) - run as administrator: {cmd}",
     "pip: {msg}": "pip: {msg}",
     "nowe biblioteki zainstalowane": "new libraries installed",
     "Uruchom ponownie receiver (przycisk Restart w oknie), żeby działał nowy kod.":
@@ -768,6 +767,13 @@ EN: Final[dict[str, str]] = {
     "Pierwszy start z nową wersją HIDMaestro instaluje jej sterownik - trwa to chwilę.":
         "The first start with a new HIDMaestro version installs its driver - it takes a moment.",
     "Wersje HIDMaestro, które nie zadziałały: {v}": "HIDMaestro versions that did not work: {v}",
+    "Zainstaluj zależności": "Install dependencies",
+    "Instaluje biblioteki receivera z receiver\\requirements.txt (sprawdzone wersje i SHA-256) tam, gdzie widzi je receiver "
+    "działający jako administrator.":
+        "Installs the receiver's libraries from receiver\\requirements.txt (pinned versions and SHA-256) where a receiver "
+        "running as administrator sees them.",
+    "Instalowanie zależności (pip)…": "Installing dependencies (pip)…",
+    "✓ Zależności zainstalowane - wirtualne pady powstają teraz": "✓ Dependencies installed - virtual pads are being created now",
     "Sprawdź teraz": "Check now",
     "KOLEJNOŚĆ GRACZY": "PLAYER ORDER",
     "Gry i Steam numerują pady wg kolejności podłączenia. Gdy pad 2 włączy się pierwszy, czeka ~1 s na pad 1: pady "

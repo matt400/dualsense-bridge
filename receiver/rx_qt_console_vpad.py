@@ -1,6 +1,7 @@
 """Receiver window: the Pads tab of the settings window: HIDMaestro (download, DLL, state), the kind of pad, fixed player order."""
 from __future__ import annotations
 
+import importlib
 import threading
 
 from rx_i18n import _
@@ -11,6 +12,7 @@ from PySide6.QtWidgets import (QApplication, QCheckBox, QLayout, QLineEdit,
 import rx_vpad
 import rx_hm
 import rx_hm_update
+import rx_update
 import rx_winapi
 from rx_config import C
 from rx_qt_icons import icon
@@ -51,6 +53,13 @@ class VpadTab(TabBase):
         self.vpad_net.setIcon(icon("update"))
         self.vpad_net.clicked.connect(self._net_copy)
         self._net_msg = ""
+        self.vpad_deps = button(_("Zainstaluj zależności"), small=True)
+        self.vpad_deps.setIcon(icon("update"))
+        self.vpad_deps.setToolTip(_("Instaluje biblioteki receivera z receiver\\requirements.txt (sprawdzone wersje i SHA-256) "
+                                    "tam, gdzie widzi je receiver działający jako administrator."))
+        self.vpad_deps.clicked.connect(self._deps_install)
+        self._deps_msg = ""
+        self._deps_busy = False
         self._audio_gen = 0         # the newest audio listing; an older one that finishes late is dropped
         self.outputs_listed.connect(self._outputs_ready)
         self._hm_timer = QTimer(self, interval=500)
@@ -62,7 +71,8 @@ class VpadTab(TabBase):
                               "dim", wrap=True),
                         self.vpad_auto,
                         field(_("Własna HIDMaestro.Core.dll (plik albo folder; puste = pobrana automatycznie)"), self.vpad_dll),
-                        self.vpad_limits, self.vpad_now, row_of(self.vpad_check, self.vpad_net, self.vpad_admin, self.vpad_restart))
+                        self.vpad_limits, self.vpad_now,
+                        row_of(self.vpad_check, self.vpad_deps, self.vpad_net, self.vpad_admin, self.vpad_restart))
         self.pads_mode = Combo([("dynamic", _("Dynamiczna: tylko podłączone pady")), ("fixed", _("Stała: zawsze te same sloty"))])
         self.pads_mode.changed.connect(lambda _v: self._pads_view_state())
         self.pads_count = spinbox(PADS_COUNT[0], min(PADS_COUNT[1], C.NUM_PADS))
@@ -127,6 +137,27 @@ class VpadTab(TabBase):
         self._hm_timer.start()
         self._vpad_state(busy=True)
 
+    def _deps_install(self) -> None:
+        """Install the locked dependencies (pythonnet is missing for this Python) in the background, then let the pads retry.
+
+        The same hash-checked pip run as after an update (rx_update.pip_install_cmd), into the site-packages this receiver sees
+        (-s: not the user's). Success is judged by pythonnet importing afterwards, not by pip's exit code alone.
+        """
+        def run() -> None:
+            msg = rx_update.install_requirements()
+            importlib.invalidate_caches()           # the new package folder must be found by the next import
+            if rx_hm.pythonnet_missing():
+                self._deps_msg = msg
+            else:
+                self._deps_msg = _("✓ Zależności zainstalowane - wirtualne pady powstają teraz")
+                rx_vpad.retry_failed()
+            self._deps_busy = False
+        self._deps_busy = True
+        self._deps_msg = _("Instalowanie zależności (pip)…")
+        threading.Thread(target=run, name="pip install", daemon=True).start()
+        self._hm_timer.start()
+        self._vpad_state()
+
     def _net_copy(self) -> None:
         """Put the .NET 10 install command on the clipboard: the user runs it in an ordinary terminal (see rx_hm.DOTNET_CMD).
 
@@ -164,6 +195,12 @@ class VpadTab(TabBase):
         need_net = rx_hm.need_dotnet()
         lines += self._net_lines(need_net)
         self.vpad_net.setVisible(need_net)
+        need_deps = rx_hm.pythonnet_missing()
+        if self._deps_msg and (need_deps or self._deps_busy or self._deps_msg.startswith("✓")):
+            lines.append(self._deps_msg)
+        self.vpad_deps.setVisible(need_deps)
+        self.vpad_deps.setEnabled(not self._deps_busy)
+        busy = busy or self._deps_busy
         if not busy:
             self._hm_timer.stop()
         self.vpad_check.setEnabled(not busy)
