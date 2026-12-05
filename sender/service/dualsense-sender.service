@@ -9,7 +9,8 @@ Wants=network-online.target
 WorkingDirectory=@DIR@
 # HMAC key (PADKEY) from the installer's --key: a 0600 file instead of ExecStart, which is visible in ps
 EnvironmentFile=-/etc/dualsense-sender.env
-ExecStart=/usr/bin/python3 -u @DIR@/sender_controller.py @ARGS@
+# -E -s: no PYTHON* variables and no site-packages of the root user's home (only the system ones)
+ExecStart=/usr/bin/python3 -E -s -u @DIR@/sender_controller.py @ARGS@
 Restart=always
 RestartSec=2
 # Restrictions (docs/SECURITY.md): no gaining new privileges, a read-only file system outside the repository

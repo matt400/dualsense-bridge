@@ -93,7 +93,11 @@ wersji nie jest już używany i można go usunąć.
   **Sprawdź teraz** go wykrywa.
 - **Folder nadajnika.** Usługa działa jako root, a kod leży w folderze użytkownika. `sudo ./install-service.sh
   --own-root ...` oddaje repozytorium rootowi (przycisk Aktualizuj dalej działa; `setup-update-key.sh` uruchamiaj
-  potem przez `sudo`/`doas`).
+  potem przez `sudo`/`doas`). To pomaga tylko wtedy, gdy każdy folder nad repozytorium też należy do roota: w
+  `/home/UŻYTKOWNIK` Twój użytkownik mógłby zmienić nazwę repozytorium i podłożyć własne, więc `--own-root` tam odmawia.
+  Najpierw je przenieś, np. `sudo mv ~/controller-udp-bridge /opt/`, i uruchom instalator z
+  `/opt/controller-udp-bridge/sender`. Usługa uruchamia Pythona z `-E -s` (bez zmiennych `PYTHON*` i bez pakietów z
+  katalogu domowego roota).
 - **systemd.** Usługa działa z `NoNewPrivileges`, systemem plików tylko do odczytu poza repozytorium
   (`ProtectSystem=strict`), `/home` tylko do odczytu, prywatnym `/tmp`. Coś przestało działać w Twoim systemie?
   `sudo systemctl edit dualsense-sender` i wyzeruj winną opcję.
