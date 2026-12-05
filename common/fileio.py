@@ -18,6 +18,11 @@ from typing import Any, Final
 
 KEY_SETTING: Final = "key"          # the shared HMAC key: the one text setting that may be written as a number in the file
 PERMISSION_BITS: Final = 0o7777    # st_mode & this = the chmod value (rwx for user / group / other + setuid etc.)
+DEFAULT_FILE_MODE: Final = 0o666   # a new file without new_mode: what open() would create (the umask still applies)
+# The temporary file is always a new file (O_EXCL) and never reached through a symbolic link (O_NOFOLLOW where it exists):
+# the sender writes as root and the receiver as administrator, both into folders a user may be able to write to.
+TEMP_OPEN_FLAGS: Final = (os.O_WRONLY | os.O_CREAT | os.O_EXCL | getattr(os, "O_NOFOLLOW", 0) | getattr(os, "O_CLOEXEC", 0)
+                          | getattr(os, "O_BINARY", 0))
 
 
 def _fits_default(key: str, value: Any, default: Any) -> bool:
@@ -91,6 +96,15 @@ def read_json_object(path: str) -> dict[str, Any]:
     return data
 
 
+def _create_temp(temp_path: str) -> int:
+    """Create the temporary file as a new file and return its descriptor (see write_file); a stale entry is removed first."""
+    try:
+        return os.open(temp_path, TEMP_OPEN_FLAGS, DEFAULT_FILE_MODE)
+    except FileExistsError:
+        os.unlink(temp_path)            # a link is removed itself, never the file it points to
+        return os.open(temp_path, TEMP_OPEN_FLAGS, DEFAULT_FILE_MODE)
+
+
 def write_file(path: str, content: str | bytes, *, new_mode: int | None = None) -> None:
     """Write a file atomically: a temporary file, fsync, then replace.
 
@@ -98,7 +112,10 @@ def write_file(path: str, content: str | bytes, *, new_mode: int | None = None) 
     empty or truncated file. Without the fsync, ``os.replace`` could swap in a file whose data had not reached the disk yet.
     A failed write removes the temporary file. The new file keeps the permission bits of the one it replaces (POSIX): a
     config file that holds the HMAC key and was made 0600 must not come back from a rewrite as 0644. The temporary name
-    carries the process and thread id, so two writers of the same file never share one temporary file.
+    carries the process and thread id, so two writers of the same file never share one temporary file. The temporary file is
+    created new (``O_EXCL``, which never follows a symbolic link): a link planted under its name (the name is predictable)
+    cannot send a write as root / administrator to another file. Whatever already sits there (a link, a file left by a
+    crash) is removed - the entry itself, not what it points to - and the file is created again.
 
     Args:
         path: The destination file.
@@ -112,7 +129,7 @@ def write_file(path: str, content: str | bytes, *, new_mode: int | None = None) 
     except OSError:
         mode = new_mode         # a new file: the requested permissions, or the default ones
     try:
-        with open(temp_path, "wb") as f:
+        with os.fdopen(_create_temp(temp_path), "wb") as f:
             if mode is not None and sys.platform != "win32":
                 os.fchmod(f.fileno(), mode)         # before the content is written: the file is never readable with data in it
             f.write(content.encode("utf-8") if isinstance(content, str) else content)
