@@ -81,4 +81,20 @@ found[0] = xbox
 lookups.clear()
 asyncio.run(poll(c, rounds=5))
 check((c.batt, c.flags) == (30, STATE_CHARGING) and len(lookups) == 1, f"found once, then read without more lookups: {len(lookups)}")
+
+# ---------- the files are read in a worker thread, never on the event loop ----------
+import threading
+readers: list[str] = []
+real_read = ST.read_battery
+
+
+def spy(path: str | None) -> tuple[int, int]:
+    readers.append(threading.current_thread().name)
+    return real_read(path)
+
+
+ST.read_battery = spy
+asyncio.run(poll(c))
+ST.read_battery = real_read
+check(readers and threading.main_thread().name not in readers, f"sysfs read off the loop thread: {set(readers)}")
 sys.exit(1 if fails else 0)

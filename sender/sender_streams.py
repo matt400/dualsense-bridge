@@ -58,6 +58,24 @@ async def heartbeat() -> None:
         await asyncio.sleep(C.HEARTBEAT_S)
 
 
+def read_battery(path: str | None) -> tuple[int, int]:
+    """Read a power-supply entry: (percent 0..100, STATE_CHARGING or 0), or (BATT_UNKNOWN, 0) when it cannot be read.
+
+    Runs in a worker thread (stream_battery): a sysfs read is fast for most drivers, but some ask the device, and the event
+    loop serves every pad's input meanwhile.
+    """
+    try:
+        if path is None:
+            raise FileNotFoundError("no battery entry")
+        with open(path + "/capacity") as f:
+            percent = int(f.read().strip())
+        with open(path + "/status") as f:
+            status = f.read().strip().lower()
+    except (OSError, ValueError):
+        return BATT_UNKNOWN, 0
+    return clamp(percent, 0, BATTERY_FULL_PERCENT), STATE_CHARGING if status in ("charging", "full") else 0
+
+
 async def stream_battery(c: Ctrl) -> None:
     """Poll the kernel power-supply entry of the pad every BATT_POLL_S: battery percentage and charging flag.
 
@@ -69,15 +87,5 @@ async def stream_battery(c: Ctrl) -> None:
     while True:
         if path is None:
             path = await asyncio.to_thread(padtype.battery_dir, c.pad_dev)     # a sysfs walk: not on the loop
-        try:
-            if path is None:
-                raise FileNotFoundError("no battery entry")
-            with open(path + "/capacity") as f:
-                percent = int(f.read().strip())
-            with open(path + "/status") as f:
-                status = f.read().strip().lower()
-            c.batt = clamp(percent, 0, BATTERY_FULL_PERCENT)
-            c.flags = STATE_CHARGING if status in ("charging", "full") else 0
-        except (OSError, ValueError):
-            c.batt, c.flags = BATT_UNKNOWN, 0
+        c.batt, c.flags = await asyncio.to_thread(read_battery, path)          # file I/O: not on the loop either
         await asyncio.sleep(C.BATT_POLL_S)
